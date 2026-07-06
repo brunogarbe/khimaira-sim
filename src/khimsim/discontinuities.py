@@ -1,0 +1,231 @@
+import numpy as np
+from .core import Block, PeriodicClock
+
+class PWM(Block):
+    """
+    Pulse Width Modulation (PWM) block.
+    Generates a pulse train with a duty cycle defined by the input signal.
+
+    The output is a hard step function of t (discontinuous at every rising
+    and falling edge), so an adaptive ODE solver stepping through it blind
+    would blur/miss the transitions. A PeriodicClock forces solve_ivp to
+    stop exactly at every rising edge (its time is known in advance from
+    `period` alone), and a zero-crossing event locates the falling edge
+    (its time depends on the live duty_cycle input, so it cannot be
+    scheduled ahead of time and must be found by root-finding). Both only
+    sharpen *when* the solver stops -- output() itself is unchanged and
+    still gives the exact value for any (t, u).
+
+    The falling event is gated by an `_armed` flag, re-set at every rising
+    edge and cleared once the falling edge fires: after solve_ivp stops
+    exactly ON the root, restarting integration from that same instant
+    would otherwise see the event value at (approximately) zero again and
+    re-trigger with no time progress -- the Zeno guard in simulate_scipy
+    exists for exactly this failure mode. Gating by mode (as Relay does
+    via its hysteresis band) instead of by value keeps the event silent
+    for the remainder of the period.
+    """
+    def __init__(self, period=1.0, amplitude=1.0, name=None):
+        self.period = period
+        self.amplitude = amplitude
+        super().__init__(
+            num_inputs=1,
+            num_outputs=1,
+            name=name,
+            inputs=[("duty_cycle", None)],
+            outputs=[("y", None)],
+        )
+        self.clock = PeriodicClock(period=self.period, start=0.0, name=f"{self.name}_clock")
+        self.clock.bind(self)
+        self._armed = True
+        self.add_event(self.falling_event, self.falling_handler, direction=+1)
+
+    def initialize(self):
+        super().initialize()
+        self._armed = True
+
+    def update(self, t):
+        self._armed = True  # rising edge: re-arm the falling-edge detector for the new period
+
+    def falling_event(self, t, u):
+        if not self._armed:
+            return 1.0  # already fired this period; hold a constant sign so it can't re-trigger
+        duty = np.clip(u[0], 0.0, 1.0)
+        return (t % self.period) - self.period * duty
+
+    def falling_handler(self, t, u):
+        self._armed = False
+        return None  # no other state to change; stopping here is the whole point
+
+    def output(self, t, u):
+        duty = np.clip(u[0], 0.0, 1.0)
+        t_mod = t % self.period
+        val = self.amplitude if t_mod < self.period * duty else 0.0
+        return np.array([val], dtype=float)
+
+
+class Relay(Block):
+    """
+    Relay block with hysteresis.
+    Switches between on_output and off_output when thresholds are crossed.
+    Uses zero-crossing event handlers for high precision in continuous simulation.
+    """
+    def __init__(self, switch_on=0.5, switch_off=-0.5, on_output=1.0, off_output=0.0, initial_state=False, name=None):
+        self.switch_on = switch_on
+        self.switch_off = switch_off
+        self.on_output = on_output
+        self.off_output = off_output
+        self.initial_state = bool(initial_state)
+        
+        super().__init__(
+            num_inputs=1,
+            num_outputs=1,
+            name=name,
+            inputs=[("u", None)],
+            outputs=[("y", None)],
+        )
+        
+        self.current_state = self.initial_state
+        # Register zero-crossing events:
+        # Fired when crossing switch_on (rising/both) or switch_off (falling/both)
+        self.add_event(self.relay_event, self.relay_handler, direction=0)
+
+    def initialize(self):
+        super().initialize()
+        self.current_state = self.initial_state
+
+    def relay_event(self, t, u):
+        # Return distance to threshold
+        if self.current_state:
+            # We are ON, watching for falling below switch_off
+            return u[0] - self.switch_off
+        else:
+            # We are OFF, watching for rising above switch_on
+            return u[0] - self.switch_on
+
+    def relay_handler(self, t, u):
+        if self.current_state:
+            if u[0] <= self.switch_off + 1e-9:
+                self.current_state = False
+        else:
+            if u[0] >= self.switch_on - 1e-9:
+                self.current_state = True
+        return None
+
+    def output(self, t, u):
+        # In case events are not evaluated (e.g. non-stateful simulation)
+        # we can check u directly as well to prevent divergence
+        if u[0] >= self.switch_on:
+            self.current_state = True
+        elif u[0] <= self.switch_off:
+            self.current_state = False
+            
+        val = self.on_output if self.current_state else self.off_output
+        return np.array([val], dtype=float)
+
+
+class Saturation(Block):
+    """
+    Saturation block. Clamps the input to lower and upper limits.
+    """
+    def __init__(self, limit_min=-0.5, limit_max=0.5, name=None):
+        self.limit_min = limit_min
+        self.limit_max = limit_max
+        super().__init__(
+            num_inputs=1,
+            num_outputs=1,
+            name=name,
+            inputs=[("u", None)],
+            outputs=[("y", None)],
+        )
+
+    def output(self, t, u):
+        return np.clip(u, self.limit_min, self.limit_max)
+
+
+class DeadZone(Block):
+    """
+    Dead Zone block. Output is zero when input is within limits.
+    """
+    def __init__(self, limit_min=-0.5, limit_max=0.5, name=None):
+        self.limit_min = limit_min
+        self.limit_max = limit_max
+        super().__init__(
+            num_inputs=1,
+            num_outputs=1,
+            name=name,
+            inputs=[("u", None)],
+            outputs=[("y", None)],
+        )
+
+    def output(self, t, u):
+        val = u[0]
+        if val > self.limit_max:
+            return np.array([val - self.limit_max], dtype=float)
+        elif val < self.limit_min:
+            return np.array([val - self.limit_min], dtype=float)
+        else:
+            return np.zeros(1, dtype=float)
+
+
+class CoulombAndViscousFriction(Block):
+    """
+    Coulomb and Viscous Friction block.
+    y = coulomb * sign(u) + viscous * u
+
+    sign(u) jumps by 2*coulomb whenever u crosses zero (the classic
+    stick-slip discontinuity), and this feeds straight into derivative()
+    in typical use, so an unguarded crossing costs the integrator its
+    order right at that instant. A zero-crossing event is registered
+    purely to force solve_ivp to stop exactly at the crossing, so it never
+    has to fit a smooth step across the kink.
+
+    Unlike PWM's falling edge, there is no clock to re-arm the detector
+    on -- u can cross zero at any time, driven by whatever upstream
+    dynamics feed it. A bare `event = u[0]` has the same restart-on-root
+    problem noted on PWM: solve_ivp resumes exactly AT u==0, sees the
+    event value at ~0 again, and re-triggers with no time progress until
+    the Zeno guard aborts the run. The fix is the same one Relay uses --
+    gate by mode, not by raw value -- implemented here as a Schmitt
+    trigger with a tiny deadband (`event_deadband`): once triggered, the
+    watched threshold flips to the *other* side of zero, so immediately
+    after the handler runs the event value is a safely nonzero
+    (~2*event_deadband) instead of ~0. output() is unaffected -- it still
+    computes the exact sign(u) at whatever u the solver reports -- so this
+    only introduces a numerically negligible (default 1e-9) delay in
+    *when* a crossing is detected, not an error in the output value.
+    """
+    def __init__(self, coulomb=1.0, viscous=1.0, name=None, event_deadband=1e-9):
+        self.coulomb = coulomb
+        self.viscous = viscous
+        self.event_deadband = event_deadband
+        self._side = 0  # -1/+1 once known; 0 = undetermined (set on first evaluation)
+        super().__init__(
+            num_inputs=1,
+            num_outputs=1,
+            name=name,
+            inputs=[("u", None)],
+            outputs=[("y", None)],
+        )
+        self.add_event(self.zero_cross_event, self.zero_cross_handler, direction=0)
+
+    def initialize(self):
+        super().initialize()
+        self._side = 0
+
+    def zero_cross_event(self, t, u):
+        if self._side == 0:
+            self._side = 1 if u[0] >= 0 else -1
+        # side > 0: watch for u falling through -deadband (confirmed negative crossing)
+        # side < 0: watch for u rising through +deadband (confirmed positive crossing)
+        return u[0] + self._side * self.event_deadband
+
+    def zero_cross_handler(self, t, u):
+        self._side = -self._side
+        return None
+
+    def output(self, t, u):
+        return np.array([self.coulomb * np.sign(u[0]) + self.viscous * u[0]], dtype=float)
+
+# Alias for ease of import
+CoulombViscousFriction = CoulombAndViscousFriction
