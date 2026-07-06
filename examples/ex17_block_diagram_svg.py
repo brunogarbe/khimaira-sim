@@ -20,13 +20,13 @@ def main():
     outer_ref = Step(step_time=1.0, initial_value=0.0, final_value=2.0, name="OuterReference")
     outer_error = Sum(signs="+-", name="OuterError")
     outer_ctrl = Gain(K=2.0, name="OuterController")
-    
+
     inner_error = Sum(signs="+-", name="InnerError")
     inner_ctrl = Gain(K=4.0, name="InnerController")
-    
+
     plant_inner = Integrator(initial_value=0.0, name="PlantInner")
     plant_outer = Integrator(initial_value=0.0, name="PlantOuter")
-    
+
     inner_sensor = Gain(K=1.0, name="InnerSensor")
     outer_sensor = Gain(K=1.0, name="OuterSensor")
 
@@ -46,14 +46,14 @@ def main():
     sys.connect(outer_ref, 0, outer_error, 0)
     sys.connect(outer_error, 0, outer_ctrl, 0)
     sys.connect(outer_ctrl, 0, inner_error, 0)
-    
+
     sys.connect(inner_error, 0, inner_ctrl, 0)
     sys.connect(inner_ctrl, 0, plant_inner, 0)
     sys.connect(plant_inner, 0, plant_outer, 0)
-    
+
     sys.connect(plant_inner, 0, inner_sensor, 0)
     sys.connect(inner_sensor, 0, inner_error, 1)  # Inner Feedback Loop
-    
+
     sys.connect(plant_outer, 0, outer_sensor, 0)
     sys.connect(outer_sensor, 0, outer_error, 1)  # Outer Feedback Loop
 
@@ -63,8 +63,18 @@ def main():
     # Name the output port for clear labeling
     plant_outer.outputs[0].name = "y"
 
-    # 5. Generate the SVG block diagram specifying outputs
-    svg_content = sys.svg(outputs=[plant_outer])
+    # 5. Generate the SVG block diagram specifying outputs and custom style options
+    custom_style = {
+        "stroke_width_block": 3,
+        "col_spacing": 40,
+        "colors": {
+            "OuterController": "#10b981",  # Green
+            "InnerController": "#06b6d4",  # Cyan
+            "PlantInner": "#8b5cf6",       # Violet
+            "PlantOuter": "#d946ef",       # Fuchsia
+        }
+    }
+    svg_content = sys.svg(outputs=[plant_outer], style=custom_style)
 
     # 6. Save the SVG file
     output_filename = "block_diagram.svg"

@@ -873,6 +873,338 @@ class System:
 
                 return msg
 
+        def svg(self, outputs: Optional[list] = None, style: Optional[dict] = None) -> str:
+                """
+                Generates an SVG block diagram of the compiled system.
+                Uses a topological layering layout and orthogonal routing.
+                """
+                if not self.block_order:
+                        self.compile()
+
+                # Merge custom style configuration
+                default_style = {
+                        "margin_x": 60,
+                        "margin_y": 60,
+                        "box_width": 130,
+                        "box_height": 65,
+                        "col_spacing": 110,
+                        "row_spacing": 55,
+                        "border_radius": 6,
+                        "stroke_width_signal": 2,
+                        "stroke_width_block": 2,
+                        "stroke_color_signal": "#475569",
+                        "grid_color": "#f1f5f9",
+                        "bg_color": "#ffffff",
+                        "text_color": "#1e293b",
+                        "muted_text_color": "#64748b",
+                        "shadow_opacity": 0.08,
+                        "font_family": "system-ui, -apple-system, sans-serif",
+                        "font_size_title": 11,
+                        "font_size_class": 9,
+                        "font_size_label": 10,
+                        "font_weight_title": "bold",
+                        "font_weight_label": "bold",
+                        "colors": {
+                                "sources": "#2563eb",
+                                "continuous": "#9333ea",
+                                "discrete": "#ea580c",
+                                "discontinuities": "#dc2626",
+                                "math": "#475569"
+                        }
+                }
+                cfg = default_style.copy()
+                if style is not None:
+                        for k, v in style.items():
+                                if isinstance(v, dict) and k in cfg and isinstance(cfg[k], dict):
+                                        cfg[k] = {**cfg[k], **v}
+                                else:
+                                        cfg[k] = v
+
+                output_ports = []
+                if outputs is not None:
+                        for item in outputs:
+                                if isinstance(item, tuple):
+                                        blk, port_idx = item
+                                else:
+                                        blk, port_idx = item, 0
+                                output_ports.append((blk, port_idx))
+
+                import collections
+                # Calculate columns (topological level) using DFS to break feedback loops
+                levels = {blk: 0 for blk in self.blocks}
+                visited = set()
+                path = set()
+
+                def dfs(node, current_level):
+                        levels[node] = max(levels[node], current_level)
+                        visited.add(node)
+                        path.add(node)
+                        for conn in self.connections:
+                                if conn.output_block == node:
+                                        succ = conn.input_block
+                                        if succ in path:
+                                                # Feedback loop detected; skip to avoid infinite push
+                                                continue
+                                        dfs(succ, current_level + 1)
+                        path.remove(node)
+
+                # Start from sources (blocks with no incoming connections)
+                incoming = {blk: 0 for blk in self.blocks}
+                for conn in self.connections:
+                        incoming[conn.input_block] += 1
+
+                sources = [blk for blk in self.blocks if incoming[blk] == 0]
+                for src in sources:
+                        dfs(src, 0)
+
+                # Handle any remaining nodes in cycles that don't have paths from sources
+                for blk in self.blocks:
+                        if blk not in visited:
+                                dfs(blk, 0)
+
+                # Identify feedback path blocks (blocks in feedback loop going back to secondary Sum ports)
+                feedback_blocks = set()
+                for conn in self.connections:
+                        if conn.input_block.__class__.__name__ == "Sum" and conn.input_index >= 1:
+                                curr = conn.output_block
+                                while curr is not None and curr not in feedback_blocks:
+                                        if curr.__class__.__name__ in ("Step", "Sine", "Constant", "Sum", "Integrator", "SecondOrderIntegrator"):
+                                                break
+                                        feedback_blocks.add(curr)
+                                        prev = None
+                                        for c in self.connections:
+                                                if c.input_block == curr:
+                                                        prev = c.output_block
+                                                        break
+                                        curr = prev
+
+                # Group forward blocks by level to layout the main path
+                col_blocks = collections.defaultdict(list)
+                for blk in self.blocks:
+                        if blk not in feedback_blocks:
+                                col_blocks[levels[blk]].append(blk)
+
+                box_width = cfg["box_width"]
+                box_height = cfg["box_height"]
+                col_spacing = cfg["col_spacing"]
+                row_spacing = cfg["row_spacing"]
+
+                col_width = box_width + col_spacing
+                row_height = box_height + row_spacing
+                margin_x = cfg["margin_x"]
+                margin_y = cfg["margin_y"]
+
+                coords = {}
+                blk_rows = {blk: 0 for blk in self.blocks}
+
+                # Layout forward blocks at row 0
+                for col, blks in col_blocks.items():
+                        for row_idx, blk in enumerate(blks):
+                                x = col * col_width + margin_x
+                                y = row_idx * row_height + margin_y
+                                coords[blk] = (x, y)
+                                blk_rows[blk] = row_idx
+
+                # Lay out feedback blocks below, ordered by feedback loop span
+                fb_spans = {}
+                fb_connections = {}
+                for fb_blk in feedback_blocks:
+                        plant_blk = None
+                        for c in self.connections:
+                                if c.input_block == fb_blk:
+                                        plant_blk = c.output_block
+                                        break
+                        sum_blk = None
+                        for c in self.connections:
+                                if c.output_block == fb_blk:
+                                        sum_blk = c.input_block
+                                        break
+                        if plant_blk and sum_blk:
+                                span = levels[plant_blk] - levels[sum_blk]
+                                fb_spans[fb_blk] = span
+                                fb_connections[fb_blk] = (sum_blk, plant_blk)
+
+                sorted_fb = sorted(fb_spans.keys(), key=lambda b: fb_spans[b])
+                for idx, fb_blk in enumerate(sorted_fb):
+                        sum_blk, plant_blk = fb_connections[fb_blk]
+                        col = (levels[sum_blk] + levels[plant_blk]) / 2
+                        row = idx + 1
+                        levels[fb_blk] = col
+                        blk_rows[fb_blk] = row
+                        x = col * col_width + margin_x
+                        y = row * row_height + margin_y
+                        coords[fb_blk] = (x, y)
+
+                # Compute SVG canvas size
+                max_col = max(levels.values()) if levels else 0
+                max_row = max(blk_rows.values()) if blk_rows else 0
+                svg_width = int((max_col + 1) * col_width + margin_x)
+                svg_height = int((max_row + 1) * row_height + margin_y + 40)
+
+                # Color classification helper
+                def get_blk_color(b):
+                        if b.name in cfg["colors"]:
+                                return cfg["colors"][b.name]
+                        cls_name = b.__class__.__name__
+                        if cls_name in cfg["colors"]:
+                                return cfg["colors"][cls_name]
+                        mod = b.__class__.__module__
+                        for key, color in cfg["colors"].items():
+                                if key in mod:
+                                        return color
+                        return cfg["colors"].get("math", "#475569")
+
+                # Port coordinates helper
+                def get_port_pos(b, p_type, p_idx):
+                        left, top = coords[b]
+                        if b.__class__.__name__ == "Sum":
+                                cx = left + box_width / 2
+                                cy = top + box_height / 2
+                                r = 20
+                                if p_type == "out":
+                                        return cx + r, cy
+                                else:
+                                        if p_idx == 0:
+                                                return cx - r, cy
+                                        elif p_idx == 1:
+                                                return cx, cy + r
+                                        else:
+                                                return cx, cy - r
+                        elif b in feedback_blocks:
+                                # Reverse port side for right-to-left flow!
+                                n_ports = b.num_outputs if p_type == "out" else b.num_inputs
+                                dy = (p_idx + 1) * (box_height / (n_ports + 1))
+                                if p_type == "out":
+                                        return left, top + dy  # output on the left
+                                else:
+                                        return left + box_width, top + dy  # input on the right
+                        else:
+                                n_ports = b.num_outputs if p_type == "out" else b.num_inputs
+                                dy = (p_idx + 1) * (box_height / (n_ports + 1))
+                                if p_type == "out":
+                                        return left + box_width, top + dy
+                                else:
+                                        return left, top + dy
+
+                # Start building SVG string
+                lines = [
+                        f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_width}" height="{svg_height}" viewBox="0 0 {svg_width} {svg_height}" style="background-color: {cfg["bg_color"]};">',
+                        '  <defs>',
+                        '    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">',
+                        f'      <circle cx="2" cy="2" r="1" fill="{cfg["grid_color"]}" />',
+                        '    </pattern>',
+                        '    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">',
+                        f'      <feDropShadow dx="2" dy="2" stdDeviation="3" flood-opacity="{cfg["shadow_opacity"]}" />',
+                        '    </filter>',
+                        '    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">',
+                        f'      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="{cfg["stroke_color_signal"]}" />',
+                        '    </marker>',
+                        '  </defs>',
+                        '  <rect width="100%" height="100%" fill="url(#grid)" />'
+                ]
+
+                # Draw connections (lines and arrows) first so they go behind blocks
+                for conn in self.connections:
+                        p_src = get_port_pos(conn.output_block, "out", conn.output_index)
+                        p_dst = get_port_pos(conn.input_block, "in", conn.input_index)
+
+                        if conn.input_block in feedback_blocks:
+                                # Feedback Input connection (e.g. Plant -> Sensor): routes down/right and left
+                                # source is on right of plant, destination is on right of sensor
+                                x_mid = p_src[0] + 15
+                                path_d = f"M {p_src[0]} {p_src[1]} L {x_mid} {p_src[1]} L {x_mid} {p_dst[1]} L {p_dst[0]} {p_dst[1]}"
+                        elif conn.output_block in feedback_blocks:
+                                # Feedback Output connection (e.g. Sensor -> Sum): routes left and up/down
+                                # source is on left of sensor, destination is on bottom/top of Sum
+                                path_d = f"M {p_src[0]} {p_src[1]} L {p_dst[0]} {p_src[1]} L {p_dst[0]} {p_dst[1]}"
+                        else:
+                                # Standard Forward connection
+                                if p_src[0] < p_dst[0]:
+                                        x_mid = (p_src[0] + p_dst[0]) / 2
+                                        path_d = f"M {p_src[0]} {p_src[1]} L {x_mid} {p_src[1]} L {x_mid} {p_dst[1]} L {p_dst[0]} {p_dst[1]}"
+                                        # Draw output port metadata label if present (only on forward lines)
+                                        port_obj = conn.output_block.outputs[conn.output_index]
+                                        if port_obj and getattr(port_obj, "name", None):
+                                                label_x = p_src[0] + 8
+                                                label_y = p_src[1] - 5
+                                                lines.append(f'  <text x="{label_x}" y="{label_y}" font-size="{cfg["font_size_class"]}px" font-family="{cfg["font_family"]}" fill="{cfg["muted_text_color"]}">{port_obj.name}</text>')
+                                else:
+                                        # General feedback routing (fallback)
+                                        x_right = p_src[0] + 20
+                                        x_left = p_dst[0] - 20
+                                        y_bypass = max(p_src[1], p_dst[1]) + 45
+                                        path_d = f"M {p_src[0]} {p_src[1]} L {x_right} {p_src[1]} L {x_right} {y_bypass} L {x_left} {y_bypass} L {x_left} {p_dst[1]} L {p_dst[0]} {p_dst[1]}"
+
+                        # Draw the line
+                        lines.append(f'  <path d="{path_d}" fill="none" stroke="{cfg["stroke_color_signal"]}" stroke-width="{cfg["stroke_width_signal"]}" marker-end="url(#arrow)" />')
+
+                        # Draw output port metadata label for feedback blocks if present
+                        if conn.output_block in feedback_blocks:
+                                port_obj = conn.output_block.outputs[conn.output_index]
+                                if port_obj and getattr(port_obj, "name", None):
+                                        label_x = p_src[0] - 15
+                                        label_y = p_src[1] - 5
+                                        lines.append(f'  <text x="{label_x}" y="{label_y}" font-size="{cfg["font_size_class"]}px" font-family="{cfg["font_family"]}" fill="{cfg["muted_text_color"]}" text-anchor="end">{port_obj.name}</text>')
+
+                        # Draw sum block sign if destination is a Sum block
+                        if conn.input_block.__class__.__name__ == "Sum":
+                                # Get sign
+                                signs = getattr(conn.input_block, "signs", [])
+                                if conn.input_index < len(signs):
+                                        sign = signs[conn.input_index]
+                                        # position sign relative to target port
+                                        if conn.input_index == 0: # left input
+                                                sign_x, sign_y = p_dst[0] - 10, p_dst[1] - 5
+                                        elif conn.input_index == 1: # bottom input
+                                                sign_x, sign_y = p_dst[0] + 5, p_dst[1] + 12
+                                        else: # top input
+                                                sign_x, sign_y = p_dst[0] + 5, p_dst[1] - 8
+                                        lines.append(f'  <text x="{sign_x}" y="{sign_y}" font-size="{cfg["font_size_label"]}px" font-weight="{cfg["font_weight_label"]}" font-family="{cfg["font_family"]}" fill="{cfg["stroke_color_signal"]}" text-anchor="middle">{sign}</text>')
+
+                # Draw blocks
+                for blk in self.blocks:
+                        left, top = coords[blk]
+                        color = get_blk_color(blk)
+
+                        if blk.__class__.__name__ == "Sum":
+                                cx = left + box_width / 2
+                                cy = top + box_height / 2
+                                r = 20
+                                # Circle for Summing block
+                                lines.append(f'  <circle cx="{cx}" cy="{cy}" r="{r}" fill="{cfg["bg_color"]}" stroke="{color}" stroke-width="{cfg["stroke_width_block"]}" filter="url(#shadow)" />')
+                                lines.append(f'  <text x="{cx}" y="{cy + 4}" font-size="15px" font-weight="bold" font-family="{cfg["font_family"]}" text-anchor="middle" fill="{cfg["text_color"]}">Σ</text>')
+                                lines.append(f'  <text x="{cx}" y="{cy - r - 8}" font-size="{cfg["font_size_label"]}px" font-weight="{cfg["font_weight_label"]}" font-family="{cfg["font_family"]}" text-anchor="middle" fill="{cfg["text_color"]}">{blk.name}</text>')
+                        else:
+                                # Rectangle for normal block
+                                lines.append(f'  <rect x="{left}" y="{top}" width="{box_width}" height="{box_height}" rx="{cfg["border_radius"]}" ry="{cfg["border_radius"]}" fill="{cfg["bg_color"]}" stroke="{color}" stroke-width="{cfg["stroke_width_block"]}" filter="url(#shadow)" />')
+                                
+                                # Text: Block Name (bold)
+                                text_y1 = top + 26
+                                lines.append(f'  <text x="{left + box_width/2}" y="{text_y1}" font-size="{cfg["font_size_title"]}px" font-weight="{cfg["font_weight_title"]}" font-family="{cfg["font_family"]}" text-anchor="middle" fill="{cfg["text_color"]}">{blk.name}</text>')
+                                
+                                # Text: Class Name (smaller, lighter)
+                                text_y2 = top + 42
+                                lines.append(f'  <text x="{left + box_width/2}" y="{text_y2}" font-size="{cfg["font_size_class"]}px" font-family="{cfg["font_family"]}" text-anchor="middle" fill="{cfg["muted_text_color"]}">{blk.__class__.__name__}</text>')
+
+                # Draw external output arrows pointing to the right
+                for blk, port_idx in output_ports:
+                        if blk in coords:
+                                p_src = get_port_pos(blk, "out", port_idx)
+                                x_src, y_src = p_src
+                                x_dst = x_src + 45
+                                path_d = f"M {x_src} {y_src} L {x_dst} {y_src}"
+                                lines.append(f'  <path d="{path_d}" fill="none" stroke="{cfg["stroke_color_signal"]}" stroke-width="{cfg["stroke_width_signal"]}" marker-end="url(#arrow)" />')
+                                
+                                # Draw label above output arrow
+                                port_obj = blk.outputs[port_idx]
+                                port_name = getattr(port_obj, "name", "") or "y"
+                                label_x = x_src + 20
+                                label_y = y_src - 5
+                                lines.append(f'  <text x="{label_x}" y="{label_y}" font-size="{cfg["font_size_label"]}px" font-weight="{cfg["font_weight_label"]}" font-family="{cfg["font_family"]}" fill="{cfg["stroke_color_signal"]}" text-anchor="middle">{port_name}</text>')
+
+                lines.append('</svg>')
+                return "\n".join(lines)
+
 
 @dataclass
 class SolverResult:
@@ -986,13 +1318,20 @@ class Simulator:
         # ------------------------------------------------------------------
         def simulate_nostates(self, sys, t_start, t_final, dt_max):
                 """Purely discrete/algebraic system: sample outputs on a grid,
-                applying clock updates at region starts."""
+                applying clock updates at region starts. There is no ODE
+                solver in this path to root-find block events, so their sign
+                changes are detected between consecutive grid points and the
+                handlers applied at the first sample past the crossing
+                (switching lag is bounded by the grid step dt)."""
                 dt = dt_max if np.isfinite(dt_max) else (t_final - t_start) / 1000.0
                 X_null = np.array([])
 
                 scheduler = Scheduler()
                 scheduler.clocks = list(sys.clocks)
                 regions = scheduler.get_regions(t_start=t_start, t_end=t_final)
+
+                all_events = sys.get_events_list()
+                prev_vals = [None] * len(all_events)
 
                 t_array = np.empty(0)
                 y_array = np.empty((sys.total_num_outputs, 0))
@@ -1006,6 +1345,24 @@ class Simulator:
                                         clk.call_handlers(region.t_start)
                                 grid = np.arange(region.t_start, region.t_final, dt)
                                 for t_cur in grid:
+                                        for i, ((blk, data, eh), ev_fn) in enumerate(
+                                                        zip(sys.events_spec, all_events)):
+                                                value = ev_fn(t_cur, X_null)
+                                                prev = prev_vals[i]
+                                                prev_vals[i] = value
+                                                if prev is None:
+                                                        continue
+                                                rising = prev < 0.0 <= value
+                                                falling = prev > 0.0 >= value
+                                                if not ((eh.direction >= 0 and rising) or
+                                                        (eh.direction <= 0 and falling)):
+                                                        continue
+                                                out = sys._compute_outputs(t_cur, X_null)
+                                                u = sys._local_input(data, out)
+                                                eh.handler(t_cur, [], None, u)
+                                                # the handler may flip the mode the
+                                                # event function branches on
+                                                prev_vals[i] = ev_fn(t_cur, X_null)
                                         Y_cur = sys.output(t_cur, X_null)
                                         t_array = np.append(t_array, t_cur)
                                         y_array = np.append(

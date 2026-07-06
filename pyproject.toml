@@ -12,6 +12,7 @@ dependencies = [
     "scipy>=1.18.0",
     "sortedcontainers>=2.4.0",
     "sphinx>=9.1.0",
+    "svgwrite>=1.4.3",
 ]
 
 [build-system]

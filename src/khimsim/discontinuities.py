@@ -68,7 +68,11 @@ class Relay(Block):
     """
     Relay block with hysteresis.
     Switches between on_output and off_output when thresholds are crossed.
-    Uses zero-crossing event handlers for high precision in continuous simulation.
+    Uses zero-crossing event handlers for high precision in continuous
+    simulation; in state-free (sampled) simulations the same events are
+    detected on the sampling grid by the engine. The on/off mode is
+    committed exclusively by the event handler -- output() never resolves
+    the thresholds itself (see the comment in output()).
     """
     def __init__(self, switch_on=0.5, switch_off=-0.5, on_output=1.0, off_output=0.0, initial_state=False, name=None):
         self.switch_on = switch_on
@@ -112,14 +116,15 @@ class Relay(Block):
                 self.current_state = True
         return None
 
-    def output(self, t, u):
-        # In case events are not evaluated (e.g. non-stateful simulation)
-        # we can check u directly as well to prevent divergence
-        if u[0] >= self.switch_on:
-            self.current_state = True
-        elif u[0] <= self.switch_off:
-            self.current_state = False
-            
+    def output(self, t):
+        # Frozen to the committed mode: current_state changes ONLY in
+        # relay_handler, at solver-located crossings. Resolving the
+        # thresholds here instead (mutating or not) breaks the integration:
+        # a mutation flips the event function's branch between brentq's
+        # bracket evaluations, and even a pure instantaneous resolution
+        # creates a sliding mode at an attractive switching surface (the
+        # trial trajectory chatters on the threshold and the zero-crossing
+        # never registers at step endpoints, stalling the solver).
         val = self.on_output if self.current_state else self.off_output
         return np.array([val], dtype=float)
 

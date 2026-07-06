@@ -10,3 +10,5 @@ wheels/
 .venv
 .claude
 alpha
+old
+references
