@@ -1,5 +1,6 @@
 from __future__ import annotations
 import inspect
+import numbers
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -14,6 +15,10 @@ from collections import namedtuple
 import logging
 logger = logging.getLogger("khimsim")
 logger.addHandler(logging.NullHandler())
+
+# stack of Systems opened as context managers (`with System() as sys:`);
+# blocks instantiated inside such a block auto-register with the innermost one
+_ACTIVE_SYSTEMS: list = []
 
 # --------------------------------------------------------------------------
 # EventHandler: pairs a zero-crossing condition with its handler
@@ -165,6 +170,138 @@ def _make_signals(n, spec, prefix):
 
 
 # --------------------------------------------------------------------------
+# PortRef: a reference to one port of a block, for the '>>' wiring syntax
+# --------------------------------------------------------------------------
+class PortRef:
+    """
+    Lightweight handle to one port of a Block, created by indexing or by
+    port-name attribute access:
+
+        ref[0] >> error[0]          # index syntax
+        ref.y0 >> error.u0          # named-port syntax
+
+    Direction is decided by position around '>>': the left side is used as
+    an output, the right side as an input. Wires made this way are recorded
+    on the blocks themselves and converted into real Connections when a
+    System compiles (auto-discovering unregistered blocks on the way), so
+    no System reference is needed at wiring time.
+
+    Arithmetic composes ports into small block circuits on the fly,
+    auto-instantiating Sum / Gain / Constant blocks:
+
+        4.0 * (ref[0] - plant[0]) >> plant[0]
+
+    supports: port +/- port, port +/- scalar, scalar +/- port,
+    scalar * port, port * scalar, port / scalar, -port.
+    """
+
+    __slots__ = ("block", "out_index", "in_index")
+
+    def __init__(self, block, out_index=None, in_index=None):
+        self.block = block
+        self.out_index = out_index
+        self.in_index = in_index
+
+    def __repr__(self):
+        return f"PortRef({self.block.name}, out={self.out_index}, in={self.in_index})"
+
+    # ---- role resolution ---------------------------------------------------
+    def _as_source(self):
+        if self.out_index is None:
+            raise WiringError(
+                f"'{self.block.name}' port cannot be used as a signal source "
+                f"(not a valid output port)")
+        return self.block, self.out_index
+
+    def _as_dest(self):
+        if self.in_index is None:
+            raise WiringError(
+                f"'{self.block.name}' port cannot be used as a signal "
+                f"destination (not a valid input port)")
+        return self.block, self.in_index
+
+    # ---- wiring: src >> dst --------------------------------------------------
+    def __rshift__(self, other):
+        if isinstance(other, Block):
+            other = PortRef(other,
+                            out_index=0 if other.num_outputs > 0 else None,
+                            in_index=0 if other.num_inputs > 0 else None)
+        if not isinstance(other, PortRef):
+            return NotImplemented
+        src, src_idx = self._as_source()
+        dst, dst_idx = other._as_dest()
+        if not (0 <= src_idx < src.num_outputs):
+            raise WiringError(f"{src.name} has no output port {src_idx}")
+        if not (0 <= dst_idx < dst.num_inputs):
+            raise WiringError(f"{dst.name} has no input port {dst_idx}")
+        wire = (src, src_idx, dst, dst_idx)
+        src._wires.append(wire)
+        if dst is not src:
+            dst._wires.append(wire)
+        return other        # allows chaining: a[0] >> b[0] >> ... (b[0] carries both roles)
+
+    # ---- arithmetic sugar ----------------------------------------------------
+    def _coerce(self, other):
+        """Return `other` as a PortRef (wrapping scalars in a Constant), or
+        None when it cannot be part of a signal expression."""
+        if isinstance(other, PortRef):
+            return other
+        if isinstance(other, numbers.Number):
+            from .sources import Constant
+            return PortRef(Constant(float(other)), out_index=0)
+        return None
+
+    @staticmethod
+    def _sum2(a, b, signs):
+        from .math import Sum
+        s = Sum(signs=signs)
+        a >> PortRef(s, in_index=0)
+        b >> PortRef(s, in_index=1)
+        return PortRef(s, out_index=0)
+
+    def __add__(self, other):
+        o = self._coerce(other)
+        return self._sum2(self, o, "++") if o is not None else NotImplemented
+
+    def __radd__(self, other):
+        o = self._coerce(other)
+        return self._sum2(o, self, "++") if o is not None else NotImplemented
+
+    def __sub__(self, other):
+        o = self._coerce(other)
+        return self._sum2(self, o, "+-") if o is not None else NotImplemented
+
+    def __rsub__(self, other):
+        o = self._coerce(other)
+        return self._sum2(o, self, "+-") if o is not None else NotImplemented
+
+    def _gain(self, k):
+        from .math import Gain
+        g = Gain(float(k))
+        self >> PortRef(g, in_index=0)
+        return PortRef(g, out_index=0)
+
+    def __mul__(self, other):
+        if isinstance(other, PortRef):
+            raise TypeError(
+                "signal * signal needs a multiplier block; only scalar "
+                "gains can be applied with '*' in wire expressions")
+        if isinstance(other, numbers.Number):
+            return self._gain(other)
+        return NotImplemented
+
+    __rmul__ = __mul__
+
+    def __truediv__(self, other):
+        if isinstance(other, numbers.Number):
+            return self._gain(1.0 / other)
+        return NotImplemented
+
+    def __neg__(self):
+        return self._gain(-1.0)
+
+
+# --------------------------------------------------------------------------
 # Block: base class for every simulation element
 # --------------------------------------------------------------------------
 class Block(ABC):
@@ -242,6 +379,15 @@ class Block(ABC):
                 for ev in (events or []):
                         self.add_event(*ev)     # (condition, handler[, direction])
 
+                # deferred '>>' wires: (src_block, out_idx, dst_block, in_idx)
+                # tuples shared by both endpoint blocks, converted into real
+                # Connections when a System compiles (auto-discovery)
+                self._wires = []
+
+                # auto-register with the innermost `with System() as sys:` block
+                if _ACTIVE_SYSTEMS:
+                        _ACTIVE_SYSTEMS[-1].add(self)
+
         def initialize(self):
                 self.log.append("init")
 
@@ -296,6 +442,41 @@ class Block(ABC):
                 self._events_adapt.append(EventHandler(
                         self, _build_adapter(ev), _build_adapter(handler),
                         direction, name))                 # FIX: event fn is adapted too
+
+        # ---- '>>' wiring syntax ------------------------------------------------
+        def __getitem__(self, idx):
+                """blk[i] -> PortRef; usable as output (left of >>) when i is
+                a valid output port, as input (right of >>) when i is a valid
+                input port."""
+                if not isinstance(idx, (int, np.integer)):
+                        raise TypeError(f"port index must be an integer, got {idx!r}")
+                if idx < 0 or idx >= max(self.num_outputs, self.num_inputs):
+                        raise IndexError(f"{self.name} has no port {idx}")
+                return PortRef(self,
+                               out_index=idx if idx < self.num_outputs else None,
+                               in_index=idx if idx < self.num_inputs else None)
+
+        def __getattr__(self, name):
+                """blk.<port-name> -> PortRef (e.g. ref.y0 >> error.u0).
+                Only reached when normal attribute lookup fails."""
+                try:
+                        outs = object.__getattribute__(self, "outputs")
+                        ins = object.__getattribute__(self, "inputs")
+                except AttributeError:      # too early in __init__
+                        raise AttributeError(name)
+                oi = next((i for i, p in enumerate(outs) if p.name == name), None)
+                ii = next((i for i, p in enumerate(ins) if p.name == name), None)
+                if oi is None and ii is None:
+                        raise AttributeError(
+                                f"'{self.__class__.__name__}' object has no attribute "
+                                f"or port named '{name}'")
+                return PortRef(self, out_index=oi, in_index=ii)
+
+        def __rshift__(self, other):
+                """blk >> ... : shorthand for blk[0] >> ..."""
+                if self.num_outputs == 0:
+                        raise WiringError(f"{self.name} has no outputs to wire from")
+                return PortRef(self, out_index=0) >> other
 
         def __repr__(self):
                 return f"<{self.name}: {self.num_inputs}u/{self.num_outputs}y" \
@@ -591,6 +772,19 @@ class System:
                 self.events_spec = []      # (block, BlockData, adapted EventHandler)
                 self.graph = None
                 self.algebraic_solver = algebraic_solver or FsolveAlgebraicSolver()
+                # SubSystems flattened by compile(): {sub: (in_map, out_map)},
+                # kept so connections/lookups naming the sub still resolve
+                self._expanded = {}
+
+        # ---- context manager: `with System() as sys:` auto-adds every block
+        # instantiated inside the block (see Block.__init__) -------------------
+        def __enter__(self):
+                _ACTIVE_SYSTEMS.append(self)
+                return self
+
+        def __exit__(self, exc_type, exc, tb):
+                _ACTIVE_SYSTEMS.remove(self)
+                return False
 
         def add(self, blk):
                 if blk in self.blocks_spec:
@@ -632,7 +826,145 @@ class System:
                 self.connections.append(
                         Connection(output_blk, output_idx, input_blk, input_idx))
 
+        def discard(self, blk):
+                """Remove a block if registered (no error otherwise). Global
+                indices are rebuilt from scratch at compile time, so the
+                stale totals left here are harmless."""
+                if blk in self.blocks_spec:
+                        self.blocks.remove(blk)
+                        del self.blocks_spec[blk]
+
+        def feedback(self, forward, backward,
+                     forward_out=0, backward_in=0, backward_out=0, forward_in=0):
+                """Close a feedback pair with two connections:
+
+                    forward[forward_out]   -> backward[backward_in]
+                    backward[backward_out] -> forward[forward_in]
+
+                Unregistered blocks are added automatically. No summing
+                junction or sign inversion is inserted -- wire those
+                explicitly (or bake the sign into the backward block)."""
+                for blk in (forward, backward):
+                        if blk not in self.blocks_spec:
+                                self.add(blk)
+                self.connect(forward, forward_out, backward, backward_in)
+                self.connect(backward, backward_out, forward, forward_in)
+                return forward
+
+        # ---- deferred-wiring / auto-discovery machinery -----------------------
+        def _has_connection(self, src, src_idx, dst, dst_idx):
+                return any(c.output_block is src and c.output_index == src_idx
+                           and c.input_block is dst and c.input_index == dst_idx
+                           for c in self.connections)
+
+        def _resolve_source(self, blk, idx):
+                """Follow a (block, output port) through flattened SubSystems
+                down to the atomic inner source."""
+                while blk in self._expanded:
+                        out_map = self._expanded[blk][1]
+                        if idx not in out_map:
+                                raise WiringError(
+                                        f"subsystem '{blk.name}' output port {idx} has "
+                                        f"no map_output() entry")
+                        blk, idx = out_map[idx]
+                return blk, idx
+
+        def _resolve_dests(self, blk, idx):
+                """Follow a (block, input port) through flattened SubSystems;
+                one boundary port may fan out to several inner inputs."""
+                if blk not in self._expanded:
+                        return [(blk, idx)]
+                in_map = self._expanded[blk][0]
+                if idx not in in_map:
+                        raise WiringError(
+                                f"subsystem '{blk.name}' input port {idx} has "
+                                f"no map_input() entry")
+                dests = []
+                for b, i in in_map[idx]:
+                        dests.extend(self._resolve_dests(b, i))
+                return dests
+
+        def _convert_wires(self):
+                """Auto-discovery: walk the '>>' wires attached to registered
+                blocks, register every block reachable through them, and turn
+                the wires into Connections (deduplicated). Returns True when
+                anything changed."""
+                changed = False
+                progress = True
+                while progress:
+                        progress = False
+                        for blk in list(self.blocks):
+                                for (src, so, dst, di) in list(blk._wires):
+                                        sb, si = self._resolve_source(src, so)
+                                        for (db, dii) in self._resolve_dests(dst, di):
+                                                for b in (sb, db):
+                                                        if b not in self.blocks_spec:
+                                                                self.add(b)
+                                                                progress = True
+                                                if not self._has_connection(sb, si, db, dii):
+                                                        self.connections.append(
+                                                                Connection(sb, si, db, dii))
+                                                        progress = True
+                        if progress:
+                                changed = True
+                return changed
+
+        def _expand_subsystems(self):
+                """Flatten every registered SubSystem: its inner blocks become
+                ordinary system blocks and every connection touching one of
+                its boundary ports is rewritten to the mapped inner port.
+                Returns True when anything was expanded."""
+                subs = [b for b in self.blocks if isinstance(b, SubSystem)]
+                if not subs:
+                        return False
+                for sub in subs:
+                        blocks, conns, in_map, out_map = sub.flatten()
+                        self._expanded[sub] = (in_map, out_map)
+                        self.discard(sub)
+                        for b in blocks:
+                                if b not in self.blocks_spec:
+                                        self.add(b)
+                        rewritten = []
+                        for c in self.connections:
+                                sb, si = self._resolve_source(c.output_block,
+                                                              c.output_index)
+                                for (db, di) in self._resolve_dests(c.input_block,
+                                                                    c.input_index):
+                                        rewritten.append(Connection(sb, si, db, di))
+                        self.connections = rewritten
+                        for (sb, si, db, di) in conns:
+                                if not self._has_connection(sb, si, db, di):
+                                        self.connections.append(
+                                                Connection(sb, si, db, di))
+                return True
+
+        def _reindex(self):
+                """Re-register every block from scratch, preserving order, so
+                global state/output indices are consistent after SubSystem
+                expansion or block removal (a no-op re-derivation otherwise)."""
+                blocks = self.blocks
+                self.blocks = []
+                self.blocks_spec = {}
+                self.total_num_outputs = 0
+                self.total_num_states = 0
+                self.total_num_discrete = 0
+                for blk in blocks:
+                        self.add(blk)
+
         def compile(self):
+                # ---- 0. resolve deferred wiring --------------------------------
+                # Convert '>>' wires into Connections, auto-registering blocks
+                # reachable through them, and flatten SubSystems into their
+                # inner blocks. Alternate the two until stable (expansion can
+                # surface inner blocks whose wires discover further blocks),
+                # then rebuild the global index maps.
+                for _ in range(100):
+                        changed = self._convert_wires()
+                        changed = self._expand_subsystems() or changed
+                        if not changed:
+                                break
+                self._reindex()
+
                 # ---- 1. dependency graph for the OUTPUT pass -------------------
                 # Edge src -> dst exists only when dst's output algebraically
                 # needs its current input (direct feedthrough). Blocks whose
@@ -1206,6 +1538,127 @@ class System:
                 return "\n".join(lines)
 
 
+# --------------------------------------------------------------------------
+# SubSystem: a reusable composite block, flattened away at compile time
+# --------------------------------------------------------------------------
+class SubSystem(Block):
+        """
+        A group of blocks with internal wiring, exposed to the outer System
+        as a single Block with declared input/output ports. When the outer
+        System compiles, every SubSystem is FLATTENED: its inner blocks
+        become ordinary system blocks and the boundary ports are spliced
+        away -- there is no runtime indirection or overhead.
+
+        The intended reuse pattern is subclassing, so each instance builds a
+        FRESH set of inner blocks (block objects cannot be shared between
+        two running systems):
+
+            class Stage(SubSystem):
+                def __init__(self, name=None):
+                    super().__init__(num_inputs=1, num_outputs=1, name=name)
+                    g = self.add(Gain(2.0))
+                    f = self.add(TransferFunction([1.0], [0.5, 1.0]))
+                    self.connect(g, 0, f, 0)
+                    self.map_input(0, g, 0)     # outer u0 -> gain input
+                    self.map_output(0, f, 0)    # filter out -> outer y0
+
+            sys.add(Stage(name="s1")); sys.add(Stage(name="s2"))
+            sys.connect(src, 0, s1, 0); sys.connect(s1, 0, s2, 0)
+
+        SubSystems nest (a SubSystem may contain SubSystems) and support
+        the same '>>' wiring as any Block on their boundary ports.
+        """
+
+        def __init__(self, num_inputs=0, num_outputs=0, name=None,
+                     inputs=None, outputs=None):
+                super().__init__(num_inputs=num_inputs, num_outputs=num_outputs,
+                                 name=name, inputs=inputs, outputs=outputs)
+                self.sub_blocks = []
+                self.sub_connections = []
+                self.in_map = {}        # outer input port  -> [(inner_blk, port), ...]
+                self.out_map = {}       # outer output port -> (inner_blk, port)
+
+        def add(self, blk):
+                # a `with System():` context may have auto-registered the
+                # inner block on creation; it belongs to this subsystem, so
+                # reclaim it from any active context system
+                for ctx in _ACTIVE_SYSTEMS:
+                        ctx.discard(blk)
+                if blk in self.sub_blocks:
+                        raise ValueError(f"'{blk}' already in subsystem {self.name}")
+                self.sub_blocks.append(blk)
+                return blk
+
+        def connect(self, output_blk, output_idx, input_blk, input_idx):
+                if not (0 <= output_idx < output_blk.num_outputs):
+                        raise WiringError(
+                                f"{output_blk.name} has no output port {output_idx}")
+                if not (0 <= input_idx < input_blk.num_inputs):
+                        raise WiringError(
+                                f"{input_blk.name} has no input port {input_idx}")
+                self.sub_connections.append(
+                        Connection(output_blk, output_idx, input_blk, input_idx))
+
+        def map_input(self, port, inner_block, inner_port):
+                """Route subsystem input `port` to an inner block's input.
+                May be called several times for the same port (fan-out)."""
+                if not (0 <= port < self.num_inputs):
+                        raise WiringError(f"{self.name} has no input port {port}")
+                if not (0 <= inner_port < inner_block.num_inputs):
+                        raise WiringError(
+                                f"{inner_block.name} has no input port {inner_port}")
+                self.in_map.setdefault(port, []).append((inner_block, inner_port))
+                return self
+
+        def map_output(self, port, inner_block, inner_port):
+                """Expose an inner block's output as subsystem output `port`."""
+                if not (0 <= port < self.num_outputs):
+                        raise WiringError(f"{self.name} has no output port {port}")
+                if not (0 <= inner_port < inner_block.num_outputs):
+                        raise WiringError(
+                                f"{inner_block.name} has no output port {inner_port}")
+                self.out_map[port] = (inner_block, inner_port)
+                return self
+
+        def flatten(self):
+                """Return (blocks, connections, in_map, out_map) with every
+                nested SubSystem recursively expanded, so all entries
+                reference atomic blocks only."""
+                blocks = []
+                conns = [(c.output_block, c.output_index,
+                          c.input_block, c.input_index)
+                         for c in self.sub_connections]
+                in_map = {p: list(v) for p, v in self.in_map.items()}
+                out_map = dict(self.out_map)
+
+                for blk in self.sub_blocks:
+                        if not isinstance(blk, SubSystem):
+                                blocks.append(blk)
+                                continue
+                        b2, c2, im2, om2 = blk.flatten()
+                        blocks.extend(b2)
+                        # rewire inner connections that touch the nested sub
+                        new_conns = []
+                        for (sb, so, db, di) in conns:
+                                srcs = [om2[so]] if sb is blk else [(sb, so)]
+                                dsts = im2[di] if db is blk else [(db, di)]
+                                for s in srcs:
+                                        for d in dsts:
+                                                new_conns.append(
+                                                        (s[0], s[1], d[0], d[1]))
+                        conns = new_conns + c2
+                        # rewire this subsystem's own boundary maps
+                        for p, targets in in_map.items():
+                                nt = []
+                                for (b, i) in targets:
+                                        nt.extend(im2[i] if b is blk else [(b, i)])
+                                in_map[p] = nt
+                        for p, (b, i) in out_map.items():
+                                if b is blk:
+                                        out_map[p] = om2[i]
+                return blocks, conns, in_map, out_map
+
+
 @dataclass
 class SolverResult:
         """
@@ -1278,6 +1731,101 @@ class ScipySolver(Solver):
                                     t_events=sol.t_events, y_events=sol.y_events)
 
 
+class SimulationResult:
+        """
+        Container returned by Simulator.run().
+
+        Backward compatible with the old (t, y) tuple -- it unpacks:
+
+            t, y = sim.run(...)
+
+        Lookup (after the run; the system must be compiled, which run()
+        guarantees):
+
+            res.t              time base (1-D array)
+            res.y              full output matrix, shape (num_outputs, len(t))
+            res[plant]         block's output trajectory: 1-D if the block
+                               has a single output port, else 2-D (one row
+                               per port)
+            res[plant[0]]      a single port's trajectory (1-D)
+            res["plant"]       lookup by block name (must be unique)
+            res.events         [(t, block_name, handler_name), ...]
+            res.to_pandas()    DataFrame indexed by t, one column per output
+                               port, named "<block>.<port>"
+
+        Blocks that were SubSystems (flattened at compile time) still
+        resolve: their boundary ports are followed to the inner blocks.
+        """
+
+        def __init__(self, t, y, system, events=None):
+                self.t = t
+                self.y = y
+                self.system = system
+                self.events = list(events) if events else []
+
+        def __iter__(self):                       # tuple-unpacking compat
+                return iter((self.t, self.y))
+
+        def __repr__(self):
+                return (f"SimulationResult({len(self.t)} samples, "
+                        f"{self.y.shape[0]} outputs, "
+                        f"t=[{self.t[0]:.6g}, {self.t[-1]:.6g}], "
+                        f"{len(self.events)} events)")
+
+        def _block_by_name(self, name):
+                hits = [b for b in self.system.blocks if b.name == name]
+                hits += [b for b in self.system._expanded if b.name == name]
+                if not hits:
+                        raise KeyError(f"no block named '{name}' in the system")
+                if len(hits) > 1:
+                        raise KeyError(f"block name '{name}' is ambiguous "
+                                       f"({len(hits)} blocks)")
+                return hits[0]
+
+        def _row_of(self, blk, port):
+                blk, port = self.system._resolve_source(blk, port)
+                if blk not in self.system.blocks_spec:
+                        raise KeyError(f"block '{blk.name}' is not part of "
+                                       f"this result's system")
+                return self.system.blocks_spec[blk].output_index[port]
+
+        def __getitem__(self, key):
+                if isinstance(key, str):
+                        key = self._block_by_name(key)
+                if isinstance(key, PortRef):
+                        blk, port = key._as_source()
+                        return self.y[self._row_of(blk, port), :]
+                if isinstance(key, Block):
+                        rows = [self._row_of(key, p)
+                                for p in range(key.num_outputs)]
+                        if not rows:
+                                raise KeyError(f"block '{key.name}' has no outputs")
+                        data = self.y[rows, :]
+                        return data[0] if len(rows) == 1 else data
+                raise TypeError(
+                        f"result lookup expects a Block, a PortRef (block[i]) "
+                        f"or a block-name string, got {type(key).__name__}")
+
+        def to_pandas(self):
+                """Export as a pandas DataFrame (index: t, one column per
+                output port, named '<block>.<port>')."""
+                try:
+                        import pandas as pd
+                except ImportError as exc:
+                        raise ImportError(
+                                "SimulationResult.to_pandas() requires pandas "
+                                "(pip install pandas)") from exc
+                cols, rows = [], []
+                for blk in self.system.blocks:
+                        spec = self.system.blocks_spec[blk]
+                        for i, row in enumerate(spec.output_index):
+                                cols.append(f"{blk.name}.{blk.outputs[i].name}")
+                                rows.append(row)
+                return pd.DataFrame(self.y[rows, :].T,
+                                    index=pd.Index(self.t, name="t"),
+                                    columns=cols)
+
+
 class Simulator:
         """
         Parameters
@@ -1311,9 +1859,11 @@ class Simulator:
                 if not self.system.block_order:
                         self.system.compile()
                 if self.system.total_num_states == 0:
-                        return self.simulate_nostates(self.system, t_start, t_final, dt_max)
+                        t, y = self.simulate_nostates(self.system, t_start, t_final, dt_max)
                 else:
-                        return self.simulate_scipy(self.system, t_start, t_final, dt_max)
+                        t, y = self.simulate_scipy(self.system, t_start, t_final, dt_max)
+                return SimulationResult(t, y, self.system,
+                                        events=getattr(self, "events_log", []))
 
         # ------------------------------------------------------------------
         def simulate_nostates(self, sys, t_start, t_final, dt_max):
@@ -1332,6 +1882,7 @@ class Simulator:
 
                 all_events = sys.get_events_list()
                 prev_vals = [None] * len(all_events)
+                events_log = []
 
                 t_array = np.empty(0)
                 y_array = np.empty((sys.total_num_outputs, 0))
@@ -1360,6 +1911,7 @@ class Simulator:
                                                 out = sys._compute_outputs(t_cur, X_null)
                                                 u = sys._local_input(data, out)
                                                 eh.handler(t_cur, [], None, u)
+                                                events_log.append((t_cur, blk.name, eh.name))
                                                 # the handler may flip the mode the
                                                 # event function branches on
                                                 prev_vals[i] = ev_fn(t_cur, X_null)
@@ -1372,6 +1924,7 @@ class Simulator:
                 except StopSimulation:
                         pass
                 sys.finish()
+                self.events_log = events_log
                 return t_array, y_array
 
         # ------------------------------------------------------------------
