@@ -604,6 +604,13 @@ class Clock(ABC):
         def call_handlers(self, t):
                 pass
 
+        def restart(self):
+                """Rewind to the first tick. Called by the Scheduler at the
+                start of every run, so the same System can be simulated
+                repeatedly. Subclasses with different tick state override."""
+                if hasattr(self, "counter"):
+                        self.counter = 0
+
 
 class PeriodicClock(Clock):
         """
@@ -696,6 +703,12 @@ class Scheduler:
                 so the Simulator applies their updates before integrating."""
                 tolerance = 1e-8
                 t = t_start
+
+                # rewind every clock: counters persist on the Clock objects,
+                # so without this a SECOND run of the same System would find
+                # all ticks already "in the past" and never fire them
+                for c in self.clocks:
+                        c.restart()
 
                 # FIX: instead of raising, advance clocks to the first tick
                 # at/after t_start (ticks in the past are simply skipped)
