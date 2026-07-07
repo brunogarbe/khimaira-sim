@@ -302,6 +302,66 @@ class PortRef:
 
 
 # --------------------------------------------------------------------------
+# PortBundle: an ordered group of ports, for multi-channel '>>' wiring
+# --------------------------------------------------------------------------
+class PortBundle:
+    """
+    Created by indexing a Block with a slice or a list of port indices:
+
+        s1[0:3] >> s2[4:7]      # wires 0->4, 1->5, 2->6 pairwise
+        s1[[0, 2]] >> s2[[1, 3]]
+
+    '>>' zips two equal-length bundles; a single PortRef (or block) on the
+    LEFT broadcasts one source to every port of the bundle:
+
+        src[0] >> sums[0:3]     # fan one signal into three inputs
+    """
+
+    __slots__ = ("block", "indices")
+
+    def __init__(self, block, indices):
+        self.block = block
+        self.indices = list(indices)
+
+    def __repr__(self):
+        return f"PortBundle({self.block.name}, {self.indices})"
+
+    def __len__(self):
+        return len(self.indices)
+
+    def __rshift__(self, other):
+        if isinstance(other, PortBundle):
+            if len(other.indices) != len(self.indices):
+                raise WiringError(
+                    f"cannot wire {len(self.indices)} output ports of "
+                    f"'{self.block.name}' to {len(other.indices)} input "
+                    f"ports of '{other.block.name}' (lengths must match)")
+            for oi, ii in zip(self.indices, other.indices):
+                PortRef(self.block,
+                        out_index=oi if oi < self.block.num_outputs else None) \
+                    >> PortRef(other.block,
+                               in_index=ii if ii < other.block.num_inputs else None)
+            return other
+        if isinstance(other, (PortRef, Block)) and len(self.indices) == 1:
+            return self.block[self.indices[0]] >> other
+        raise WiringError(
+            f"the destination of a {len(self.indices)}-port bundle must "
+            f"specify the same number of input ports (use dst[i:j])")
+
+    def __rrshift__(self, other):
+        # src >> bundle, src a single PortRef or Block: broadcast fan-out
+        if isinstance(other, Block):
+            other = PortRef(other,
+                            out_index=0 if other.num_outputs > 0 else None)
+        if not isinstance(other, PortRef):
+            return NotImplemented
+        for ii in self.indices:
+            other >> PortRef(self.block,
+                             in_index=ii if ii < self.block.num_inputs else None)
+        return self
+
+
+# --------------------------------------------------------------------------
 # Block: base class for every simulation element
 # --------------------------------------------------------------------------
 class Block(ABC):
@@ -447,10 +507,24 @@ class Block(ABC):
         def __getitem__(self, idx):
                 """blk[i] -> PortRef; usable as output (left of >>) when i is
                 a valid output port, as input (right of >>) when i is a valid
-                input port."""
+                input port. A slice or a list of indices returns a PortBundle
+                wiring several channels pairwise: s1[0:3] >> s2[4:7]."""
+                n_ports = max(self.num_outputs, self.num_inputs)
+                if isinstance(idx, slice):
+                        indices = list(range(*idx.indices(n_ports)))
+                        if not indices:
+                                raise IndexError(f"{self.name}: empty port slice {idx}")
+                        return PortBundle(self, indices)
+                if isinstance(idx, (list, tuple)):
+                        indices = [int(i) for i in idx]
+                        for i in indices:
+                                if i < 0 or i >= n_ports:
+                                        raise IndexError(f"{self.name} has no port {i}")
+                        return PortBundle(self, indices)
                 if not isinstance(idx, (int, np.integer)):
-                        raise TypeError(f"port index must be an integer, got {idx!r}")
-                if idx < 0 or idx >= max(self.num_outputs, self.num_inputs):
+                        raise TypeError(f"port index must be an integer, slice or "
+                                        f"list, got {idx!r}")
+                if idx < 0 or idx >= n_ports:
                         raise IndexError(f"{self.name} has no port {idx}")
                 return PortRef(self,
                                out_index=idx if idx < self.num_outputs else None,
@@ -661,6 +735,12 @@ class Connection:
         input_index: int
 
 
+#: returned by System.feedback / SubSystem.feedback -- .input and .output
+#: are PortRefs (wire the reference into .input, read the loop at .output)
+FeedbackLoop = namedtuple(
+        "FeedbackLoop", ["input", "output", "junction", "forward", "backward"])
+
+
 @dataclass
 class BlockData:
         model: Block
@@ -698,6 +778,31 @@ def get_index(start, size):
                 return [start]
         else:
                 return list(range(start, start + size))
+
+
+def _expand_channel_lists(output_idx, input_idx):
+        """Normalize connect()'s port arguments into (out, in) pairs.
+        Each side may be a scalar, or a list/tuple/range of indices; equal
+        lengths are wired pairwise, and a scalar on one side broadcasts
+        against a list on the other:
+            connect(s1, [0, 1, 2], s2, [4, 5, 6])   # 0->4, 1->5, 2->6
+            connect(src, 0, sum3, [0, 1, 2])        # one output fans out
+        """
+        def as_list(v):
+                if isinstance(v, (list, tuple, range, np.ndarray)):
+                        return [int(i) for i in v]
+                return [int(v)]
+        outs = as_list(output_idx)
+        ins = as_list(input_idx)
+        if len(outs) == 1 and len(ins) > 1:
+                outs = outs * len(ins)
+        if len(ins) == 1 and len(outs) > 1:
+                ins = ins * len(outs)
+        if len(outs) != len(ins):
+                raise WiringError(
+                        f"channel lists must have equal length "
+                        f"(got {len(outs)} output vs {len(ins)} input ports)")
+        return list(zip(outs, ins))
 
 
 # --------------------------------------------------------------------------
@@ -813,18 +918,25 @@ class System:
                 return clock
 
         def connect(self, output_blk, output_idx, input_blk, input_idx):
+                """Wire output port(s) of one block to input port(s) of
+                another. Ports may be scalars or equal-length lists (wired
+                pairwise); a scalar broadcasts against a list:
+                    sys.connect(s1, [0, 1, 2], s2, [4, 5, 6])
+                    sys.connect(src, 0, sum3, [0, 1, 2])
+                """
                 if output_blk not in self.blocks_spec:
                         raise WiringError(f"{output_blk} not in system")
                 if input_blk not in self.blocks_spec:
                         raise WiringError(f"{input_blk} not in system")
-                if not (0 <= output_idx < output_blk.num_outputs):
-                        raise WiringError(
-                                f"{output_blk.name} has no output port {output_idx}")
-                if not (0 <= input_idx < input_blk.num_inputs):
-                        raise WiringError(
-                                f"{input_blk.name} has no input port {input_idx}")
-                self.connections.append(
-                        Connection(output_blk, output_idx, input_blk, input_idx))
+                for oi, ii in _expand_channel_lists(output_idx, input_idx):
+                        if not (0 <= oi < output_blk.num_outputs):
+                                raise WiringError(
+                                        f"{output_blk.name} has no output port {oi}")
+                        if not (0 <= ii < input_blk.num_inputs):
+                                raise WiringError(
+                                        f"{input_blk.name} has no input port {ii}")
+                        self.connections.append(
+                                Connection(output_blk, oi, input_blk, ii))
 
         def discard(self, blk):
                 """Remove a block if registered (no error otherwise). Global
@@ -834,22 +946,44 @@ class System:
                         self.blocks.remove(blk)
                         del self.blocks_spec[blk]
 
-        def feedback(self, forward, backward,
-                     forward_out=0, backward_in=0, backward_out=0, forward_in=0):
-                """Close a feedback pair with two connections:
+        def feedback(self, forward, backward=None, sign=-1,
+                     forward_out=0, forward_in=0,
+                     backward_out=0, backward_in=0, name=None):
+                """Close a standard feedback loop around `forward`, creating
+                the auxiliary summing junction automatically:
 
-                    forward[forward_out]   -> backward[backward_in]
-                    backward[backward_out] -> forward[forward_in]
+                    input ->(+/-)--> forward ---+--> output
+                              ^                 |
+                              +--- backward <---+
 
-                Unregistered blocks are added automatically. No summing
-                junction or sign inversion is inserted -- wire those
-                explicitly (or bake the sign into the backward block)."""
-                for blk in (forward, backward):
-                        if blk not in self.blocks_spec:
+                backward=None gives unity feedback (the output wired straight
+                back to the junction). sign=-1 (default) subtracts the fed-
+                back signal (Sum '+-'); sign=+1 adds it (Sum '++').
+
+                Returns a FeedbackLoop namedtuple whose .input / .output are
+                PortRefs ready for further wiring, and .junction is the
+                auto-created Sum block:
+
+                    loop = sys.feedback(plant, sensor)
+                    ref[0] >> loop.input
+                    y = result[loop.output]
+                """
+                from .math import Sum
+                junction = Sum(signs=("+-" if sign < 0 else "++"),
+                               name=name or f"{forward.name}_fbsum")
+                for blk in (junction, forward, backward):
+                        if blk is not None and blk not in self.blocks_spec:
                                 self.add(blk)
-                self.connect(forward, forward_out, backward, backward_in)
-                self.connect(backward, backward_out, forward, forward_in)
-                return forward
+                self.connect(junction, 0, forward, forward_in)
+                if backward is not None:
+                        self.connect(forward, forward_out, backward, backward_in)
+                        self.connect(backward, backward_out, junction, 1)
+                else:
+                        self.connect(forward, forward_out, junction, 1)
+                return FeedbackLoop(
+                        input=PortRef(junction, in_index=0),
+                        output=PortRef(forward, out_index=forward_out),
+                        junction=junction, forward=forward, backward=backward)
 
         # ---- deferred-wiring / auto-discovery machinery -----------------------
         def _has_connection(self, src, src_idx, dst, dst_idx):
@@ -1590,14 +1724,43 @@ class SubSystem(Block):
                 return blk
 
         def connect(self, output_blk, output_idx, input_blk, input_idx):
-                if not (0 <= output_idx < output_blk.num_outputs):
-                        raise WiringError(
-                                f"{output_blk.name} has no output port {output_idx}")
-                if not (0 <= input_idx < input_blk.num_inputs):
-                        raise WiringError(
-                                f"{input_blk.name} has no input port {input_idx}")
-                self.sub_connections.append(
-                        Connection(output_blk, output_idx, input_blk, input_idx))
+                """Wire inner blocks; ports may be scalars or equal-length
+                lists (a scalar broadcasts against a list), exactly like
+                System.connect()."""
+                for oi, ii in _expand_channel_lists(output_idx, input_idx):
+                        if not (0 <= oi < output_blk.num_outputs):
+                                raise WiringError(
+                                        f"{output_blk.name} has no output port {oi}")
+                        if not (0 <= ii < input_blk.num_inputs):
+                                raise WiringError(
+                                        f"{input_blk.name} has no input port {ii}")
+                        self.sub_connections.append(
+                                Connection(output_blk, oi, input_blk, ii))
+
+        def feedback(self, forward, backward=None, sign=-1,
+                     forward_out=0, forward_in=0,
+                     backward_out=0, backward_in=0, name=None):
+                """Close a feedback loop among INNER blocks, creating the
+                summing junction automatically -- same semantics and return
+                value as System.feedback(). Expose the loop on the subsystem
+                boundary with map_input(port, loop.junction, 0) /
+                map_output(port, loop.forward, forward_out)."""
+                from .math import Sum
+                junction = Sum(signs=("+-" if sign < 0 else "++"),
+                               name=name or f"{forward.name}_fbsum")
+                for blk in (junction, forward, backward):
+                        if blk is not None and blk not in self.sub_blocks:
+                                self.add(blk)
+                self.connect(junction, 0, forward, forward_in)
+                if backward is not None:
+                        self.connect(forward, forward_out, backward, backward_in)
+                        self.connect(backward, backward_out, junction, 1)
+                else:
+                        self.connect(forward, forward_out, junction, 1)
+                return FeedbackLoop(
+                        input=PortRef(junction, in_index=0),
+                        output=PortRef(forward, out_index=forward_out),
+                        junction=junction, forward=forward, backward=backward)
 
         def map_input(self, port, inner_block, inner_port):
                 """Route subsystem input `port` to an inner block's input.
@@ -1739,36 +1902,60 @@ class SimulationResult:
 
             t, y = sim.run(...)
 
-        Lookup (after the run; the system must be compiled, which run()
-        guarantees):
+        `y` holds one row per RECORDED channel: by default every output
+        port of every block; pass run(record=[...]) with blocks, ports
+        (block[i]) or block-name strings to store only those signals.
 
+        Lookup:
             res.t              time base (1-D array)
-            res.y              full output matrix, shape (num_outputs, len(t))
-            res[plant]         block's output trajectory: 1-D if the block
-                               has a single output port, else 2-D (one row
-                               per port)
-            res[plant[0]]      a single port's trajectory (1-D)
+            res.y              recorded matrix, shape (n_channels, len(t))
+            res[plant]         block's recorded trajectory (1-D for a single
+                               port, else 2-D, one row per port)
+            res[plant[0]]      one port's trajectory (1-D)
             res["plant"]       lookup by block name (must be unique)
+            res.labels         channel names, "<block>.<port>"
             res.events         [(t, block_name, handler_name), ...]
-            res.to_pandas()    DataFrame indexed by t, one column per output
-                               port, named "<block>.<port>"
+
+        Export:
+            to_pandas()        DataFrame (index t, one column per channel)
+            to_csv(path)       plain CSV, no pandas needed
+            to_excel(path)     .xlsx via pandas/openpyxl
+            to_xarray()        xarray.Dataset (coord t)
+            to_dict()          plain-Python structure
+            to_json(path=None) JSON string, or write to a file
+
+        Plotting:
+            plot(*signals, ax=None, **kw)   matplotlib Axes, labelled lines
+            plot_plotly(*signals)           plotly Figure
 
         Blocks that were SubSystems (flattened at compile time) still
         resolve: their boundary ports are followed to the inner blocks.
         """
 
-        def __init__(self, t, y, system, events=None):
+        def __init__(self, t, y, system, events=None, channels=None):
                 self.t = t
                 self.y = y
                 self.system = system
                 self.events = list(events) if events else []
+                if channels is None:
+                        channels = [(blk, p) for blk in system.blocks
+                                    for p in range(blk.num_outputs)]
+                self.channels = channels          # [(atomic block, port), ...]
+                self._row_map = {}
+                for i, (blk, p) in enumerate(channels):
+                        self._row_map.setdefault((id(blk), p), i)
+
+        @property
+        def labels(self):
+                return [f"{blk.name}.{blk.outputs[p].name}"
+                        for blk, p in self.channels]
 
         def __iter__(self):                       # tuple-unpacking compat
                 return iter((self.t, self.y))
 
         def __repr__(self):
                 return (f"SimulationResult({len(self.t)} samples, "
-                        f"{self.y.shape[0]} outputs, "
+                        f"{self.y.shape[0]} channels, "
                         f"t=[{self.t[0]:.6g}, {self.t[-1]:.6g}], "
                         f"{len(self.events)} events)")
 
@@ -1784,46 +1971,158 @@ class SimulationResult:
 
         def _row_of(self, blk, port):
                 blk, port = self.system._resolve_source(blk, port)
-                if blk not in self.system.blocks_spec:
-                        raise KeyError(f"block '{blk.name}' is not part of "
-                                       f"this result's system")
-                return self.system.blocks_spec[blk].output_index[port]
+                row = self._row_map.get((id(blk), port))
+                if row is None:
+                        raise KeyError(
+                                f"signal '{blk.name}[{port}]' was not recorded "
+                                f"(include it in run(record=[...]))")
+                return row
+
+        def _select(self, signals):
+                """Resolve a tuple of Block/PortRef/name keys into recorded
+                (rows, labels); empty selection means every channel."""
+                all_labels = self.labels
+                if not signals:
+                        return list(range(len(self.channels))), all_labels
+                rows, labels = [], []
+                for key in signals:
+                        if isinstance(key, str):
+                                key = self._block_by_name(key)
+                        if isinstance(key, PortRef):
+                                blk, port = key._as_source()
+                                r = self._row_of(blk, port)
+                                rows.append(r)
+                                labels.append(all_labels[r])
+                        elif isinstance(key, Block):
+                                found = []
+                                for p in range(key.num_outputs):
+                                        b2, p2 = self.system._resolve_source(key, p)
+                                        r = self._row_map.get((id(b2), p2))
+                                        if r is not None:
+                                                found.append(r)
+                                if not found:
+                                        raise KeyError(
+                                                f"no recorded signals for block "
+                                                f"'{key.name}' (see run(record=...))")
+                                rows.extend(found)
+                                labels.extend(all_labels[r] for r in found)
+                        else:
+                                raise TypeError(
+                                        f"result lookup expects a Block, a PortRef "
+                                        f"(block[i]) or a block-name string, got "
+                                        f"{type(key).__name__}")
+                return rows, labels
 
         def __getitem__(self, key):
-                if isinstance(key, str):
-                        key = self._block_by_name(key)
-                if isinstance(key, PortRef):
-                        blk, port = key._as_source()
-                        return self.y[self._row_of(blk, port), :]
-                if isinstance(key, Block):
-                        rows = [self._row_of(key, p)
-                                for p in range(key.num_outputs)]
-                        if not rows:
-                                raise KeyError(f"block '{key.name}' has no outputs")
-                        data = self.y[rows, :]
-                        return data[0] if len(rows) == 1 else data
-                raise TypeError(
-                        f"result lookup expects a Block, a PortRef (block[i]) "
-                        f"or a block-name string, got {type(key).__name__}")
+                rows, _ = self._select((key,))
+                data = self.y[rows, :]
+                return data[0] if len(rows) == 1 else data
 
+        # ---- export -------------------------------------------------------
         def to_pandas(self):
-                """Export as a pandas DataFrame (index: t, one column per
-                output port, named '<block>.<port>')."""
+                """DataFrame indexed by t, one column per recorded channel."""
                 try:
                         import pandas as pd
                 except ImportError as exc:
                         raise ImportError(
                                 "SimulationResult.to_pandas() requires pandas "
                                 "(pip install pandas)") from exc
-                cols, rows = [], []
-                for blk in self.system.blocks:
-                        spec = self.system.blocks_spec[blk]
-                        for i, row in enumerate(spec.output_index):
-                                cols.append(f"{blk.name}.{blk.outputs[i].name}")
-                                rows.append(row)
-                return pd.DataFrame(self.y[rows, :].T,
+                return pd.DataFrame(self.y.T,
                                     index=pd.Index(self.t, name="t"),
-                                    columns=cols)
+                                    columns=self.labels)
+
+        def to_csv(self, path, sep=","):
+                """Write a plain CSV (header: t, <block>.<port>, ...);
+                needs only numpy."""
+                header = sep.join(["t"] + self.labels)
+                np.savetxt(path, np.column_stack([self.t, self.y.T]),
+                           delimiter=sep, header=header, comments="")
+                return path
+
+        def to_excel(self, path, **kwargs):
+                """Write an .xlsx sheet (requires pandas + openpyxl)."""
+                try:
+                        self.to_pandas().to_excel(path, **kwargs)
+                except ImportError as exc:
+                        raise ImportError(
+                                "SimulationResult.to_excel() requires pandas and "
+                                "openpyxl (pip install pandas openpyxl)") from exc
+                return path
+
+        def to_xarray(self):
+                """xarray.Dataset with coordinate t and one variable per
+                recorded channel."""
+                try:
+                        import xarray as xr
+                except ImportError as exc:
+                        raise ImportError(
+                                "SimulationResult.to_xarray() requires xarray "
+                                "(pip install xarray)") from exc
+                return xr.Dataset(
+                        {lab: ("t", self.y[i])
+                         for i, lab in enumerate(self.labels)},
+                        coords={"t": self.t})
+
+        def to_dict(self):
+                """Plain-Python structure (JSON-ready)."""
+                return {
+                        "t": self.t.tolist(),
+                        "signals": {lab: self.y[i].tolist()
+                                    for i, lab in enumerate(self.labels)},
+                        "events": [{"t": float(te), "block": bn, "handler": hn}
+                                   for te, bn, hn in self.events],
+                }
+
+        def to_json(self, path=None, **kwargs):
+                """JSON string of to_dict(); writes to `path` when given."""
+                import json
+                text = json.dumps(self.to_dict(), **kwargs)
+                if path is not None:
+                        with open(path, "w", encoding="utf-8") as fh:
+                                fh.write(text)
+                        return path
+                return text
+
+        # ---- plotting -----------------------------------------------------
+        def plot(self, *signals, ax=None, **kwargs):
+                """Plot the selected signals (default: all recorded) against
+                t on a matplotlib Axes; creates one if `ax` is None. Extra
+                kwargs go to ax.plot(). Returns the Axes."""
+                try:
+                        import matplotlib.pyplot as plt
+                except ImportError as exc:
+                        raise ImportError(
+                                "SimulationResult.plot() requires matplotlib "
+                                "(pip install matplotlib)") from exc
+                if ax is None:
+                        _, ax = plt.subplots()
+                rows, labels = self._select(signals)
+                for r, lab in zip(rows, labels):
+                        ax.plot(self.t, self.y[r], label=lab, **kwargs)
+                ax.set_xlabel("t")
+                ax.legend()
+                return ax
+
+        def plot_plotly(self, *signals):
+                """Interactive plotly Figure of the selected signals
+                (default: all recorded)."""
+                try:
+                        import plotly.graph_objects as go
+                except ImportError as exc:
+                        raise ImportError(
+                                "SimulationResult.plot_plotly() requires plotly "
+                                "(pip install plotly)") from exc
+                fig = go.Figure()
+                rows, labels = self._select(signals)
+                for r, lab in zip(rows, labels):
+                        fig.add_trace(go.Scatter(x=self.t, y=self.y[r],
+                                                 mode="lines", name=lab))
+                fig.update_layout(xaxis_title="t")
+                return fig
+
+
+#: alias matching the 'SimulatorResult' spelling
+SimulatorResult = SimulationResult
 
 
 class Simulator:
@@ -1855,24 +2154,78 @@ class Simulator:
                 self.solver = solver or ScipySolver(method=method, rtol=rtol, atol=atol)
                 #self.log = []
 
-        def run(self, t_start=0.0, t_final=10.0, dt_max=np.inf):
+        def run(self, t_start=0.0, t_final=10.0, dt_max=np.inf, record=None):
+                """Simulate and return a SimulationResult.
+
+                record : which signals to STORE (all outputs when None).
+                         A list of blocks (all their output ports), ports
+                         (block[i]) and/or block-name strings; also accepts
+                         a single such item. Outputs are still computed each
+                         step (the diagram needs them) -- `record` controls
+                         what is kept in memory.
+                """
                 if not self.system.block_order:
                         self.system.compile()
+                channels, rows = self._resolve_record(record)
                 if self.system.total_num_states == 0:
-                        t, y = self.simulate_nostates(self.system, t_start, t_final, dt_max)
+                        t, y = self.simulate_nostates(self.system, t_start,
+                                                      t_final, dt_max, rows)
                 else:
-                        t, y = self.simulate_scipy(self.system, t_start, t_final, dt_max)
+                        t, y = self.simulate_scipy(self.system, t_start,
+                                                   t_final, dt_max, rows)
                 return SimulationResult(t, y, self.system,
-                                        events=getattr(self, "events_log", []))
+                                        events=getattr(self, "events_log", []),
+                                        channels=channels)
+
+        def _resolve_record(self, record):
+                """Translate a run(record=...) spec into (channels, rows):
+                channels as [(atomic block, port), ...] and rows as the
+                matching global output-matrix indices. (None, None) when
+                everything is recorded."""
+                if record is None:
+                        return None, None
+                sys = self.system
+                if isinstance(record, (Block, PortRef, str)):
+                        record = [record]
+                channels = []
+                for item in record:
+                        if isinstance(item, str):
+                                hits = [b for b in sys.blocks if b.name == item]
+                                hits += [b for b in sys._expanded
+                                         if b.name == item]
+                                if not hits:
+                                        raise KeyError(
+                                                f"record: no block named '{item}'")
+                                if len(hits) > 1:
+                                        raise KeyError(
+                                                f"record: name '{item}' is ambiguous")
+                                item = hits[0]
+                        if isinstance(item, PortRef):
+                                blk, port = item._as_source()
+                                channels.append(sys._resolve_source(blk, port))
+                        elif isinstance(item, Block):
+                                for p in range(item.num_outputs):
+                                        channels.append(
+                                                sys._resolve_source(item, p))
+                        else:
+                                raise TypeError(
+                                        f"record entries must be blocks, ports "
+                                        f"(block[i]) or name strings, got "
+                                        f"{type(item).__name__}")
+                rows = np.array([sys.blocks_spec[b].output_index[p]
+                                 for b, p in channels], dtype=int)
+                return channels, rows
 
         # ------------------------------------------------------------------
-        def simulate_nostates(self, sys, t_start, t_final, dt_max):
+        def simulate_nostates(self, sys, t_start, t_final, dt_max, rows=None):
                 """Purely discrete/algebraic system: sample outputs on a grid,
                 applying clock updates at region starts. There is no ODE
                 solver in this path to root-find block events, so their sign
                 changes are detected between consecutive grid points and the
                 handlers applied at the first sample past the crossing
-                (switching lag is bounded by the grid step dt)."""
+                (switching lag is bounded by the grid step dt).
+
+                rows : global output indices to STORE (None = all)."""
                 dt = dt_max if np.isfinite(dt_max) else (t_final - t_start) / 1000.0
                 X_null = np.array([])
 
@@ -1884,8 +2237,9 @@ class Simulator:
                 prev_vals = [None] * len(all_events)
                 events_log = []
 
+                n_store = len(rows) if rows is not None else sys.total_num_outputs
                 t_array = np.empty(0)
-                y_array = np.empty((sys.total_num_outputs, 0))
+                y_array = np.empty((n_store, 0))
 
                 sys.initialize()
                 try:
@@ -1916,10 +2270,12 @@ class Simulator:
                                                 # event function branches on
                                                 prev_vals[i] = ev_fn(t_cur, X_null)
                                         Y_cur = sys.output(t_cur, X_null)
+                                        if rows is not None:
+                                                Y_cur = Y_cur[rows]
                                         t_array = np.append(t_array, t_cur)
                                         y_array = np.append(
                                                 y_array,
-                                                Y_cur.reshape((sys.total_num_outputs, 1)),
+                                                Y_cur.reshape((n_store, 1)),
                                                 axis=1)
                 except StopSimulation:
                         pass
@@ -1928,17 +2284,20 @@ class Simulator:
                 return t_array, y_array
 
         # ------------------------------------------------------------------
-        def simulate_scipy(self, sys, t_start, t_final, dt_max):
+        def simulate_scipy(self, sys, t_start, t_final, dt_max, rows=None):
                 """Hybrid loop: integrate each clock-bounded Region with
                 solve_ivp, tracking every block event; on a termination event,
-                apply the block's handler and resume inside the same region."""
+                apply the block's handler and resume inside the same region.
+
+                rows : global output indices to STORE (None = all)."""
 
                 logger.debug("START simulate_scipy()")
 
-                # history arrays: time, global state and global output vectors
+                # history arrays: time, global state and stored output vectors
+                n_store = len(rows) if rows is not None else sys.total_num_outputs
                 t_array = np.empty(0)
                 x_array = np.empty((sys.total_num_states, 0))
-                y_array = np.empty((sys.total_num_outputs, 0))
+                y_array = np.empty((n_store, 0))
                 events_log = []
 
                 X_initial = sys.initial()
@@ -1955,6 +2314,8 @@ class Simulator:
                         y_sol = np.empty((sys.total_num_outputs, num_samples))
                         for i in range(num_samples):
                                 y_sol[:, i] = sys.output(sol.t[i], sol.y[:, i])
+                        if rows is not None:
+                                y_sol = y_sol[rows]
                         nonlocal t_array, x_array, y_array
                         t_array = np.append(t_array, sol.t)
                         x_array = np.append(x_array, sol.y, axis=1)
@@ -2043,6 +2404,8 @@ class Simulator:
 
                                                 # record the post-jump state
                                                 y_post = sys.output(t_cur, X_initial)
+                                                if rows is not None:
+                                                        y_post = y_post[rows]
                                                 t_array = np.append(t_array, t_cur)
                                                 x_array = np.append(x_array, X_initial.reshape(-1, 1), axis=1)
                                                 y_array = np.append(y_array, y_post.reshape(-1, 1), axis=1)

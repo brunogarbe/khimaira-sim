@@ -1,93 +1,111 @@
 """
-Example 18 -- System.feedback(): closing a loop in one call
-===========================================================
+Example 18 -- System.feedback(): closing a loop with an auto-created junction
+=============================================================================
 
 THE MODEL
-    Two autonomous feedback pairs, each closed with a single call:
+    Two classical reference-tracking loops, each closed with ONE call that
+    creates the summing junction automatically:
 
-    (a)  integrator <-> Gain(-2):
-             dy/dt = -2 y,  y(0) = 1     =>   y = e^(-2t)
+        input ->(+ -)--> forward ---+--> output
+                  ^                 |
+                  +--- backward <---+
 
-    (b)  first-order lag  G(s) = 2/(0.5 s + 1)  <-> Gain(-3):
-             the loop gain moves the pole:
-             tau y' = -y + K u,  u = -3 y   =>   y' = -(1 + K*3)/tau * y
-             with K = 2, tau = 0.5:  y = e^(-14 t)
+    (a) unity negative feedback around an integrator:
+            dy/dt = r - y      =>   y = 1 - e^(-t)          (r = 1)
+
+    (b) first-order plant G(s) = K/(tau s + 1) with a sensor gain H in the
+        feedback path:
+            T(s) = K / (tau s + 1 + K H)
+            y(t) = K/(1 + K H) * (1 - e^(-(1 + K H) t / tau))
+        with K = 2, tau = 0.5, H = 3: gain 2/7, pole at -14.
 
 WHY IT MATTERS
-    Feedback is THE structural idea of control -- and the most wired
-    pattern in any diagram. sys.feedback(forward, backward) closes the
-    pair with two connections (forward output -> backward input, backward
-    output -> forward input) and auto-registers both blocks. Deliberately,
-    it inserts NOTHING else: no summing junction, no sign flip. That keeps
-    it honest -- what you get is exactly the two wires -- and makes the
-    sign convention explicit in the backward block (Gain(-2), not a hidden
-    negative feedback assumption). For reference tracking, wire a Sum
-    yourself (see examples 06/11) or use wire expressions (example 22).
+    The error junction is pure ceremony -- every feedback loop has one,
+    always wired the same way. sys.feedback(forward, backward) builds it
+    for you (Sum '+-' for negative feedback, '++' for sign=+1; unity
+    feedback when backward is None) and returns a FeedbackLoop handle
+    whose .input and .output are PortRefs, so the loop composes with the
+    rest of the diagram like a single component:
+
+        loop = sys.feedback(plant, sensor)
+        ref[0] >> loop.input
+        y = res[loop.output]
 
 HOW IT IS SOLVED
-    feedback() adds unregistered blocks and calls connect() twice. The
-    loop is legal without algebraic-loop machinery because the forward
-    blocks' outputs do not feed through u instantaneously (integrator /
-    state-space state).
+    feedback() instantiates the Sum, registers the blocks that are not
+    yet in the system and makes the three connections (two for unity
+    feedback). Everything downstream -- compile, algebraic-loop analysis,
+    solve_ivp -- sees ordinary blocks and wires.
 
 VERIFICATION (analytic)
-    Both closed loops are pure exponential decays with hand-computable
-    rates; the full trajectories are asserted pointwise.
+    Both closed loops are first-order with hand-computable gain and pole;
+    the full trajectories are asserted pointwise, and the auto-created
+    junction is asserted to exist in the compiled system.
 """
 import os
 import numpy as np
-from khimsim import System, Simulator, Integrator, Gain, TransferFunction
+from khimsim import (System, Simulator, Constant, Integrator, Gain,
+                     TransferFunction, Sum)
 
 
 def main():
-    # ---- (a) integrator + gain --------------------------------------------
+    # ---- (a) unity negative feedback around an integrator -------------------
     sys_a = System()
-    plant_a = Integrator(initial_value=1.0, name="plant")
-    ctl_a = Gain(-2.0, name="ctl")
-    sys_a.feedback(plant_a, ctl_a)          # one call: both blocks, both wires
+    ref_a = sys_a.add(Constant(1.0, name="ref"))
+    plant_a = Integrator(name="plant")
+    loop_a = sys_a.feedback(plant_a)          # junction created, unity path
+    ref_a[0] >> loop_a.input
 
-    assert plant_a in sys_a.blocks and ctl_a in sys_a.blocks   # auto-added
-    assert len(sys_a.connections) == 2                          # exactly 2 wires
-
-    res_a = Simulator(sys_a).run(0.0, 3.0, dt_max=0.01)
-    err_a = np.max(np.abs(res_a[plant_a] - np.exp(-2.0 * res_a.t)))
-    print(f"(a) integrator loop: max |sim - e^-2t| = {err_a:.3e}")
+    res_a = Simulator(sys_a).run(0.0, 6.0, dt_max=0.01)
+    y_a = res_a[loop_a.output]                 # read the loop at its handle
+    err_a = np.max(np.abs(y_a - (1.0 - np.exp(-res_a.t))))
+    print(f"(a) unity loop: max |sim - (1 - e^-t)| = {err_a:.3e}")
     assert err_a < 1e-6
 
-    # ---- (b) first-order lag + gain ----------------------------------------
-    K, tau, Kf = 2.0, 0.5, 3.0
-    sys_b = System()
-    # tf2ss of K/(tau s + 1): y = (K/tau) x, so x0 = tau/K puts y(0) = 1
-    plant_b = TransferFunction([K], [tau, 1.0], x0=[tau / K], name="lag")
-    ctl_b = Gain(-Kf, name="ctl")
-    sys_b.feedback(plant_b, ctl_b)
+    # the auxiliary Sum was created and registered automatically
+    assert isinstance(loop_a.junction, Sum)
+    assert loop_a.junction in sys_a.blocks
+    assert np.array_equal(y_a, res_a[plant_a])
 
-    rate = (1.0 + K * Kf) / tau             # = 14: feedback moves the pole
+    # ---- (b) plant + sensor in the feedback path ----------------------------
+    K, TAU, H = 2.0, 0.5, 3.0
+    sys_b = System()
+    ref_b = sys_b.add(Constant(1.0, name="ref"))
+    plant_b = TransferFunction([K], [TAU, 1.0], name="plant")
+    sensor = Gain(H, name="sensor")
+    loop_b = sys_b.feedback(plant_b, sensor)
+    ref_b[0] >> loop_b.input
+
     res_b = Simulator(sys_b).run(0.0, 1.0, dt_max=0.002)
-    err_b = np.max(np.abs(res_b[plant_b] - np.exp(-rate * res_b.t)))
-    print(f"(b) lag loop: pole moved from -{1/tau:g} to -{rate:g}, "
+    gain_cl = K / (1.0 + K * H)                          # 2/7
+    pole_cl = (1.0 + K * H) / TAU                        # 14
+    y_exact = gain_cl * (1.0 - np.exp(-pole_cl * res_b.t))
+    err_b = np.max(np.abs(res_b[loop_b.output] - y_exact))
+    print(f"(b) sensor loop: gain {gain_cl:.4f}, pole -{pole_cl:g}, "
           f"max error = {err_b:.3e}")
     assert err_b < 1e-6
 
-    _plot(res_a, plant_a, res_b, plant_b, rate)
+    _plot(res_a, loop_a, res_b, loop_b, gain_cl)
     print("ex18 OK -- all assertions passed")
 
 
-def _plot(res_a, plant_a, res_b, plant_b, rate):
+def _plot(res_a, loop_a, res_b, loop_b, gain_cl):
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
-    plt.figure()
-    plt.semilogy(res_a.t, res_a[plant_a], label="integrator loop: e^{-2t}")
-    plt.semilogy(res_b.t, res_b[plant_b], label=f"lag loop: e^{{-{rate:g}t}}")
-    plt.xlabel("t [s]"); plt.ylabel("y (log)"); plt.legend()
-    plt.title("sys.feedback(): two-block loops, exponential decays")
+    fig, ax = plt.subplots()
+    res_a.plot(loop_a.output, ax=ax)          # SimulationResult.plot reuse
+    res_b.plot(loop_b.output, ax=ax)
+    ax.axhline(1.0, color="k", ls="--", lw=1)
+    ax.axhline(gain_cl, color="r", ls=":", lw=1, label="K/(1+KH)")
+    ax.legend()
+    ax.set_title("sys.feedback(): auto-created junction, loop handles")
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         "ex18_feedback_connection.png")
-    plt.savefig(path, dpi=110)
+    fig.savefig(path, dpi=110)
     print(f"plot saved: {path}")
 
 
