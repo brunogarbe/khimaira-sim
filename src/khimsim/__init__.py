@@ -8,6 +8,7 @@ from .discrete import *
 from .discontinuities import *
 from .table import *
 from .fmu import *
+from .simulator_claude import *
 from .control import *
 from .robotics import *
 from .aerospace import *
