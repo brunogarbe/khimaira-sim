@@ -16,6 +16,7 @@ from .chemistry import *
 from .dsp import *
 from .radar import *
 from .comm import *
+from .gemini import *
 
 def hello() -> str:
     return "Hello from khimsim!"
