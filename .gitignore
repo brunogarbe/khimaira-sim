@@ -15,4 +15,4 @@ references
 Makefile
 docs/
 make.bat
-source/
+./source/
