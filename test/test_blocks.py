@@ -1,17 +1,14 @@
-import pytest
 import numpy as np
 import tempfile
 import os
 from khimsim import (
-    System, Simulator, PeriodicClock,
-    Abs, Gain, MathFunction, Sign, Sum,
+    System, Simulator, Abs, Gain, MathFunction, Sign, Sum,
     Constant, FromFile, Ramp, Sine, Step, Repeating, Random, Pulse, Equation,
     Derivative, Integrator, IntegratorLimited, PIDController,
-    SecondOrderIntegrator, SecondOrderIntegratorLimited, StateSpace, TransferFunction, ZeroPole, TransportDelay,
+    SecondOrderIntegrator, SecondOrderIntegratorLimited, StateSpace, TransferFunction, TransportDelay,
     PWM, Relay, Saturation, DeadZone, CoulombAndViscousFriction,
-    Delay, UnitDelay, Difference, DiscreteDerivative, DiscreteSpaceState,
-    DiscreteTransferFunction, DiscreteFilter, DiscreteFIRFilter, DiscretePIDController,
-    DiscreteZeroPole, DiscreteTimeIntegrator, TappedDelay, VariableIntegerDelay, ZeroOrderHolder
+    Delay, UnitDelay, Difference, DiscreteDerivative, DiscretePIDController,
+    DiscreteTimeIntegrator, TappedDelay, VariableIntegerDelay, ZeroOrderHolder
 )
 
 def get_out(sys, block, idx=0):
@@ -72,7 +69,7 @@ def test_source_blocks():
     sine = Sine(amplitude=2.0, frequency=np.pi, phase=0.0, bias=1.0)
     sys.add(sine)
     
-    step = Step(step_time=2.0, initial_value=-0.5, final_value=1.5)
+    step = Step(step_time=2.0, initial_value=-0.5, step_value=1.5)
     sys.add(step)
     
     rep = Repeating(times=[0.0, 1.0, 2.0], values=[0.0, 2.0, 0.0])
@@ -134,7 +131,7 @@ def test_random_source():
 # ==============================================================================
 def test_continuous_integrator():
     sys = System()
-    step = Step(step_time=0.0, initial_value=2.0, final_value=2.0)
+    step = Step(step_time=0.0, initial_value=2.0, step_value=2.0)
     intg = Integrator(initial_value=1.0)
     
     sys.add(step)
@@ -151,7 +148,7 @@ def test_continuous_integrator():
 
 def test_integrator_limited():
     sys = System()
-    step = Step(step_time=0.0, initial_value=2.0, final_value=2.0)
+    step = Step(step_time=0.0, initial_value=2.0, step_value=2.0)
     intg = IntegratorLimited(initial_value=0.0, limit_min=-3.0, limit_max=3.0)
     
     sys.add(step)
@@ -187,7 +184,7 @@ def test_derivative_block():
 
 def test_pid_controller():
     sys = System()
-    step = Step(step_time=0.0, initial_value=1.0, final_value=1.0)
+    step = Step(step_time=0.0, initial_value=1.0, step_value=1.0)
     pid = PIDController(Kp=2.0, Ki=3.0, Kd=0.5, tau=0.01, initial_value_int=1.0)
     
     sys.add(step)
@@ -206,7 +203,7 @@ def test_pid_controller():
 
 def test_second_order_integrators():
     sys1 = System()
-    step1 = Step(step_time=0.0, initial_value=2.0, final_value=2.0)
+    step1 = Step(step_time=0.0, initial_value=2.0, step_value=2.0)
     so_int = SecondOrderIntegrator(initial_position=1.0, initial_velocity=0.0)
     
     sys1.add(step1)
@@ -221,7 +218,7 @@ def test_second_order_integrators():
     assert np.allclose(y1[get_out(sys1, so_int, 1), :], 2.0 * t1, atol=1e-3)
 
     sys2 = System()
-    step2 = Step(step_time=0.0, initial_value=2.0, final_value=2.0)
+    step2 = Step(step_time=0.0, initial_value=2.0, step_value=2.0)
     so_int_lim = SecondOrderIntegratorLimited(initial_position=0.0, initial_velocity=0.0, limit_min=-4.0, limit_max=4.0)
     
     sys2.add(step2)
@@ -242,7 +239,7 @@ def test_state_space_and_filters():
     ss = StateSpace(A, B, C, D, x0=[1.0])
     
     sys = System()
-    step = Step(step_time=0.0, initial_value=4.0, final_value=4.0)
+    step = Step(step_time=0.0, initial_value=4.0, step_value=4.0)
     sys.add(step)
     sys.add(ss)
     sys.connect(step, 0, ss, 0)
@@ -356,7 +353,7 @@ def test_discrete_zoh():
 
 def test_discrete_delays():
     sys = System()
-    step = Step(step_time=0.5, initial_value=0.0, final_value=2.0)
+    step = Step(step_time=0.5, initial_value=0.0, step_value=2.0)
     delay = Delay(n_delay=2, period=0.2)
     unit_delay = UnitDelay(period=0.2)
     
@@ -399,7 +396,7 @@ def test_discrete_delays():
 
 def test_tapped_delay():
     sys = System()
-    step = Step(step_time=0.3, initial_value=0.0, final_value=5.0)
+    step = Step(step_time=0.3, initial_value=0.0, step_value=5.0)
     
     td_inc = TappedDelay(n_delay=3, include_current=True, period=0.1)
     td_exc = TappedDelay(n_delay=3, include_current=False, period=0.1)
@@ -430,7 +427,7 @@ def test_tapped_delay():
 
 def test_difference_and_discrete_derivative():
     sys = System()
-    step = Step(step_time=0.25, initial_value=0.0, final_value=2.0)
+    step = Step(step_time=0.25, initial_value=0.0, step_value=2.0)
     diff = Difference(period=0.1)
     d_der = DiscreteDerivative(period=0.1)
     
@@ -455,7 +452,7 @@ def test_difference_and_discrete_derivative():
 
 def test_discrete_time_integrators():
     sys = System()
-    step = Step(step_time=0.0, initial_value=1.0, final_value=1.0)
+    step = Step(step_time=0.0, initial_value=1.0, step_value=1.0)
     
     fe = DiscreteTimeIntegrator(method="ForwardEuler", period=0.1, initial_value=0.0)
     be = DiscreteTimeIntegrator(method="BackwardEuler", period=0.1, initial_value=0.0)
@@ -487,8 +484,8 @@ def test_discrete_time_integrators():
 
 def test_variable_integer_delay():
     sys = System()
-    step_sig = Step(step_time=0.0, initial_value=3.0, final_value=3.0)
-    step_del = Step(step_time=0.3, initial_value=2.0, final_value=1.0)
+    step_sig = Step(step_time=0.0, initial_value=3.0, step_value=3.0)
+    step_del = Step(step_time=0.3, initial_value=2.0, step_value=1.0)
     
     v_delay = VariableIntegerDelay(max_delay=5, period=0.1, initial_value=0.0)
     sys.add(step_sig)
@@ -511,7 +508,7 @@ def test_variable_integer_delay():
 
 def test_discrete_pid_controller():
     sys = System()
-    step = Step(step_time=0.0, initial_value=1.0, final_value=1.0)
+    step = Step(step_time=0.0, initial_value=1.0, step_value=1.0)
     pid = DiscretePIDController(Kp=2.0, Ki=3.0, Kd=0.5, tau=0.01, period=0.1, initial_value_int=1.0)
     
     sys.add(step)
@@ -528,7 +525,7 @@ def test_discrete_pid_controller():
 
 def test_svg_generation():
     sys = System()
-    outer_ref = Step(step_time=1.0, initial_value=0.0, final_value=2.0, name="OuterReference")
+    outer_ref = Step(step_time=1.0, initial_value=0.0, step_value=2.0, name="OuterReference")
     outer_error = Sum(signs="+-", name="OuterError")
     outer_ctrl = Gain(K=2.0, name="OuterController")
     

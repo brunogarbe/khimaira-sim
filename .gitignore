@@ -12,3 +12,7 @@ wheels/
 alpha
 old
 references
+Makefile
+docs/
+make.bat
+source/

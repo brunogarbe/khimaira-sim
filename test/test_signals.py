@@ -1,4 +1,3 @@
-import pytest
 import numpy as np
 
 def signals_are_similar(t1, y1, t2, y2, rtol=1e-5, atol=1e-8):
@@ -42,7 +41,7 @@ def signals_are_similar(t1, y1, t2, y2, rtol=1e-5, atol=1e-8):
     
     
     
-from khimsim.auxiliar import check_signal_similirarity
+from khimsim.auxiliar import check_signal_similarity
 
 def test_oscillator_simulation():
     # 1. Generate the "Expected" analytical signal (dense timebase)
@@ -58,7 +57,7 @@ def test_oscillator_simulation():
 
     # 3. Assert they are similar
     # We set a slightly looser absolute tolerance (1e-4) to account for ODE solver error
-    is_valid = check_signal_similirarity(
+    is_valid = check_signal_similarity(
         t_sim, y_sim, 
         t_expected, y_expected, 
         atol=1e-4
@@ -74,4 +73,4 @@ def test_check_signal_similarity_2d_and_1d():
     t_ref = np.linspace(0, 5, 501)
     y_ref = np.sin(t_ref)                 # 1D shape (501,)
 
-    assert check_signal_similirarity(t_sim, y_sim, t_ref, y_ref, rtol=1e-5, atol=1e-8)
+    assert check_signal_similarity(t_sim, y_sim, t_ref, y_ref, rtol=1e-5, atol=1e-8)

@@ -1,4 +1,3 @@
-import pytest
 import numpy as np
 from khimsim import System, Simulator, Constant, Step, SecondOrderIntegrator, SecondOrderIntegratorLimited
 
@@ -67,7 +66,7 @@ def test_second_order_integrator_limited():
 def test_second_order_integrator_limited_recovery():
     sys = System()
     # Step input (acceleration) starts at 0.0 and steps to -3.0 at t=2.0
-    step = Step(step_time=2.0, initial_value=0.0, final_value=-3.0)
+    step = Step(step_time=2.0, initial_value=0.0, step_value=-3.0)
     # Limit min = 0.0, max = 5.0
     # Initial position = 4.0, initial velocity = 1.0
     so_int_lim = SecondOrderIntegratorLimited(

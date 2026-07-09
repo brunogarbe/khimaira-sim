@@ -17,6 +17,7 @@ from .dsp import *
 from .radar import *
 from .comm import *
 from .gemini import *
+from .analysis import *
 
 def hello() -> str:
     return "Hello from khimsim!"

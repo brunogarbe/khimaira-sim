@@ -4,7 +4,7 @@ import numbers
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Callable, Optional, Any, Sequence   # FIX: Sequence was missing
+from typing import Callable, Optional, Any   # FIX: Sequence was missing
 
 import numpy as np
 import networkx as nx
@@ -15,6 +15,17 @@ from collections import namedtuple
 import logging
 logger = logging.getLogger("khimsim")
 logger.addHandler(logging.NullHandler())
+
+__all__ = [
+    'AlgebraicGroup', 'AlgebraicLoopError', 'AlgebraicSolver', 'Block',
+    'BlockData', 'BlockOrderError', 'BlockSpec', 'Clock', 'Connection',
+    'EventHandler', 'FeedbackLoop', 'FsolveAlgebraicSolver', 'ListClock',
+    'NotImplementedFunctionError', 'PeriodicClock', 'Port', 'PortBundle',
+    'PortRef', 'Region', 'Scheduler', 'SchedulerEvent', 'ScipySolver',
+    'SimulationResult', 'Simulator', 'SimulatorResult', 'Solver',
+    'SolverResult', 'StopSimulation', 'SubSystem', 'System', 'WiringError',
+    'get_index', 'make_signals2'
+]
 
 # stack of Systems opened as context managers (`with System() as sys:`);
 # blocks instantiated inside such a block auto-register with the innermost one
@@ -443,10 +454,33 @@ class Block(ABC):
                 # tuples shared by both endpoint blocks, converted into real
                 # Connections when a System compiles (auto-discovery)
                 self._wires = []
-
                 # auto-register with the innermost `with System() as sys:` block
                 if _ACTIVE_SYSTEMS:
                         _ACTIVE_SYSTEMS[-1].add(self)
+
+        def get_config(self) -> dict:
+                params = {}
+                exclude = {
+                    "inputs", "outputs", "states", "discrete", "num_inputs", "num_outputs",
+                    "num_states", "num_discrete", "name", "x0", "xd0", "clock", "log", "events",
+                    "has_outputs", "has_states", "has_discrete"
+                }
+                for k, v in self.__dict__.items():
+                    if k.startswith("_") or k in exclude:
+                        continue
+                    if callable(v):
+                        continue
+                    if isinstance(v, np.ndarray):
+                        params[k] = v.tolist()
+                    elif isinstance(v, (int, float, str, bool, list, tuple, dict)) or v is None:
+                        params[k] = v
+                return {
+                    "class": self.__class__.__name__,
+                    "name": self.name,
+                    "x0": list(self.x0) if hasattr(self, "x0") else [],
+                    "xd0": list(self.xd0) if hasattr(self, "xd0") else [],
+                    "params": params
+                }
 
         def initialize(self):
                 self.log.append("init")
@@ -466,7 +500,8 @@ class Block(ABC):
         # ---- discrete dynamics -------------------------------------------------
         def update(self, t, x, xd, u):
                 """xd(k+1) = h(...). Override for discrete/ZOH-style blocks."""
-                raise NotImplementedFunctionError(f"{self.name} has no update()")
+                #raise NotImplementedFunctionError(f"{self.name} has no update()")
+                pass
 
         def output(self, t, x, xd, u):
                 """y = g(...). Every block must define this (drop unused params)."""
@@ -747,6 +782,23 @@ class Connection:
         input_block: Block
         input_index: int
 
+        def __post_init__(self):
+                src = self.output_block
+                src_idx = self.output_index
+                dst = self.input_block
+                dst_idx = self.input_index
+                if src_idx < len(src.outputs) and dst_idx < len(dst.inputs):
+                        u1 = src.outputs[src_idx].unit
+                        u2 = dst.inputs[dst_idx].unit
+                        if u1 is not None and u2 is not None and u1 != "" and u2 != "" and u1 != u2:
+                                import warnings
+                                warnings.warn(
+                                        f"Unit mismatch: connecting {src.name} output {src_idx} ({u1!r}) "
+                                        f"to {dst.name} input {dst_idx} ({u2!r})",
+                                        category=UserWarning,
+                                        stacklevel=2
+                                )
+
 
 #: returned by System.feedback / SubSystem.feedback -- .input and .output
 #: are PortRefs (wire the reference into .input, read the loop at .output)
@@ -893,6 +945,11 @@ class System:
                 # SubSystems flattened by compile(): {sub: (in_map, out_map)},
                 # kept so connections/lookups naming the sub still resolve
                 self._expanded = {}
+                # {block: {port: value}} forced output values, used by
+                # analysis.trim/linearize to inject free inputs (None = off)
+                self._output_override = None
+                # block -> BlockData, filled by compile() (fast update lookups)
+                self._data_of = {}
 
         # ---- context manager: `with System() as sys:` auto-adds every block
         # instantiated inside the block (see Block.__init__) -------------------
@@ -1098,6 +1155,27 @@ class System:
                 for blk in blocks:
                         self.add(blk)
 
+        def to_dict(self) -> dict:
+                if not self.block_order:
+                        self.compile()
+                return {
+                        "blocks": [b.get_config() for b in self.blocks],
+                        "connections": [
+                                {
+                                        "output_block": c.output_block.name,
+                                        "output_index": c.output_index,
+                                        "input_block": c.input_block.name,
+                                        "input_index": c.input_index
+                                }
+                                for c in self.connections
+                        ]
+                }
+
+        def save_json(self, filepath: str):
+                import json
+                with open(filepath, "w") as f:
+                        json.dump(self.to_dict(), f, indent=4)
+
         def compile(self):
                 # ---- 0. resolve deferred wiring --------------------------------
                 # Convert '>>' wires into Connections, auto-registering blocks
@@ -1139,6 +1217,7 @@ class System:
                         data_of[blk] = BlockData(blk, input_idx,
                                          self.blocks_spec[blk].state_index,
                                          self.blocks_spec[blk].output_index)
+                self._data_of = data_of
 
                 # ---- 3. condense strongly-connected components -------------------
                 # A singleton SCC with no self-loop is a plain block, evaluated
@@ -1202,7 +1281,14 @@ class System:
                                         xb = x[data.state_index] if data.model.has_states else None
                                         out[data.output_index] = \
                                                 data.model.evaluate_output(t, xb, None, u)
+                                        self._apply_override(data, out)
                 return out
+
+        def _apply_override(self, data, out):
+                """Force overridden output ports (analysis.trim/linearize)."""
+                if self._output_override and data.model in self._output_override:
+                        for port_idx, val in self._output_override[data.model].items():
+                                out[data.output_index[port_idx]] = val
 
         def _solve_group(self, group, t, x, out):
                 """Resolve one algebraic loop: find the output values for every
@@ -1219,6 +1305,8 @@ class System:
                                         xb = x[data.state_index] if data.model.has_states else None
                                         out[data.output_index] = \
                                                 data.model.evaluate_output(t, xb, None, u)
+                                        # overridden ports must hold inside loops too
+                                        self._apply_override(data, out)
                         return out[idx] - y
 
                 y0 = group.last_y if group.last_y is not None else out[idx].copy()
@@ -1247,7 +1335,7 @@ class System:
                 # through the adapter, so update() may declare any of (t, x, xd, u)
                 out = self._compute_outputs(t, x)
                 for blk in blks:
-                        data = next((d for d in self.block_order if d.model == blk), None)
+                        data = self._data_of.get(blk)
                         if data is None:
                                 blk.evaluate_update(t, x, None, None)
                         else:
@@ -1656,11 +1744,11 @@ class System:
                         else:
                                 # Rectangle for normal block
                                 lines.append(f'  <rect x="{left}" y="{top}" width="{box_width}" height="{box_height}" rx="{cfg["border_radius"]}" ry="{cfg["border_radius"]}" fill="{cfg["bg_color"]}" stroke="{color}" stroke-width="{cfg["stroke_width_block"]}" filter="url(#shadow)" />')
-                                
+
                                 # Text: Block Name (bold)
                                 text_y1 = top + 26
                                 lines.append(f'  <text x="{left + box_width/2}" y="{text_y1}" font-size="{cfg["font_size_title"]}px" font-weight="{cfg["font_weight_title"]}" font-family="{cfg["font_family"]}" text-anchor="middle" fill="{cfg["text_color"]}">{blk.name}</text>')
-                                
+
                                 # Text: Class Name (smaller, lighter)
                                 text_y2 = top + 42
                                 lines.append(f'  <text x="{left + box_width/2}" y="{text_y2}" font-size="{cfg["font_size_class"]}px" font-family="{cfg["font_family"]}" text-anchor="middle" fill="{cfg["muted_text_color"]}">{blk.__class__.__name__}</text>')
@@ -1673,7 +1761,7 @@ class System:
                                 x_dst = x_src + 45
                                 path_d = f"M {x_src} {y_src} L {x_dst} {y_src}"
                                 lines.append(f'  <path d="{path_d}" fill="none" stroke="{cfg["stroke_color_signal"]}" stroke-width="{cfg["stroke_width_signal"]}" marker-end="url(#arrow)" />')
-                                
+
                                 # Draw label above output arrow
                                 port_obj = blk.outputs[port_idx]
                                 port_name = getattr(port_obj, "name", "") or "y"
@@ -2251,8 +2339,9 @@ class Simulator:
                 events_log = []
 
                 n_store = len(rows) if rows is not None else sys.total_num_outputs
-                t_array = np.empty(0)
-                y_array = np.empty((n_store, 0))
+                # accumulate in Python lists: appending to numpy arrays copies
+                # the whole history at every sample (quadratic in run length)
+                t_list, y_list = [], []
 
                 sys.initialize()
                 try:
@@ -2285,15 +2374,15 @@ class Simulator:
                                         Y_cur = sys.output(t_cur, X_null)
                                         if rows is not None:
                                                 Y_cur = Y_cur[rows]
-                                        t_array = np.append(t_array, t_cur)
-                                        y_array = np.append(
-                                                y_array,
-                                                Y_cur.reshape((n_store, 1)),
-                                                axis=1)
+                                        t_list.append(t_cur)
+                                        y_list.append(Y_cur)
                 except StopSimulation:
                         pass
                 sys.finish()
                 self.events_log = events_log
+                t_array = np.array(t_list)
+                y_array = (np.array(y_list).T if y_list
+                           else np.empty((n_store, 0)))
                 return t_array, y_array
 
         # ------------------------------------------------------------------
@@ -2306,11 +2395,10 @@ class Simulator:
 
                 logger.debug("START simulate_scipy()")
 
-                # history arrays: time, global state and stored output vectors
+                # history: chunk lists, concatenated once at the end (appending
+                # to numpy arrays would copy the whole history per segment)
                 n_store = len(rows) if rows is not None else sys.total_num_outputs
-                t_array = np.empty(0)
-                x_array = np.empty((sys.total_num_states, 0))
-                y_array = np.empty((n_store, 0))
+                t_chunks, x_chunks, y_chunks = [], [], []
                 events_log = []
 
                 X_initial = sys.initial()
@@ -2329,10 +2417,9 @@ class Simulator:
                                 y_sol[:, i] = sys.output(sol.t[i], sol.y[:, i])
                         if rows is not None:
                                 y_sol = y_sol[rows]
-                        nonlocal t_array, x_array, y_array
-                        t_array = np.append(t_array, sol.t)
-                        x_array = np.append(x_array, sol.y, axis=1)
-                        y_array = np.append(y_array, y_sol, axis=1)
+                        t_chunks.append(sol.t)
+                        x_chunks.append(sol.y)
+                        y_chunks.append(y_sol)
 
                 sys.initialize()
                 try:
@@ -2419,9 +2506,9 @@ class Simulator:
                                                 y_post = sys.output(t_cur, X_initial)
                                                 if rows is not None:
                                                         y_post = y_post[rows]
-                                                t_array = np.append(t_array, t_cur)
-                                                x_array = np.append(x_array, X_initial.reshape(-1, 1), axis=1)
-                                                y_array = np.append(y_array, y_post.reshape(-1, 1), axis=1)
+                                                t_chunks.append(np.array([t_cur]))
+                                                x_chunks.append(X_initial.reshape(-1, 1).copy())
+                                                y_chunks.append(y_post.reshape(-1, 1))
                 except StopSimulation:
                         pass
                 sys.finish()
@@ -2429,4 +2516,12 @@ class Simulator:
                 logger.debug("END simulate_scipy()")
 
                 self.events_log = events_log
+                if t_chunks:
+                        t_array = np.concatenate(t_chunks)
+                        x_array = np.hstack(x_chunks)
+                        y_array = np.hstack(y_chunks)
+                else:
+                        t_array = np.empty(0)
+                        x_array = np.empty((sys.total_num_states, 0))
+                        y_array = np.empty((n_store, 0))
                 return t_array, y_array

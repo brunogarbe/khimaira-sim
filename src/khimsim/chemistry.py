@@ -1,6 +1,8 @@
 import numpy as np
 from .core import Block
 
+__all__ = ['CSTR', 'ControlValve']
+
 class CSTR(Block):
     """
     Continuous Stirred-Tank Reactor (CSTR) block.

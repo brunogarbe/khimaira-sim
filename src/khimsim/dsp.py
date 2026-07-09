@@ -1,6 +1,8 @@
 import numpy as np
 from .core import Block
 
+__all__ = ['FIRFilter', 'WhiteNoise']
+
 class FIRFilter(Block):
     """
     Discrete-time Finite Impulse Response (FIR) filter block.

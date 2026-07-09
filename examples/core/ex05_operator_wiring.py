@@ -2,7 +2,7 @@
 Example 20 -- Wiring with the '>>' operator (indices and named ports)
 =====================================================================
 
-THE MODEL
+# THE MODEL
     The same proportional speed loop (Kp = 4 on an integrator plant,
     closed-loop response y = 1 - e^(-4t)) is built THREE times:
 
@@ -10,7 +10,7 @@ THE MODEL
         B. indexed ports:    ref[0] >> err[0];  g[0] >> plant[0]; ...
         C. named ports:      ref.y0 >> err.u0;  g.y0 >> plant.u0; ...
 
-WHY IT MATTERS
+# WHY IT MATTERS
     connect(src, 0, dst, 1) reads backwards from how engineers think --
     "this signal goes THERE". blk[i] and blk.<port-name> return PortRef
     handles, and '>>' declares the flow in reading order, source on the
@@ -20,20 +20,22 @@ WHY IT MATTERS
     Crucially this is sugar, not a new engine: all three builds must
     produce byte-identical trajectories.
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     PortRef resolves its role by position around '>>' (left = output,
     right = input); block >> block defaults both sides to port 0. During
     compile() each wire becomes an ordinary Connection, deduplicated
     against explicit connect() calls, so the styles mix freely.
 
-VERIFICATION (analytic + cross-check)
+# VERIFICATION (analytic + cross-check)
     Each build is asserted against y = 1 - e^(-4t), and the three
     trajectories are asserted identical to each other (same compiled
     structure => same solver steps => same floats).
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import System, Simulator, Constant, Sum, Gain, Integrator
+from khimsim.auxiliar import check_signal_similarity
 
 KP = 4.0
 
@@ -77,7 +79,7 @@ def build_named():
     return sys, plant
 
 
-def main():
+def create_system_and_simulate(show_plot=False):
     results = {}
     for label, builder in [("classic connect()", build_classic),
                            ("indexed  blk[i] >>", build_indexed),
@@ -85,9 +87,9 @@ def main():
         sys, plant = builder()
         res = Simulator(sys).run(0.0, 2.0, dt_max=0.01)
         y = res[plant]
-        err = np.max(np.abs(y - (1.0 - np.exp(-KP * res.t))))
-        print(f"{label}: max |sim - analytic| = {err:.3e}")
-        assert err < 1e-6
+        
+        assert check_signal_similarity(res.t, y, res.t, 1.0 - np.exp(-KP * res.t), atol=1e-6), \
+                f"{label}: output deviates from analytical result"
         results[label] = (res.t, y)
 
     # all three builds are the SAME system: identical floats, not just close
@@ -104,14 +106,15 @@ def main():
     res4 = Simulator(sys4).run(0.0, 1.0, dt_max=0.1)
     assert np.allclose(res4[g2], 6.0)
 
-    _plot(t0, y0)
-    print("ex20 OK -- all assertions passed")
+    _plot(t0, y0, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(t, y):
+def _plot(t, y, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -120,11 +123,25 @@ def _plot(t, y):
     plt.plot(t, 1 - np.exp(-KP * t), "k--", lw=1, label="analytic")
     plt.xlabel("t [s]"); plt.legend()
     plt.title("connect() == blk[i] >> == blk.name >> (same system)")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex20_operator_wiring.png")
-    plt.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        plt.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

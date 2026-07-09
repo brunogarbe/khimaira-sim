@@ -42,7 +42,7 @@ import matplotlib.pyplot as plt
 from khimsim import System, Simulator, Step, Gain, Integrator, Sum
 
 # 1. Instantiate the blocks
-ref = Step(step_time=1.0, initial_value=0.0, final_value=2.0, name="reference")
+ref = Step(step_time=1.0, initial_value=0.0, step_value=2.0, name="reference")
 error = Sum(signs="+-", name="error")
 ctrl = Gain(K=4.0, name="controller")
 plant = Integrator(initial_value=0.0, name="plant")

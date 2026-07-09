@@ -1,6 +1,8 @@
 import numpy as np
 
-def check_signal_similirarity(t1, y1, t2, y2, rtol=1e-5, atol=1e-8):
+__all__ = ['check_signal_similarity', 'check_signal_similirarity2']
+
+def check_signal_similarity(t1, y1, t2, y2, rtol=1e-5, atol=1e-8):
         """
         Compares two time-series signals to determine if they are similar within a tolerance.
         Interpolates y2 onto the timebase of t1 for accurate point-by-point comparison.

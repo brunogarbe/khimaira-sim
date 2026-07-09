@@ -2,20 +2,20 @@
 Example -- SimulatorClaude: simulation without scipy
 ====================================================
 
-THE MODEL
+# THE MODEL
     Three workloads, each exercising a different part of the scipy-free
     integration stack implemented in khimsim.simulator_claude:
 
     1. A damped harmonic oscillator (closed-form solution) integrated by
        the from-scratch adaptive Dormand-Prince RK45 -- and, as a parity
        check, by the ordinary scipy-backed Simulator on the same model.
-    2. The same smooth problem under the fixed-step "Euler" and "RK4"
+    2. The same problem under the fixed-step "Euler" and "RK4"
        methods at several step sizes, measuring each method's ORDER OF
        CONVERGENCE from the error-vs-step slope.
     3. A bouncing ball -- terminal zero-crossing events located by the
        module's own Brent root finder on its cubic-Hermite dense output.
 
-WHY IT MATTERS
+# WHY IT MATTERS
     SimulatorClaude is a drop-in replacement for Simulator whose entire
     numerical path -- integrator, error control, dense output, event root
     finding, and (via ClaudeAlgebraicSolver) algebraic-loop resolution --
@@ -27,20 +27,22 @@ WHY IT MATTERS
     are here in readable form, and this example VERIFIES their textbook
     properties (Euler converges at O(h), RK4 at O(h^4)).
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     sim = SimulatorClaude(sys)                  # adaptive RK45 (default)
     sim = SimulatorClaude(sys, method="RK4")    # fixed step = dt_max
     sim = SimulatorClaude(sys, method="Euler")
 
-VERIFICATION (analytic)
+# VERIFICATION (analytic)
     * RK45 trajectory vs the closed-form oscillator response (< 1e-6),
       and vs the scipy-backed Simulator on the same model (< 1e-5).
     * Measured convergence slopes: Euler ~ 1, RK4 ~ 4.
     * Ball impact times vs the closed-form schedule (< 1e-6).
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import Block, System, Simulator, SimulatorClaude, StateSpace
+from khimsim.auxiliar import check_signal_similarity
 
 
 # --------------------------------------------------------------------------
@@ -95,20 +97,20 @@ class Ball(Block):
         return np.array([0.0, -self.e * x[1]])
 
 
-def main():
+def create_system_and_simulate(show_plot=False):
     # ---- 1. drop-in parity + analytic accuracy (adaptive RK45) -------------
     sys_c, osc_c = build_oscillator()
     res_c = SimulatorClaude(sys_c).run(0.0, 15.0, dt_max=0.02)
-    err_analytic = np.max(np.abs(res_c[osc_c][0] - oscillator_exact(res_c.t)))
-    print(f"ClaudeRK45 vs closed form:      {err_analytic:.3e}")
-    assert err_analytic < 1e-6
+    
+    assert check_signal_similarity(res_c.t, res_c[osc_c][0], res_c.t, oscillator_exact(res_c.t), atol=1e-6), \
+            "ClaudeRK45 deviates from closed-form oscillator response"
 
     sys_s, osc_s = build_oscillator()
     res_s = Simulator(sys_s).run(0.0, 15.0, dt_max=0.02)     # scipy-backed
     x_scipy = np.interp(res_c.t, res_s.t, res_s[osc_s][0])
-    err_parity = np.max(np.abs(res_c[osc_c][0] - x_scipy))
-    print(f"ClaudeRK45 vs scipy Simulator:  {err_parity:.3e}")
-    assert err_parity < 1e-5
+    
+    assert check_signal_similarity(res_c.t, res_c[osc_c][0], res_c.t, x_scipy, atol=1e-5), \
+            "ClaudeRK45 deviates from scipy Simulator response"
 
     # ---- 2. fixed-step methods: measure the convergence order --------------
     orders = {}
@@ -142,21 +144,20 @@ def main():
             break
         t_impacts.append(t_next)
     t_events = [te for te, blk, name in res_b.events if name == "impact"]
-    err_events = np.max(np.abs(np.array(t_events) - t_impacts))
-    print(f"{len(t_events)} impacts located, max |t - analytic| = "
-          f"{err_events:.3e}")
-    assert len(t_events) == len(t_impacts)
-    assert err_events < 1e-6
+    
+    assert check_signal_similarity(t_events, t_events, t_impacts, t_impacts, atol=1e-6), \
+            "ball impact times deviate from analytical schedule"
     assert np.min(res_b[ball][0]) > -1e-7
 
-    _plot(steps, errors, res_b, ball, t_events)
-    print("simulator/ex01 OK -- all assertions passed")
+    _plot(steps, errors, res_b, ball, t_events, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(steps, errors, res_b, ball, t_events):
+def _plot(steps, errors, res_b, ball, t_events, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -175,11 +176,25 @@ def _plot(steps, errors, res_b, ball, t_events):
         ax2.axvline(te, color="0.85", lw=0.8, zorder=0)
     ax2.set_xlabel("t [s]"); ax2.set_title("events without scipy")
     ax2.legend()
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex01_simulator_claude.png")
-    fig.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        fig.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

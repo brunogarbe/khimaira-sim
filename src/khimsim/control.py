@@ -1,55 +1,7 @@
 import numpy as np
 from .core import Block
 
-class StateSpace(Block):
-    """
-    Continuous-time State-Space system block.
-    Implements:
-      dx/dt = A * x + B * u
-      y     = C * x + D * u
-    """
-    def __init__(self, A, B, C, D=None, x0=None, name=None):
-        self.A = np.asarray(A, dtype=float)
-        self.B = np.asarray(B, dtype=float)
-        self.C = np.asarray(C, dtype=float)
-        
-        n_states = self.A.shape[0]
-        n_inputs = self.B.shape[1]
-        n_outputs = self.C.shape[0]
-        
-        if D is None:
-            self.D = np.zeros((n_outputs, n_inputs), dtype=float)
-        else:
-            self.D = np.asarray(D, dtype=float)
-            
-        assert self.A.shape == (n_states, n_states), f"A must be square matrix of shape ({n_states}, {n_states})"
-        assert self.B.shape == (n_states, n_inputs), f"B must be matrix of shape ({n_states}, {n_inputs})"
-        assert self.C.shape == (n_outputs, n_states), f"C must be matrix of shape ({n_outputs}, {n_states})"
-        assert self.D.shape == (n_outputs, n_inputs), f"D must be matrix of shape ({n_outputs}, {n_inputs})"
-        
-        super().__init__(
-            num_inputs=n_inputs,
-            num_outputs=n_outputs,
-            num_states=n_states,
-            name=name,
-            inputs=[(f"u{i}", None) for i in range(n_inputs)],
-            outputs=[(f"y{i}", None) for i in range(n_outputs)],
-            states=[(f"x{i}", None) for i in range(n_states)]
-        )
-        self.x0 = np.zeros(n_states, dtype=float) if x0 is None else np.asarray(x0, dtype=float).copy()
-
-    @property
-    def has_direct_feedthrough(self) -> bool:
-        # StateSpace only has direct feedthrough if D is not all zeros
-        return bool(np.any(self.D != 0.0))
-
-    def derivative(self, t, x, u):
-        return self.A @ x + self.B @ u
-
-    def output(self, t, x, u):
-        if self.has_direct_feedthrough:
-            return self.C @ x + self.D @ u
-        return self.C @ x
+__all__ = ['KalmanFilter', 'SaturationDynamic']
 
 
 class SaturationDynamic(Block):

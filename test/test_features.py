@@ -511,5 +511,5 @@ def test_result_plot_plotly():
 
 
 def test_simulator_result_alias():
-    from khimsim import SimulationResult, SimulatorResult
+    from khimsim import SimulatorResult
     assert SimulatorResult is SimulationResult

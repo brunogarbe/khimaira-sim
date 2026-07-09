@@ -2,7 +2,7 @@
 Example 10 -- Digital low-pass filtering of a noisy signal
 ==========================================================
 
-THE MODEL
+# THE MODEL
     A slow sine is corrupted by zero-mean Gaussian noise that changes at
     every sampling instant, then cleaned by a first-order digital IIR
     low-pass filter running on the same clock:
@@ -11,7 +11,7 @@ THE MODEL
         H(z) = (1 - a) / (z - a),  a = 0.8
         =>  y_k = a y_{k-1} + (1 - a) e_{k-1}     (difference equation)
 
-WHY IT MATTERS
+# WHY IT MATTERS
     This is the bread-and-butter operation of every embedded system:
     smooth a noisy ADC reading before using it. The exponential smoother
     H(z) costs one multiply-accumulate per sample and attenuates white
@@ -22,14 +22,14 @@ WHY IT MATTERS
     update as a single simultaneous batch -- the filter samples its input
     with the values that were valid just before the tick.
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     Random and DiscreteFilter are clocked blocks: the Scheduler splits the
     timeline into regions at the shared clock's ticks, and both blocks'
     update() run at each region start (reading pre-update outputs, so
     intra-batch order does not matter). Between ticks all outputs hold.
     There are no continuous states, so the engine samples on a grid.
 
-VERIFICATION (analytic)
+# VERIFICATION (analytic)
     The difference equation has the exact closed-form (convolution) solution
 
         y_n = (1 - a) * sum_{j=0}^{n-1} a^(n-1-j) e_j,
@@ -38,17 +38,15 @@ VERIFICATION (analytic)
     and assert sample-by-sample to 1e-9. The noise-attenuation benefit is
     asserted by comparing RMS errors of raw vs filtered signal.
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import (System, Simulator, Sine, Random, Sum,
                      DiscreteFilter, PeriodicClock)
+from khimsim.auxiliar import check_signal_similarity
 
 
-def out_idx(sys, blk, port=0):
-    return sys.blocks_spec[blk].output_index[port]
-
-
-def main():
+def create_system_and_simulate(show_plot=False):
     Ts, a = 0.1, 0.8
     f_sig = 0.05                     # signal at 0.05 Hz -- well inside passband
     w = 2 * np.pi * f_sig
@@ -68,7 +66,8 @@ def main():
     sys.connect(noise, 0, mix, 1)
     sys.connect(mix, 0, filt, 0)
 
-    t, y = Simulator(sys).run(0.0, T_end, dt_max=Ts / 4)
+    res = Simulator(sys).run(0.0, T_end, dt_max=Ts / 4)
+    t = res.t
 
     # ---- reconstruct the exact sampled sequences the filter saw -----------
     # Random draws once at construction (value active until the first tick's
@@ -86,11 +85,10 @@ def main():
 
     # sample the held filter output midway through each tick interval
     idx = np.searchsorted(t, tk + Ts / 2)
-    y_filt = y[out_idx(sys, filt), :][idx]
+    y_filt = res[filt][idx]
 
-    err = np.max(np.abs(y_filt - y_exact))
-    print(f"max |sim - closed-form difference equation| = {err:.3e}")
-    assert err < 1e-9, "filter output must equal the analytic convolution sum"
+    assert check_signal_similarity(tk, y_filt, tk, y_exact, atol=1e-9), \
+            "filter output must equal the analytic convolution sum"
 
     # ---- does it actually clean the signal? -------------------------------
     clean = np.sin(w * tk)
@@ -101,27 +99,42 @@ def main():
           f"(pure-noise theory factor {reduction_theory:.3f})")
     assert rms_filt < 0.6 * rms_raw, "filter failed to attenuate the noise"
 
-    _plot(t, y, sys, sig, mix, filt, tk, y_exact)
-    print("ex10 OK -- all assertions passed")
+    _plot(res, sig, mix, filt, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(t, y, sys, sig, mix, filt, tk, y_exact):
+def _plot(res, sig, mix, filt, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
     plt.figure(figsize=(9, 4))
-    plt.plot(t, y[out_idx(sys, mix), :], color="0.7", lw=0.8, label="noisy input")
-    plt.plot(t, y[out_idx(sys, sig), :], "k--", lw=1, label="clean signal")
-    plt.step(t, y[out_idx(sys, filt), :], where="post", label="digital LPF output")
+    plt.plot(res.t, res[mix], color="0.7", lw=0.8, label="noisy input")
+    plt.plot(res.t, res[sig], "k--", lw=1, label="clean signal")
+    plt.step(res.t, res[filt], where="post", label="digital LPF output")
     plt.xlabel("t [s]"); plt.legend(); plt.title("Digital low-pass filtering (Ts=0.1, a=0.8)")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex10_digital_lowpass_noise.png")
-    plt.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        plt.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

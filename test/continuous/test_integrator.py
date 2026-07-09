@@ -1,4 +1,3 @@
-import pytest
 import numpy as np
 from khimsim import System, Simulator, Step, Constant, Integrator, IntegratorLimited
 
@@ -50,7 +49,7 @@ def test_integrator_vector():
 def test_integrator_limited_clamping():
     sys = System()
     # Step input starting at t=0, amplitude 3.0
-    step = Step(step_time=0.0, initial_value=3.0, final_value=3.0)
+    step = Step(step_time=0.0, initial_value=3.0, step_value=3.0)
     # Integrator limited between -2.0 and 4.0, initial value 0.0
     intg_lim = IntegratorLimited(initial_value=0.0, limit_min=-2.0, limit_max=4.0)
     
@@ -77,7 +76,7 @@ def test_integrator_limited_anti_windup():
     
     sys = System()
     # Input starts at 5.0, then steps to -5.0 at t=1.0
-    step = Step(step_time=1.0, initial_value=5.0, final_value=-5.0)
+    step = Step(step_time=1.0, initial_value=5.0, step_value=-5.0)
     intg_lim = IntegratorLimited(initial_value=0.0, limit_min=-2.0, limit_max=2.0)
     
     sys.add(step)

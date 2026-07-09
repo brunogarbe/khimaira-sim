@@ -2,6 +2,8 @@ import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from .core import Block
 
+__all__ = ['LookupTable1D', 'LookupTable2D']
+
 
 class LookupTable1D(Block):
     """

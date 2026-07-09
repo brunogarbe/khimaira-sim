@@ -17,7 +17,7 @@ from khimsim import System, Step, Sum, Gain, Integrator
 
 def main():
     # 1. Instantiate the blocks of a cascade feedback loop
-    outer_ref = Step(step_time=1.0, initial_value=0.0, final_value=2.0, name="OuterReference")
+    outer_ref = Step(step_time=1.0, initial_value=0.0, step_value=2.0, name="OuterReference")
     outer_error = Sum(signs="+-", name="OuterError")
     outer_ctrl = Gain(K=2.0, name="OuterController")
 
@@ -81,7 +81,7 @@ def main():
     with open(output_filename, "w", encoding="utf-8") as f:
         f.write(svg_content)
 
-    print(f"Successfully generated block diagram!")
+    print("Successfully generated block diagram!")
     print(f"Saved SVG output to: {os.path.abspath(output_filename)}")
     print("Open this file in a web browser to view the clean, vector-based textbook layout.")
 

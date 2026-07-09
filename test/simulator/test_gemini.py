@@ -1,4 +1,3 @@
-import pytest
 import numpy as np
 from khimsim import (
     System, Simulator, SimulatorGemini,
@@ -36,7 +35,7 @@ def test_gemini_discrete_simulation():
     # Model: Step -> ZeroOrderHolder
     sys = System()
     clock = PeriodicClock(period=0.5)
-    u = Step(step_time=1.2, initial_value=0.0, final_value=3.0)
+    u = Step(step_time=1.2, initial_value=0.0, step_value=3.0)
     zoh = ZeroOrderHolder(clock=clock)
     sys.add(u)
     sys.add(zoh)

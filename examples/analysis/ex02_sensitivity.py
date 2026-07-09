@@ -2,7 +2,7 @@
 Example -- sensitivity(): parameter sensitivities of a whole simulation
 =======================================================================
 
-THE MODEL
+# THE MODEL
     Two systems, built by FACTORY functions so every constructor
     parameter is differentiable:
 
@@ -15,7 +15,7 @@ THE MODEL
            y(wn + d) ~ y(wn) + d * dy/dwn
        reproduces an actual re-run at the perturbed value.
 
-WHY IT MATTERS
+# WHY IT MATTERS
     "Which parameter matters, and by how much?" is the question behind
     tolerance analysis, model calibration and gradient-based tuning.
     sensitivity() answers it for ANY khimsim diagram: it re-builds the
@@ -24,7 +24,7 @@ WHY IT MATTERS
     arguments, initial values, table data: if the factory uses it, it is
     differentiable. Cost: 2 extra runs per parameter.
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     sres = sensitivity(factory, {"wn": 2.0, "zeta": 0.2}, t_final=10.0,
                        dt_max=0.01, record=["osc"])
     sres.y                    nominal trajectories
@@ -33,14 +33,16 @@ HOW IT IS SOLVED
     Perturbed runs land on their own adaptive grids and are interpolated
     onto the nominal one; block NAMES identify channels across builds.
 
-VERIFICATION
+# VERIFICATION
     * closed-form sensitivities of the exponential (to 1e-4);
     * first-order prediction of a +5% wn change matches a true re-run of
       the oscillator to a few percent of the actual change.
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import Block, System, Simulator, Gain, StateSpace, sensitivity
+from khimsim.auxiliar import check_signal_similarity
 
 
 # ---- 1. closed-form check ---------------------------------------------------
@@ -75,7 +77,7 @@ def osc_factory(wn, zeta):
     return sys
 
 
-def main():
+def create_system_and_simulate(show_plot=False):
     # ---- closed form ---------------------------------------------------------
     k0, a0 = 1.3, 2.0
     sres = sensitivity(decay_factory, {"k": k0, "a": a0},
@@ -83,11 +85,11 @@ def main():
     t = sres.t
     dy_dk = sres.channel("k", "y.y0")
     dy_da = sres.channel("a", "y.y0")
-    err_k = np.max(np.abs(dy_dk - (-a0 * t * np.exp(-k0 * t))))
-    err_a = np.max(np.abs(dy_da - np.exp(-k0 * t)))
-    print(f"exponential: |dy/dk - analytic| = {err_k:.2e}, "
-          f"|dy/da - analytic| = {err_a:.2e}")
-    assert err_k < 1e-4 and err_a < 1e-5
+    
+    assert check_signal_similarity(t, dy_dk, t, -a0 * t * np.exp(-k0 * t), atol=1e-4), \
+            "decay sensitivity with respect to k deviates from analytical result"
+    assert check_signal_similarity(t, dy_da, t, np.exp(-k0 * t), atol=1e-5), \
+            "decay sensitivity with respect to a deviates from analytical result"
 
     # ---- oscillator: rank the parameters and PREDICT a change ---------------
     wn0, zeta0 = 2.0, 0.2
@@ -109,20 +111,19 @@ def main():
     y_true = np.interp(osres.t, res_true.t, res_true.y[0])
 
     change = np.max(np.abs(y_true - osres.y[0]))     # how much y moved
-    err = np.max(np.abs(y_pred - y_true))            # prediction error
-    print(f"+1% wn: response changed by {change:.4f}; first-order "
-          f"prediction off by {err:.5f} ({100 * err / change:.1f}%)")
-    assert err < 0.07 * change, \
-        "first-order sensitivity must predict a small parameter change"
+    
+    assert check_signal_similarity(osres.t, y_pred, osres.t, y_true, atol=0.07 * change), \
+            "first-order sensitivity must predict a small parameter change"
 
-    _plot(osres, s_wn, s_zeta, y_pred, y_true)
-    print("analysis/ex02 OK -- all assertions passed")
+    _plot(osres, s_wn, s_zeta, y_pred, y_true, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(osres, s_wn, s_zeta, y_pred, y_true):
+def _plot(osres, s_wn, s_zeta, y_pred, y_true, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -135,11 +136,25 @@ def _plot(osres, s_wn, s_zeta, y_pred, y_true):
     ax2.plot(osres.t, s_zeta, label="dy/dzeta")
     ax2.legend(fontsize=8); ax2.set_xlabel("t [s]")
     ax2.set_title("parameter sensitivities")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex02_sensitivity.png")
-    fig.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        fig.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

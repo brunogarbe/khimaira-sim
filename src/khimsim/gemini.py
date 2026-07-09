@@ -1,6 +1,8 @@
 import numpy as np
 import logging
-from .core import System, SimulationResult, Scheduler, StopSimulation
+from .core import SimulationResult, Scheduler, StopSimulation
+
+__all__ = ['GeminiAlgebraicSolver', 'GeminiSolverResult', 'SimulatorGemini', 'fsolve_gemini', 'integrate_gemini', 'rk45_step']
 
 logger = logging.getLogger("khimsim")
 

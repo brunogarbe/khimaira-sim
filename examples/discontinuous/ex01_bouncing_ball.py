@@ -2,7 +2,7 @@
 Example 14 -- The ideal bouncing ball (the hybrid-systems "hello world")
 ========================================================================
 
-THE MODEL
+# THE MODEL
     Free fall punctuated by instantaneous impacts:
 
         flight:  dh/dt = v,  dv/dt = -g          while h > 0
@@ -11,7 +11,7 @@ THE MODEL
     The state jumps: velocity is DISCONTINUOUS at each impact. The ball is
     a hybrid system -- continuous dynamics plus a discrete reset map.
 
-WHY IT MATTERS
+# WHY IT MATTERS
     The bouncing ball is the canonical test of EVENT LOCATION. Integrating
     "through" the floor and clipping afterwards gives the wrong energy at
     every bounce and the errors compound geometrically. Worse, the impact
@@ -20,7 +20,7 @@ WHY IT MATTERS
     hybrid engine (this model stops the ball below a small speed to
     terminate the cascade gracefully).
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     A custom Block declares the guard g = -h with direction=+1 (fires as
     the ball falls through the floor) and a handler that applies the
     restitution map v -> -e v. solve_ivp locates each zero crossing by
@@ -28,7 +28,7 @@ HOW IT IS SOLVED
     from the exact impact instant. A two-state FSM (MOVING / STOPPED)
     gates the guard so a resting ball cannot re-fire it (Zeno protection).
 
-VERIFICATION (analytic)
+# VERIFICATION (analytic)
     With h(0) = h0, v(0) = 0, v1 = sqrt(2 g h0), t1 = sqrt(2 h0 / g):
 
         impact times :  t_n = t1 + 2 t1 * sum_{j=1}^{n-1} e^j
@@ -37,10 +37,12 @@ VERIFICATION (analytic)
 
     All three sequences are asserted against the simulation's event log.
 """
-import os
-import numpy as np
+import argparse
 from enum import Enum
+from pathlib import Path
+import numpy as np
 from khimsim import Block, System, Simulator
+from khimsim.auxiliar import check_signal_similarity
 
 
 class BouncingBall(Block):
@@ -84,20 +86,17 @@ class BouncingBall(Block):
         return np.array([0.0, -self.e * x[1]])
 
 
-def out_idx(sys, blk, port=0):
-    return sys.blocks_spec[blk].output_index[port]
-
-
-def main():
+def create_system_and_simulate(show_plot=False):
     h0, e, g = 1.0, 0.8, 9.81
     T_end = 3.5                          # safely before the Zeno time ~4.06 s
 
     sys = System()
     ball = sys.add(BouncingBall(h0=h0, e=e, g=g))
     sim = Simulator(sys)
-    t, y = sim.run(0.0, T_end, dt_max=0.005)
-    h = y[out_idx(sys, ball, 0), :]
-    v = y[out_idx(sys, ball, 1), :]
+    res = sim.run(0.0, T_end, dt_max=0.005)
+    t = res.t
+    h = res[ball[0]]
+    v = res[ball[1]]
 
     # ---- analytic impact schedule ------------------------------------------
     t1 = np.sqrt(2 * h0 / g)
@@ -109,13 +108,12 @@ def main():
             break
         t_impacts.append(t_next)
 
-    t_events = [te for te, name, hname in sim.events_log if hname == "impact"]
+    t_events = [te for te, name, hname in res.events if hname == "impact"]
     print(f"{len(t_events)} impacts in {T_end} s (analytic: {len(t_impacts)})")
     assert len(t_events) == len(t_impacts), "impact count differs from analytic"
 
-    err_t = np.max(np.abs(np.array(t_events) - np.array(t_impacts)))
-    print(f"max impact-time error = {err_t:.3e}")
-    assert err_t < 1e-6, "event location missed the analytic impact times"
+    assert check_signal_similarity(t_events, t_events, t_impacts, t_impacts, atol=1e-6), \
+            "event location missed the analytic impact times"
 
     # ---- rebound velocities and peak heights -------------------------------
     for n, te in enumerate(t_events, start=1):
@@ -133,14 +131,15 @@ def main():
     # ball never (visibly) penetrates the floor
     assert np.min(h) > -1e-7, "ball penetrated the floor"
 
-    _plot(t, h, v, t_events)
-    print("ex14 OK -- all assertions passed")
+    _plot(t, h, v, t_events, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(t, h, v, t_events):
+def _plot(t, h, v, t_events, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -151,11 +150,25 @@ def _plot(t, h, v, t_events):
         plt.axvline(te, color="0.85", lw=0.8, zorder=0)
     plt.axhline(0, color="k", lw=0.5)
     plt.xlabel("t [s]"); plt.legend(); plt.title("Ideal bouncing ball (e = 0.8)")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex14_bouncing_ball.png")
-    plt.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        plt.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

@@ -2,7 +2,7 @@
 Example 12 -- Scheduled test sequence via ListClock
 ===================================================
 
-THE MODEL
+# THE MODEL
     A source block whose value is CHANGED BY SCHEDULED HANDLERS at known
     instants, feeding an integrator:
 
@@ -12,7 +12,7 @@ THE MODEL
         v(t) = 2   on [4, 6)      (handler at t = 4.0)
         STOP       at t = 6       (handler raises StopSimulation)
 
-WHY IT MATTERS
+# WHY IT MATTERS
     Test sequences, setpoint schedules, fault injection ("open the valve
     at t=10, trip the breaker at t=25") are how real simulation studies
     are scripted. The ListClock is the right tool: it declares the exact
@@ -22,13 +22,13 @@ WHY IT MATTERS
     protocol: raising StopSimulation inside any handler ends the run
     gracefully (history is kept, finish() hooks still run).
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     ListClock.at(time, handler) registers one-off callbacks; the clock is
     attached to the System with add_clock(). The Scheduler merges its
     ticks into the region boundaries, and the Simulator invokes the
     handlers at each region start before integrating.
 
-VERIFICATION (analytic)
+# VERIFICATION (analytic)
     The integral of a piecewise-constant input is piecewise LINEAR with
     breakpoints exactly at the scheduled times:
 
@@ -36,10 +36,12 @@ VERIFICATION (analytic)
 
     Asserted pointwise, plus the early-stop time t_end = 6 (not 10).
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import (System, Simulator, Constant, Integrator, ListClock,
                      StopSimulation)
+from khimsim.auxiliar import check_signal_similarity
 
 
 def out_idx(sys, blk, port=0):
@@ -51,7 +53,7 @@ SCHEDULE = [(1.0, 1.0), (2.5, 3.0), (4.0, 2.0)]
 T_STOP = 6.0
 
 
-def main():
+def create_system_and_simulate(show_plot=False):
     sys = System()
     source = sys.add(Constant(0.0, name="setpoint"))
     integ = sys.add(Integrator(initial_value=0.0, name="integrator"))
@@ -69,8 +71,9 @@ def main():
 
     sys.add_clock(seq)
 
-    t, y = Simulator(sys).run(0.0, 10.0, dt_max=0.02)
-    y_sim = y[out_idx(sys, integ), :]
+    res = Simulator(sys).run(0.0, 10.0, dt_max=0.02)
+    t = res.t
+    y_sim = res[integ]
 
     # ---- the run must have stopped at t = 6, not 10 ------------------------
     print(f"simulation ended at t = {t[-1]}")
@@ -88,9 +91,9 @@ def main():
         return acc
 
     y_exact = np.array([y_exact_fn(tq) for tq in t])
-    err = np.max(np.abs(y_sim - y_exact))
-    print(f"max |sim - analytic piecewise integral| = {err:.3e}")
-    assert err < 1e-8
+    
+    assert check_signal_similarity(t, y_sim, t, y_exact, atol=1e-8), \
+            "integrator output deviates from analytic piecewise-linear integral"
 
     # each scheduled instant appears exactly in the time grid (region split)
     for t_i, _ in SCHEDULE:
@@ -99,14 +102,15 @@ def main():
     # final value: 0*1 + 1*1.5 + 3*1.5 + 2*2 = 10
     assert abs(y_sim[-1] - 10.0) < 1e-8
 
-    _plot(t, y_sim, y_exact)
-    print("ex12 OK -- all assertions passed")
+    _plot(t, y_sim, y_exact, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(t, y_sim, y_exact):
+def _plot(t, y_sim, y_exact, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -117,11 +121,25 @@ def _plot(t, y_sim, y_exact):
         plt.axvline(t_i, color="0.8", lw=1)
     plt.axvline(T_STOP, color="r", ls=":", lw=1, label="StopSimulation")
     plt.xlabel("t [s]"); plt.legend(); plt.title("Scheduled sequence via ListClock")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex12_listclock_sequence.png")
-    plt.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        plt.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

@@ -2,7 +2,7 @@
 Example 16 -- Stick-slip friction (mass on a moving belt)
 =========================================================
 
-THE MODEL
+# THE MODEL
     A mass on a conveyor belt moving at constant speed v_belt, restrained
     by a spring to the wall. Two MODES with different dynamics:
 
@@ -14,7 +14,7 @@ THE MODEL
         STICK -> SLIP  when the spring force reaches the static limit
         SLIP  -> STICK when v returns to v_belt with |k x| < F_s
 
-WHY IT MATTERS
+# WHY IT MATTERS
     Stick-slip is why brakes squeal, doors creak, earthquakes happen and
     machine axes crawl at low speed. It is the showcase HYBRID system
     (PathSim uses it as its flagship example): neither mode's ODE is hard,
@@ -26,12 +26,12 @@ WHY IT MATTERS
     break-away the sweep for simultaneous events also finds v = v_belt,
     which must NOT re-stick the mass).
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     One custom block, two states [x, v], an FSM flag, and two mode-gated
     zero-crossing events. During STICK the derivative pins v (dv/dt = 0);
     the handlers switch the FSM and (on capture) snap v to v_belt exactly.
 
-VERIFICATION (analytic -- the cycle is exactly solvable)
+# VERIFICATION (analytic -- the cycle is exactly solvable)
     With m=1, g=10, mu_s=0.5, mu_k=0.3, k=4, v_belt=1  (so F_s=5, F_k=3,
     x_c = F_k/k = 0.75, w = sqrt(k/m) = 2):
 
@@ -47,10 +47,12 @@ VERIFICATION (analytic -- the cycle is exactly solvable)
     Event times, the linear stick segments and the sinusoidal slip
     segment are all asserted against these closed forms.
 """
-import os
-import numpy as np
+import argparse
 from enum import Enum
+from pathlib import Path
+import numpy as np
 from khimsim import Block, System, Simulator
+from khimsim.auxiliar import check_signal_similarity
 
 
 class StickSlip(Block):
@@ -110,11 +112,7 @@ class StickSlip(Block):
         self.fsm = self.FSM.STICK
         return np.array([x[0], self.v_belt])       # snap exactly onto the belt
 
-def out_idx(sys, blk, port=0):
-    return sys.blocks_spec[blk].output_index[port]
-
-
-def main():
+def create_system_and_simulate(show_plot=False):
     k, v_belt = 4.0, 1.0
     F_s, F_k = 5.0, 3.0
     x_c = F_k / k                                  # 0.75
@@ -123,9 +121,10 @@ def main():
     sys = System()
     mass = sys.add(StickSlip())
     sim = Simulator(sys)
-    t, y = sim.run(0.0, 9.0, dt_max=0.01)
-    x = y[out_idx(sys, mass, 0), :]
-    v = y[out_idx(sys, mass, 1), :]
+    res = sim.run(0.0, 9.0, dt_max=0.01)
+    t = res.t
+    x = res[mass[0]]
+    v = res[mass[1]]
 
     # ---- analytic event schedule -------------------------------------------
     t1 = (F_s / k) / v_belt                        # 1.25: first break-away
@@ -145,7 +144,7 @@ def main():
     # on_capture is called there as well -- and refuses (its |k x| < F_s
     # guard). Such no-op calls are still logged; filter them out by dropping
     # any 'capture' entry coinciding with a 'break_away' at the same instant.
-    raw = [(tt, hname) for tt, bname, hname in sim.events_log]
+    raw = [(tt, hname) for tt, bname, hname in res.events]
     breakaways = {round(tt, 9) for tt, n in raw if n == "break_away"}
     events = [(tt, n) for tt, n in raw
               if not (n == "capture" and round(tt, 9) in breakaways)]
@@ -158,18 +157,21 @@ def main():
 
     # ---- stick segments: exactly linear, v == v_belt ------------------------
     seg = (t > 1e-6) & (t < t1 - 1e-6)             # initial stick phase
-    assert np.max(np.abs(v[seg] - v_belt)) < 1e-9, "v must equal belt speed"
-    assert np.max(np.abs(x[seg] - v_belt * t[seg])) < 1e-9, "x must ramp linearly"
+    assert check_signal_similarity(t[seg], v[seg], t[seg], np.full_like(t[seg], v_belt), atol=1e-9), \
+            "velocity during stick must equal belt speed"
+    assert check_signal_similarity(t[seg], x[seg], t[seg], v_belt * t[seg], atol=1e-9), \
+            "position during stick must ramp linearly"
 
     # ---- slip segment: exact sinusoid about x_c ----------------------------
     seg = (t > t1 + 1e-6) & (t < t1 + t_slip - 1e-6)
     ts = t[seg] - t1
     x_exact = x_c + 0.5 * np.cos(w * ts) + 0.5 * np.sin(w * ts)
     v_exact = -np.sin(w * ts) + np.cos(w * ts)
-    err_x = np.max(np.abs(x[seg] - x_exact))
-    err_v = np.max(np.abs(v[seg] - v_exact))
-    print(f"slip segment: max x error {err_x:.3e}, max v error {err_v:.3e}")
-    assert err_x < 1e-6 and err_v < 1e-6
+    
+    assert check_signal_similarity(t[seg], x[seg], t[seg], x_exact, atol=1e-6), \
+            "position during slip deviates from exact sinusoid"
+    assert check_signal_similarity(t[seg], v[seg], t[seg], v_exact, atol=1e-6), \
+            "velocity during slip deviates from exact sinusoid"
 
     # ---- the motion is periodic with the analytic period --------------------
     ba = [tt for tt, n in events if n == "break_away"]
@@ -178,14 +180,15 @@ def main():
     print(f"stick-slip period = {np.diff(ba)[0]:.6f} "
           f"(analytic {period:.6f})")
 
-    _plot(t, x, v, events, v_belt)
-    print("ex16 OK -- all assertions passed")
+    _plot(t, x, v, events, v_belt, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(t, x, v, events, v_belt):
+def _plot(t, x, v, events, v_belt, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -198,11 +201,25 @@ def _plot(t, x, v, events, v_belt):
                     lw=0.7, alpha=0.4)
     plt.xlabel("t [s]"); plt.legend()
     plt.title("Stick-slip: red = break-away, green = capture")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex16_stick_slip_friction.png")
-    plt.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        plt.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

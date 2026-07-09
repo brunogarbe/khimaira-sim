@@ -17,6 +17,8 @@ from ctypes import POINTER, c_double
 import numpy as np
 from .core import Block, PeriodicClock, StopSimulation
 
+__all__ = ['FMUCoSimulation', 'FMUModelExchange']
+
 _FMPY_HINT = ("this feature requires the optional 'fmpy' package "
               "(pip install fmpy, or pip install khimsim[fmu])")
 

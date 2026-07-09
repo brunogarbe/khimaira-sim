@@ -1,6 +1,8 @@
 import numpy as np
 from .core import Block
 
+__all__ = ['ChirpGenerator', 'FreeSpaceLoss']
+
 class ChirpGenerator(Block):
     """
     Stateless Linear Frequency Modulated (LFM) pulsed radar waveform source block.

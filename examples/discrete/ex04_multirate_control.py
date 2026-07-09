@@ -2,7 +2,7 @@
 Example 13 -- Multi-rate digital control: fast inner loop, slow outer loop
 ==========================================================================
 
-THE MODEL
+# THE MODEL
     A servo positioning system (double-integrator plant: u = acceleration,
     v = velocity, p = position) under a classic CASCADE of two digital
     controllers running at DIFFERENT rates:
@@ -12,7 +12,7 @@ THE MODEL
         inner loop (velocity, FAST, h = 0.05 s):
             u  = Kv (vc - v)         sampled & held by ZOH_fast
 
-WHY IT MATTERS
+# WHY IT MATTERS
     Real control stacks are multi-rate by construction: a current/velocity
     loop runs at kHz on the drive, a position loop at 100 Hz on the motion
     controller, a trajectory planner at 10 Hz upstream. The inner loop
@@ -23,14 +23,14 @@ WHY IT MATTERS
     outer controller updates first, so the inner one samples the fresh
     velocity command -- the order follows the order the blocks were added).
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     Two independent PeriodicClocks (0.25 s and 0.05 s). The Scheduler
     merges their tick sets into region boundaries; at coincident ticks
     both clocks fire, each clock's block batch re-reading the diagram
     outputs. Between ticks both holds are constant, so the plant sees
     piecewise-constant acceleration.
 
-VERIFICATION (exact discrete recurrence)
+# VERIFICATION (exact discrete recurrence)
     With u constant on each fast interval the plant advances EXACTLY:
 
         v_{k+1} = v_k + h u_k
@@ -40,17 +40,19 @@ VERIFICATION (exact discrete recurrence)
     tick. This 6-line replica reproduces the hybrid trajectory to solver
     precision and is asserted at every fast tick, plus convergence p -> r.
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import (System, Simulator, Constant, Sum, Gain,
                      ZeroOrderHolder, Integrator)
+from khimsim.auxiliar import check_signal_similarity
 
 
 def out_idx(sys, blk, port=0):
     return sys.blocks_spec[blk].output_index[port]
 
 
-def main():
+def create_system_and_simulate(show_plot=False):
     r = 1.0
     H, h = 0.25, 0.05                  # slow (outer) and fast (inner) periods
     ratio = int(round(H / h))          # 5 fast ticks per slow tick
@@ -83,9 +85,10 @@ def main():
     sys.connect(zoh_fast, 0, int_v, 0)
     sys.connect(int_v, 0, int_p, 0)
 
-    t, y = Simulator(sys).run(0.0, T_end, dt_max=0.01)
-    v_sim_all = y[out_idx(sys, int_v), :]
-    p_sim_all = y[out_idx(sys, int_p), :]
+    res = Simulator(sys).run(0.0, T_end, dt_max=0.01)
+    t = res.t
+    v_sim_all = res[int_v]
+    p_sim_all = res[int_p]
 
     # ---- exact multi-rate replica ------------------------------------------
     n = int(round(T_end / h))
@@ -103,41 +106,55 @@ def main():
 
     tk = h * np.arange(n + 1)
     idx = np.searchsorted(t, tk - 1e-9)
-    err_v_max = np.max(np.abs(v_sim_all[idx] - v_ref))
-    err_p_max = np.max(np.abs(p_sim_all[idx] - p_ref))
-    print(f"max |sim - exact recurrence|: velocity {err_v_max:.3e}, "
-          f"position {err_p_max:.3e}")
-    assert err_v_max < 1e-6, "velocity deviates from the exact multi-rate recurrence"
-    assert err_p_max < 1e-6, "position deviates from the exact multi-rate recurrence"
+    
+    assert check_signal_similarity(tk, v_sim_all[idx], tk, v_ref, atol=1e-6), \
+            "velocity deviates from the exact multi-rate recurrence"
+    assert check_signal_similarity(tk, p_sim_all[idx], tk, p_ref, atol=1e-6), \
+            "position deviates from the exact multi-rate recurrence"
 
     # ---- closed-loop convergence (type-1 loop: zero steady-state error) ----
     print(f"final position = {p_sim_all[-1]:.6f} (setpoint {r})")
     assert abs(p_sim_all[-1] - r) < 1e-3
 
-    _plot(t, p_sim_all, v_sim_all, y[out_idx(sys, zoh_slow), :], r)
-    print("ex13 OK -- all assertions passed")
+    _plot(res, int_p, int_v, zoh_slow, r, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(t, p, v, vc, r):
+def _plot(res, int_p, int_v, zoh_slow, r, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
     plt.figure()
-    plt.plot(t, p, label="position (plant)")
-    plt.plot(t, v, label="velocity (plant)")
-    plt.step(t, vc, where="post", color="0.6", lw=1,
+    plt.plot(res.t, res[int_p], label="position (plant)")
+    plt.plot(res.t, res[int_v], label="velocity (plant)")
+    plt.step(res.t, res[zoh_slow], where="post", color="0.6", lw=1,
              label="velocity command (slow ZOH)")
     plt.axhline(r, color="k", ls="--", lw=1)
     plt.xlabel("t [s]"); plt.legend()
     plt.title("Multi-rate cascade: 0.05 s inner loop, 0.25 s outer loop")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex13_multirate_control.png")
-    plt.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        plt.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

@@ -18,7 +18,8 @@ MODULES = [
     "khimsim.radar",
     "khimsim.comm",
     "khimsim.gemini",
-    "khimsim.auxiliar"
+    "khimsim.auxiliar",
+    "khimsim.analysis"
 ]
 
 def test_all_modules_define_all():

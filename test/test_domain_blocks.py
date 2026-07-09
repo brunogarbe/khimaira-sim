@@ -1,7 +1,6 @@
-import pytest
 import numpy as np
 from khimsim import (
-    System, Simulator, PeriodicClock,
+    System, PeriodicClock,
     StateSpace, SaturationDynamic, KalmanFilter,
     DCMotor, DifferentialDrive, PurePursuit,
     StandardAtmosphere, RigidBody6DOF,

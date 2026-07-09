@@ -2,7 +2,7 @@
 Example 24 -- 1-D and 2-D lookup tables
 =======================================
 
-THE MODEL
+# THE MODEL
     Two table-driven nonlinearities:
 
     1-D: an NTC-thermistor-style calibration curve -- resistance sampled
@@ -14,7 +14,7 @@ THE MODEL
          2-D table -- evaluated by BILINEAR interpolation over a
          rectangular grid.
 
-WHY IT MATTERS
+# WHY IT MATTERS
     Lookup tables are how measured reality enters a simulation: dyno maps,
     pump curves, sensor calibrations, aerodynamic coefficients. There is
     no formula -- only data -- and the interpolation scheme becomes part
@@ -24,12 +24,12 @@ WHY IT MATTERS
     built from such a function is a closed-form reference everywhere in
     the grid, not just at the nodes).
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     LookupTable1D / LookupTable2D are ordinary direct-feedthrough blocks:
     output() interpolates whatever u the solver supplies at each instant,
     so they compose with any source or feedback loop.
 
-VERIFICATION (analytic)
+# VERIFICATION (analytic)
     * 1-D: driven by a ramp u = 10 t, the output must equal the exact
       piecewise-linear map at every sample, including the clipped region
       beyond the last breakpoint; the 'linear' variant must extend the
@@ -38,13 +38,15 @@ VERIFICATION (analytic)
       two sines that roam the grid interior, must reproduce f(x(t), y(t))
       to machine precision at every sample (bilinear exactness).
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import (System, Simulator, Ramp, Sine,
                      LookupTable1D, LookupTable2D)
+from khimsim.auxiliar import check_signal_similarity
 
 
-def main():
+def create_system_and_simulate(show_plot=False):
     # ---------------- 1-D table --------------------------------------------
     bp = [0.0, 20.0, 40.0, 60.0]          # temperature [C]
     vals = [100.0, 80.0, 50.0, 10.0]      # resistance [kOhm]
@@ -57,9 +59,9 @@ def main():
     res1 = Simulator(sys1).run(0.0, 7.0, dt_max=0.01)          # sweeps past 60
     u = 10.0 * res1.t
     y_exact = np.interp(u, bp, vals)                            # clips at ends
-    err = np.max(np.abs(res1[lut] - y_exact))
-    print(f"1-D table: max |sim - exact piecewise-linear| = {err:.3e}")
-    assert err < 1e-12
+    
+    assert check_signal_similarity(res1.t, res1[lut], res1.t, y_exact, atol=1e-12), \
+            "1-D table output deviates from exact piecewise-linear map"
 
     # clipped region actually reached and held at the last value
     assert np.allclose(res1[lut][u > 60.0 + 1e-9], vals[-1])
@@ -94,18 +96,19 @@ def main():
     x_t = 50.0 + 30.0 * np.sin(res2.t)
     y_t = 2000.0 + 1000.0 * np.sin(0.7 * res2.t + 1.0)
     z_exact = torque(x_t, y_t)
-    err2 = np.max(np.abs(res2[tmap] - z_exact))
-    print(f"2-D table: max |sim - analytic surface| = {err2:.3e}")
-    assert err2 < 1e-9, "bilinear interpolation must be exact for a+bx+cy+dxy"
+    
+    assert check_signal_similarity(res2.t, res2[tmap], res2.t, z_exact, atol=1e-9), \
+            "2-D table output deviates from analytic surface"
 
-    _plot(res1, lut, u, res2, tmap, z_exact)
-    print("ex24 OK -- all assertions passed")
+    _plot(res1, lut, u, res2, tmap, z_exact, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(res1, lut, u, res2, tmap, z_exact):
+def _plot(res1, lut, u, res2, tmap, z_exact, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -118,11 +121,25 @@ def _plot(res1, lut, u, res2, tmap, z_exact):
     ax2.plot(res2.t, z_exact, "k--", lw=1, label="analytic surface")
     ax2.set_xlabel("t [s]"); ax2.set_title("2-D torque map along a trajectory")
     ax2.legend()
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex24_lookup_tables.png")
-    fig.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        fig.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

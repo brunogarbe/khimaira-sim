@@ -1,6 +1,8 @@
 import numpy as np
 from .core import Block
 
+__all__ = ['RigidBody6DOF', 'StandardAtmosphere']
+
 class StandardAtmosphere(Block):
     """
     U.S. Standard Atmosphere (ISA) calculator block.

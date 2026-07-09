@@ -2,6 +2,8 @@ import numpy as np
 import scipy.signal
 from .core import Block
 
+__all__ = ['Derivative', 'Integrator', 'IntegratorLimited', 'PIDController', 'SecondOrderIntegrator', 'SecondOrderIntegratorLimited', 'StateSpace', 'TransferFunction', 'TransportDelay', 'ZeroPole']
+
 class Derivative(Block):
     """
     Approximates the derivative of the input signal using a first-order filter.
@@ -207,15 +209,19 @@ class StateSpace(Block):
     dx/dt = A*x + B*u
     y     = C*x + D*u
     """
-    def __init__(self, A, B, C, D, x0=None, name=None):
+    def __init__(self, A, B, C, D=None, x0=None, name=None):
         self.A = np.atleast_2d(A).astype(float)
         self.B = np.atleast_2d(B).astype(float)
         self.C = np.atleast_2d(C).astype(float)
-        self.D = np.atleast_2d(D).astype(float)
         
         n_states = self.A.shape[0]
         n_inputs = self.B.shape[1]
         n_outputs = self.C.shape[0]
+        
+        if D is None:
+            self.D = np.zeros((n_outputs, n_inputs), dtype=float)
+        else:
+            self.D = np.atleast_2d(D).astype(float)
         
         super().__init__(
             num_inputs=n_inputs,

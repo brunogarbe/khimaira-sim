@@ -2,7 +2,7 @@
 Example 23 -- SimulationResult: ergonomic access to simulation data
 ===================================================================
 
-THE MODEL
+# THE MODEL
     A relay (thresholds +-1, outputs +-2) driven by the sine 2 sin(t),
     feeding both a single integrator and a double integrator:
 
@@ -12,7 +12,7 @@ THE MODEL
     The relay switches at exactly known instants (2 sin t = +-1), so both
     the event log and every trajectory have closed forms.
 
-WHY IT MATTERS
+# WHY IT MATTERS
     Getting numbers OUT of a simulation used to mean bookkeeping global
     row indices into the (num_outputs x N) output matrix -- fragile the
     moment a block is added. Simulator.run() returns a SimulationResult
@@ -22,13 +22,13 @@ WHY IT MATTERS
     labelled DataFrame for the analysis stack. It stays a drop-in
     replacement: `t, y = sim.run(...)` still unpacks like the old tuple.
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     The result object keeps the compiled System reference and translates
     every lookup through blocks_spec (following flattened SubSystem
     boundaries when needed). Nothing is copied -- lookups are views into
     the same output matrix.
 
-VERIFICATION (analytic)
+# VERIFICATION (analytic)
     * relay switching instants: 2 sin t crosses +1 at t = pi/6 (ON) and
       -1 at t = 7 pi/6 (OFF), then ON again at 13 pi/6 -- asserted
       against res.events to 1e-6;
@@ -37,13 +37,15 @@ VERIFICATION (analytic)
     * every access style (block / port / name / raw matrix) must return
       the same data; tuple unpacking must match res.t / res.y exactly.
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import (System, Simulator, Sine, Relay, Integrator,
                      SecondOrderIntegrator)
+from khimsim.auxiliar import check_signal_similarity
 
 
-def main():
+def create_system_and_simulate(show_plot=False):
     sys = System()
     src = sys.add(Sine(amplitude=2.0, frequency=1.0, name="src"))
     relay = sys.add(Relay(switch_on=1.0, switch_off=-1.0,
@@ -90,9 +92,9 @@ def main():
         seg = (res.t >= a - 1e-12) & (res.t <= b + 1e-12)
         y_exact[seg] = y0 + s * (res.t[seg] - a)
         y0 += s * (b - a)
-    err = np.max(np.abs(res[integ] - y_exact))
-    print(f"integrator vs piecewise-linear closed form: max error = {err:.3e}")
-    assert err < 1e-5
+    
+    assert check_signal_similarity(res.t, res[integ], res.t, y_exact, atol=1e-5), \
+            "integrator output deviates from piecewise-linear closed form"
 
     # ---- 5. pandas export (optional dependency) -----------------------------
     try:
@@ -105,14 +107,15 @@ def main():
     except ImportError:
         print("pandas not installed -- to_pandas() demo skipped")
 
-    _plot(res, src, relay, integ)
-    print("ex23 OK -- all assertions passed")
+    _plot(res, src, relay, integ, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(res, src, relay, integ):
+def _plot(res, src, relay, integ, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -124,11 +127,25 @@ def _plot(res, src, relay, integ):
         plt.axvline(te, color="0.85", lw=0.8, zorder=0)
     plt.xlabel("t [s]"); plt.legend()
     plt.title("SimulationResult: res[block], res.t, res.events")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex23_simulation_results.png")
-    plt.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        plt.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

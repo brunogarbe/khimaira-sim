@@ -2,7 +2,7 @@
 Example 19 -- SubSystem: reusable composite blocks
 ==================================================
 
-THE MODEL
+# THE MODEL
     A "stage" (a gain of 2 into a first-order lag, tau = 0.5) is packaged
     once as a SubSystem subclass and instantiated THREE times in cascade:
 
@@ -11,7 +11,7 @@ THE MODEL
     Each instance owns a fresh copy of its inner blocks, so the three
     stages are fully independent -- the whole point of reuse.
 
-WHY IT MATTERS
+# WHY IT MATTERS
     Real models repeat structure: identical filter stages, one wheel model
     used four times, a sensor package on every joint. Copy-pasting wiring
     does not scale and drifts apart under maintenance. A SubSystem gives
@@ -21,14 +21,14 @@ WHY IT MATTERS
     is FLATTENED into its inner blocks, so the simulated system is exactly
     the hand-wired one.
 
-HOW IT IS SOLVED
+# HOW IT IS SOLVED
     Subclass SubSystem; in __init__ add the inner blocks, wire them with
     connect(), and declare the boundary with map_input()/map_output().
     The outer System treats the instance like any Block (connect, '>>',
     result lookup). compile() splices the boundary ports away; result
     lookups on the subsystem still resolve through the recorded mapping.
 
-VERIFICATION (analytic)
+# VERIFICATION (analytic)
     Three identical unity-pole stages in cascade give a triple pole at
     -1/tau with total DC gain 2^3 = 8:
 
@@ -38,10 +38,12 @@ VERIFICATION (analytic)
     the subsystem objects are gone from sys.blocks, replaced by their
     2 inner blocks each.
 """
-import os
+import argparse
+from pathlib import Path
 import numpy as np
 from khimsim import (System, SubSystem, Simulator, Constant, Gain,
                      TransferFunction)
+from khimsim.auxiliar import check_signal_similarity
 
 TAU = 0.5
 
@@ -58,7 +60,7 @@ class Stage(SubSystem):
         self.map_output(0, f, 0)       # lag output   -> subsystem y0
 
 
-def main():
+def create_system_and_simulate(show_plot=False):
     sys = System()
     src = sys.add(Constant(1.0, name="src"))
     stages = [sys.add(Stage(name=f"stage{i+1}")) for i in range(3)]
@@ -71,9 +73,9 @@ def main():
     # ---- analytic triple-pole step response --------------------------------
     s = res.t / TAU
     y_exact = 8.0 * (1.0 - np.exp(-s) * (1.0 + s + s**2 / 2.0))
-    err = np.max(np.abs(res[stages[2]] - y_exact))
-    print(f"3-stage cascade: max |sim - analytic| = {err:.3e}")
-    assert err < 1e-6
+    
+    assert check_signal_similarity(res.t, res[stages[2]], res.t, y_exact, atol=1e-6), \
+            "3-stage cascade output deviates from analytical result"
 
     # lookups work through the flattened boundary, by object or by name
     assert np.array_equal(res[stages[2]], res["stage3"])
@@ -90,14 +92,15 @@ def main():
     y1, y2, y3 = res[stages[0]], res[stages[1]], res[stages[2]]
     assert not np.allclose(y1, y2) and not np.allclose(y2, y3)
 
-    _plot(res, stages, y_exact)
-    print("ex19 OK -- all assertions passed")
+    _plot(res, stages, y_exact, show_plot)
+    print("-- all assertions passed --")
 
 
-def _plot(res, stages, y_exact):
+def _plot(res, stages, y_exact, show_plot=False):
     try:
         import matplotlib
-        matplotlib.use("Agg")
+        if not show_plot:
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
@@ -107,11 +110,25 @@ def _plot(res, stages, y_exact):
     plt.plot(res.t, y_exact, "k--", lw=1, label="analytic (triple pole)")
     plt.xlabel("t [s]"); plt.legend()
     plt.title("Three instances of one SubSystem in cascade")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "ex19_subsystem_reuse.png")
-    plt.savefig(path, dpi=110)
-    print(f"plot saved: {path}")
+    
+    if show_plot:
+        plt.show()
+    else:
+        source_file = Path(__file__).resolve()
+        image_file = source_file.with_suffix(".png")
+        plt.savefig(image_file, dpi=110)
+        print(f"plot saved: {image_file}")
 
 
 if __name__ == "__main__":
-    main()
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+
+    # Parse command line inputs
+    args = parser.parse_args()
+
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)
