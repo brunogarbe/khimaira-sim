@@ -2,7 +2,7 @@ import numpy as np
 from typing import Any
 from .core import Block, Clock, PeriodicClock, ListClock
 
-__all__ = ['Constant', 'Equation', 'FromFile', 'Pulse', 'Ramp', 'Random', 'Repeating', 'Sine', 'Step']
+__all__ = ['Constant', 'Equation', 'FromFile', 'Pulse', 'Ramp', 'Random', 'Repeating', 'Sine', 'Step', 'Square', 'Triangular', 'Sawtooth', 'Chirp', 'BandLimitedWhiteNoise', 'RepeatingStair']
 
 from collections.abc import Callable, Iterable
 
@@ -963,3 +963,660 @@ class Equation(Block):
                 """
                 val = self.func(t)
                 return np.atleast_1d(val).astype(float)
+
+
+class Square(Block):
+        """Generates a periodic square wave.
+
+        Attributes:
+                period (float): The wave period.
+                duty_cycle (float): The wave duty cycle (fraction of period when wave is high).
+                phase_delay (float): Phase delay in seconds.
+                amplitude (np.ndarray): Amplitude of each square wave output.
+                bias (np.ndarray): Bias/offset of each square wave output.
+                clock (_PulseEdgeClock): Bound edge-clock if duty_cycle is between (0, 1).
+        """
+        def __init__(
+                self,
+                period: float = 2.0,
+                duty_cycle: float = 0.5,
+                amplitude: float | Iterable[float] = 1.0,
+                phase_delay: float = 0.0,
+                bias: float | Iterable[float] = 0.0,
+                name: str | None = None,
+                outputs: list[tuple[str, Any]] | None = None,
+        ):
+                """Initializes the Square wave block.
+
+                Args:
+                        period: Period of the wave.
+                        duty_cycle: Duty cycle of the wave (0 to 1).
+                        amplitude: Amplitude of the wave. Can be a float or an iterable of floats.
+                        phase_delay: Phase delay in seconds.
+                        bias: Bias offset of the wave. Can be a float or an iterable of floats.
+                        name: Optional block name.
+                        outputs: Optional output port configuration specs.
+
+                Raises:
+                        TypeError: If amplitude/bias are not float, iterable, or numpy array.
+                        ValueError: If there is a length mismatch between iterable amplitude/bias,
+                                or if the length of `outputs` does not match `num_outputs`.
+                """
+                lengths = []
+                for val in (amplitude, bias):
+                        if is_iterable_of_floats(val):
+                                lengths.append(len(list(val)))
+                        elif isinstance(val, np.ndarray):
+                                lengths.append(len(val))
+
+                if len(lengths) > 0:
+                        if not all(l == lengths[0] for l in lengths):
+                                raise ValueError("All iterable arguments of Square must have the same length")
+                        num_outputs = lengths[0]
+                else:
+                        num_outputs = 1
+
+                def expand_val(val, num):
+                        if isinstance(val, (float, int)):
+                                return np.full(num, float(val))
+                        elif is_iterable_of_floats(val):
+                                return np.array([float(x) for x in val])
+                        elif isinstance(val, np.ndarray):
+                                return val.astype(float)
+                        else:
+                                raise TypeError("Arguments must be floats, iterables of floats, or numpy arrays")
+
+                self.amplitude = expand_val(amplitude, num_outputs)
+                self.bias = expand_val(bias, num_outputs)
+                self.period = period
+                self.duty_cycle = duty_cycle
+                self.phase_delay = phase_delay
+
+                if outputs is not None:
+                        if len(outputs) != num_outputs:
+                                raise ValueError(f"Length of outputs ({len(outputs)}) does not match num_outputs ({num_outputs})")
+                        resolved_outputs = outputs
+                else:
+                        if num_outputs == 1:
+                                resolved_outputs = [("y", None)]
+                        else:
+                                resolved_outputs = [(f"y{i}", None) for i in range(num_outputs)]
+
+                super().__init__(
+                        num_inputs=0,
+                        num_outputs=num_outputs,
+                        name=name,
+                        outputs=resolved_outputs,
+                )
+
+                if 0.0 < duty_cycle < 1.0:
+                        self.clock = _PulseEdgeClock(period=period, duty_cycle=duty_cycle,
+                                                                                  phase_delay=phase_delay, name=f"{self.name}_clock")
+                        self.clock.bind(self)
+
+        def update(self, t):
+                """Dummy update method required by bound Clock transitions.
+
+                Args:
+                        t: The current simulation time.
+                """
+                pass
+
+        def output(self, t):
+                """Calculates and returns the square wave output at time t.
+
+                Args:
+                        t: The current simulation time.
+
+                Returns:
+                        A numpy array containing the computed square wave value(s).
+                """
+                if t < self.phase_delay:
+                        return self.bias - self.amplitude
+
+                t_rel = (t - self.phase_delay) % self.period
+                if t_rel < self.period * self.duty_cycle:
+                        return self.bias + self.amplitude
+                return self.bias - self.amplitude
+
+
+class Triangular(Block):
+        """Generates a periodic triangular wave.
+
+        Attributes:
+                period (float): The wave period.
+                phase_delay (float): Phase delay in seconds.
+                width (float): Duty cycle / rising width fraction of the triangle (0 to 1).
+                amplitude (np.ndarray): Amplitude of each triangular wave output.
+                bias (np.ndarray): Bias/offset of each triangular wave output.
+                clock (_PulseEdgeClock): Bound edge-clock if width is between (0, 1).
+        """
+        def __init__(
+                self,
+                period: float = 2.0,
+                amplitude: float | Iterable[float] = 1.0,
+                phase_delay: float = 0.0,
+                bias: float | Iterable[float] = 0.0,
+                width: float = 0.5,
+                name: str | None = None,
+                outputs: list[tuple[str, Any]] | None = None,
+        ):
+                """Initializes the Triangular wave block.
+
+                Args:
+                        period: Period of the wave.
+                        amplitude: Amplitude of the wave. Can be a float or an iterable of floats.
+                        phase_delay: Phase delay in seconds.
+                        bias: Bias offset of the wave. Can be a float or an iterable of floats.
+                        width: Rise duration fraction of period (0.5 is symmetric triangle).
+                        name: Optional block name.
+                        outputs: Optional output port configuration specs.
+
+                Raises:
+                        TypeError: If amplitude/bias are not float, iterable, or numpy array.
+                        ValueError: If there is a length mismatch between iterable amplitude/bias,
+                                or if the length of `outputs` does not match `num_outputs`.
+                """
+                lengths = []
+                for val in (amplitude, bias):
+                        if is_iterable_of_floats(val):
+                                lengths.append(len(list(val)))
+                        elif isinstance(val, np.ndarray):
+                                lengths.append(len(val))
+
+                if len(lengths) > 0:
+                        if not all(l == lengths[0] for l in lengths):
+                                raise ValueError("All iterable arguments of Triangular must have the same length")
+                        num_outputs = lengths[0]
+                else:
+                        num_outputs = 1
+
+                def expand_val(val, num):
+                        if isinstance(val, (float, int)):
+                                return np.full(num, float(val))
+                        elif is_iterable_of_floats(val):
+                                return np.array([float(x) for x in val])
+                        elif isinstance(val, np.ndarray):
+                                return val.astype(float)
+                        else:
+                                raise TypeError("Arguments must be floats, iterables of floats, or numpy arrays")
+
+                self.amplitude = expand_val(amplitude, num_outputs)
+                self.bias = expand_val(bias, num_outputs)
+                self.period = period
+                self.phase_delay = phase_delay
+                self.width = width
+
+                if outputs is not None:
+                        if len(outputs) != num_outputs:
+                                raise ValueError(f"Length of outputs ({len(outputs)}) does not match num_outputs ({num_outputs})")
+                        resolved_outputs = outputs
+                else:
+                        if num_outputs == 1:
+                                resolved_outputs = [("y", None)]
+                        else:
+                                resolved_outputs = [(f"y{i}", None) for i in range(num_outputs)]
+
+                super().__init__(
+                        num_inputs=0,
+                        num_outputs=num_outputs,
+                        name=name,
+                        outputs=resolved_outputs,
+                )
+
+                if 0.0 < width < 1.0:
+                        self.clock = _PulseEdgeClock(period=period, duty_cycle=width,
+                                                                                  phase_delay=phase_delay, name=f"{self.name}_clock")
+                        self.clock.bind(self)
+
+        def update(self, t):
+                """Dummy update method required by bound Clock transitions.
+
+                Args:
+                        t: The current simulation time.
+                """
+                pass
+
+        def output(self, t):
+                """Calculates and returns the triangular wave output at time t.
+
+                Args:
+                        t: The current simulation time.
+
+                Returns:
+                        A numpy array containing the computed triangular wave value(s).
+                """
+                if t < self.phase_delay:
+                        return self.bias - self.amplitude
+
+                t_rel = (t - self.phase_delay) % self.period
+                w = self.width
+                if w <= 0.0:
+                        return self.bias + self.amplitude - 2 * self.amplitude * (t_rel / self.period)
+                elif w >= 1.0:
+                        return self.bias - self.amplitude + 2 * self.amplitude * (t_rel / self.period)
+                else:
+                        t_switch = self.period * w
+                        if t_rel < t_switch:
+                                return self.bias - self.amplitude + 2 * self.amplitude * (t_rel / t_switch)
+                        else:
+                                return self.bias + self.amplitude - 2 * self.amplitude * ((t_rel - t_switch) / (self.period - t_switch))
+
+
+class Sawtooth(Block):
+        """Generates a periodic sawtooth wave.
+
+        Attributes:
+                period (float): The wave period.
+                phase_delay (float): Phase delay in seconds.
+                width (float): Duty cycle / rising width fraction of the sawtooth (0 to 1).
+                amplitude (np.ndarray): Amplitude of each sawtooth wave output.
+                bias (np.ndarray): Bias/offset of each sawtooth wave output.
+                clock (_PulseEdgeClock): Bound edge-clock if width is between (0, 1).
+        """
+        def __init__(
+                self,
+                period: float = 2.0,
+                amplitude: float | Iterable[float] = 1.0,
+                phase_delay: float = 0.0,
+                bias: float | Iterable[float] = 0.0,
+                width: float = 1.0,
+                name: str | None = None,
+                outputs: list[tuple[str, Any]] | None = None,
+        ):
+                """Initializes the Sawtooth wave block.
+
+                Args:
+                        period: Period of the wave.
+                        amplitude: Amplitude of the wave. Can be a float or an iterable of floats.
+                        phase_delay: Phase delay in seconds.
+                        bias: Bias offset of the wave. Can be a float or an iterable of floats.
+                        width: Rise duration fraction of period (1.0 is standard rising sawtooth).
+                        name: Optional block name.
+                        outputs: Optional output port configuration specs.
+
+                Raises:
+                        TypeError: If amplitude/bias are not float, iterable, or numpy array.
+                        ValueError: If there is a length mismatch between iterable amplitude/bias,
+                                or if the length of `outputs` does not match `num_outputs`.
+                """
+                lengths = []
+                for val in (amplitude, bias):
+                        if is_iterable_of_floats(val):
+                                lengths.append(len(list(val)))
+                        elif isinstance(val, np.ndarray):
+                                lengths.append(len(val))
+
+                if len(lengths) > 0:
+                        if not all(l == lengths[0] for l in lengths):
+                                raise ValueError("All iterable arguments of Sawtooth must have the same length")
+                        num_outputs = lengths[0]
+                else:
+                        num_outputs = 1
+
+                def expand_val(val, num):
+                        if isinstance(val, (float, int)):
+                                return np.full(num, float(val))
+                        elif is_iterable_of_floats(val):
+                                return np.array([float(x) for x in val])
+                        elif isinstance(val, np.ndarray):
+                                return val.astype(float)
+                        else:
+                                raise TypeError("Arguments must be floats, iterables of floats, or numpy arrays")
+
+                self.amplitude = expand_val(amplitude, num_outputs)
+                self.bias = expand_val(bias, num_outputs)
+                self.period = period
+                self.phase_delay = phase_delay
+                self.width = width
+
+                if outputs is not None:
+                        if len(outputs) != num_outputs:
+                                raise ValueError(f"Length of outputs ({len(outputs)}) does not match num_outputs ({num_outputs})")
+                        resolved_outputs = outputs
+                else:
+                        if num_outputs == 1:
+                                resolved_outputs = [("y", None)]
+                        else:
+                                resolved_outputs = [(f"y{i}", None) for i in range(num_outputs)]
+
+                super().__init__(
+                        num_inputs=0,
+                        num_outputs=num_outputs,
+                        name=name,
+                        outputs=resolved_outputs,
+                )
+
+                if 0.0 < width < 1.0:
+                        self.clock = _PulseEdgeClock(period=period, duty_cycle=width,
+                                                                                  phase_delay=phase_delay, name=f"{self.name}_clock")
+                        self.clock.bind(self)
+                elif width == 1.0 or width == 0.0:
+                        self.clock = PeriodicClock(period=period, start=phase_delay, name=f"{self.name}_clock")
+                        self.clock.bind(self)
+
+        def update(self, t):
+                """Dummy update method required by bound Clock transitions.
+
+                Args:
+                        t: The current simulation time.
+                """
+                pass
+
+        def output(self, t):
+                """Calculates and returns the sawtooth wave output at time t.
+
+                Args:
+                        t: The current simulation time.
+
+                Returns:
+                        A numpy array containing the computed sawtooth wave value(s).
+                """
+                if t < self.phase_delay:
+                        return self.bias - self.amplitude
+
+                t_rel = (t - self.phase_delay) % self.period
+                w = self.width
+                if w <= 0.0:
+                        return self.bias + self.amplitude - 2 * self.amplitude * (t_rel / self.period)
+                elif w >= 1.0:
+                        return self.bias - self.amplitude + 2 * self.amplitude * (t_rel / self.period)
+                else:
+                        t_switch = self.period * w
+                        if t_rel < t_switch:
+                                return self.bias - self.amplitude + 2 * self.amplitude * (t_rel / t_switch)
+                        else:
+                                return self.bias + self.amplitude - 2 * self.amplitude * ((t_rel - t_switch) / (self.period - t_switch))
+
+
+class Chirp(Block):
+        """Generates a frequency sweep (chirp) signal.
+
+        theta(t) = 2 * pi * (f0 * t + 0.5 * (f1 - f0) / t1 * t^2) + phase
+        y = amplitude * sin(theta(t)) + bias
+
+        Attributes:
+                f0 (float): Start frequency in Hz.
+                f1 (float): End frequency in Hz.
+                t1 (float): Sweep time in seconds.
+                amplitude (np.ndarray): Amplitude of each chirp output.
+                phase (np.ndarray): Initial phase offset of each chirp output in radians.
+                bias (np.ndarray): Bias/offset of each chirp output.
+        """
+        def __init__(
+                self,
+                f0: float = 0.0,
+                f1: float = 10.0,
+                t1: float = 10.0,
+                amplitude: float | Iterable[float] = 1.0,
+                phase: float | Iterable[float] = 0.0,
+                bias: float | Iterable[float] = 0.0,
+                name: str | None = None,
+                outputs: list[tuple[str, Any]] | None = None,
+        ):
+                """Initializes the Chirp block.
+
+                Args:
+                        f0: Start frequency in Hz.
+                        f1: End frequency in Hz.
+                        t1: Sweep time in seconds.
+                        amplitude: Amplitude(s) of the chirp. Can be a float or an iterable of floats.
+                        phase: Initial phase offset(s) in radians. Can be a float or an iterable of floats.
+                        bias: Bias offset(s) of the chirp. Can be a float or an iterable of floats.
+                        name: Optional block name.
+                        outputs: Optional output port configuration specs.
+
+                Raises:
+                        TypeError: If amplitude/phase/bias are not float, iterable, or numpy array.
+                        ValueError: If there is a length mismatch between iterable amplitude/phase/bias,
+                                or if the length of `outputs` does not match `num_outputs`.
+                """
+                lengths = []
+                for val in (amplitude, phase, bias):
+                        if is_iterable_of_floats(val):
+                                lengths.append(len(list(val)))
+                        elif isinstance(val, np.ndarray):
+                                lengths.append(len(val))
+
+                if len(lengths) > 0:
+                        if not all(l == lengths[0] for l in lengths):
+                                raise ValueError("All iterable arguments of Chirp must have the same length")
+                        num_outputs = lengths[0]
+                else:
+                        num_outputs = 1
+
+                def expand_val(val, num):
+                        if isinstance(val, (float, int)):
+                                return np.full(num, float(val))
+                        elif is_iterable_of_floats(val):
+                                return np.array([float(x) for x in val])
+                        elif isinstance(val, np.ndarray):
+                                return val.astype(float)
+                        else:
+                                raise TypeError("Arguments must be floats, iterables of floats, or numpy arrays")
+
+                self.amplitude = expand_val(amplitude, num_outputs)
+                self.phase = expand_val(phase, num_outputs)
+                self.bias = expand_val(bias, num_outputs)
+                self.f0 = f0
+                self.f1 = f1
+                self.t1 = t1
+
+                if outputs is not None:
+                        if len(outputs) != num_outputs:
+                                raise ValueError(f"Length of outputs ({len(outputs)}) does not match num_outputs ({num_outputs})")
+                        resolved_outputs = outputs
+                else:
+                        if num_outputs == 1:
+                                resolved_outputs = [("y", None)]
+                        else:
+                                resolved_outputs = [(f"y{i}", None) for i in range(num_outputs)]
+
+                super().__init__(
+                        num_inputs=0,
+                        num_outputs=num_outputs,
+                        name=name,
+                        outputs=resolved_outputs,
+                )
+
+        def output(self, t):
+                """Calculates and returns the chirp output at time t.
+
+                Args:
+                        t: The current simulation time.
+
+                Returns:
+                        A numpy array containing the computed chirp value(s).
+                """
+                theta = 2.0 * np.pi * (self.f0 * t + 0.5 * (self.f1 - self.f0) / self.t1 * t**2) + self.phase
+                return self.amplitude * np.sin(theta) + self.bias
+
+
+class _StairClock(Clock):
+        """Ticks at transition times of a repeating sequence staircase.
+
+        Attributes:
+                durations (np.ndarray): The durations of each staircase level.
+                period (float): Total period of one sequence cycle.
+                offsets (np.ndarray): Transition times within one period cycle.
+                name (str): Name of the clock.
+                counter (int): Current tick counter.
+        """
+        def __init__(self, durations, name=None):
+                """Initializes the Stair Clock.
+
+                Args:
+                        durations: The durations of each level.
+                        name: Optional clock name.
+                """
+                super().__init__()
+                self.durations = np.asarray(durations, dtype=float)
+                self.period = np.sum(self.durations)
+                self.offsets = np.concatenate([[0.0], np.cumsum(self.durations)[:-1]])
+                self.name = name or f"StairClock_{id(self) % 10000}"
+                self.counter = 0
+
+        def next_tick(self):
+                """Advances the clock's tick counter."""
+                self.counter += 1
+
+        def actual_tick(self) -> float:
+                """Calculates and returns the timestamp of the current tick.
+
+                Returns:
+                        The timestamp of the current tick.
+                """
+                n = len(self.offsets)
+                cycle, phase = divmod(self.counter, n)
+                return cycle * self.period + self.offsets[phase]
+
+        def end(self):
+                """Returns whether the clock has finished scheduling ticks.
+
+                Returns:
+                        Always False (infinite periodic clock).
+                """
+                return False
+
+
+class RepeatingStair(Block):
+        """Generates a repeating sequence staircase.
+
+        Attributes:
+                durations (np.ndarray): Durations of each staircase level.
+                values (np.ndarray): Values of the staircase at each level.
+                period (float): Total period of one sequence cycle.
+                offsets (np.ndarray): Transition times within one period cycle.
+                clock (_StairClock): Bound stair clock scheduling transitions.
+        """
+        def __init__(
+                self,
+                durations: Iterable[float] = (1.0, 1.0),
+                values: Iterable[float] | Iterable[Iterable[float]] = (0.0, 1.0),
+                name: str | None = None,
+                outputs: list[tuple[str, Any]] | None = None,
+        ):
+                """Initializes the RepeatingStair block.
+
+                Args:
+                        durations: The durations of each level.
+                        values: The values corresponding to each level.
+                        name: Optional block name.
+                        outputs: Optional output port specs.
+
+                Raises:
+                        ValueError: If length of durations and values do not match,
+                                or if duration sum is not positive,
+                                or if outputs length does not match num_outputs.
+                """
+                self.durations = np.asarray(durations, dtype=float)
+                self.values = np.asarray(values, dtype=float)
+
+                if self.values.ndim == 1:
+                        self.values = self.values.reshape(-1, 1)
+
+                if len(self.durations) != len(self.values):
+                        raise ValueError("The length of durations and values must match.")
+
+                self.period = np.sum(self.durations)
+                if self.period <= 0.0:
+                        raise ValueError("The sum of durations must be greater than zero.")
+
+                self.offsets = np.concatenate([[0.0], np.cumsum(self.durations)[:-1]])
+                num_outputs = self.values.shape[1]
+
+                if outputs is not None:
+                        if len(outputs) != num_outputs:
+                                raise ValueError(f"Length of outputs ({len(outputs)}) does not match num_outputs ({num_outputs})")
+                        resolved_outputs = outputs
+                else:
+                        resolved_outputs = [(f"y{i}", None) for i in range(num_outputs)]
+
+                super().__init__(
+                        num_inputs=0,
+                        num_outputs=num_outputs,
+                        name=name,
+                        outputs=resolved_outputs,
+                )
+
+                self.clock = _StairClock(durations=self.durations, name=f"{self.name}_clock")
+                self.clock.bind(self)
+
+        def update(self, t):
+                """Dummy update method required by bound Clock transitions.
+
+                Args:
+                        t: The current simulation time.
+                """
+                pass
+
+        def output(self, t):
+                """Calculates and returns the staircase output at time t.
+
+                Args:
+                        t: The current simulation time.
+
+                Returns:
+                        A numpy array containing the computed staircase value(s).
+                """
+                t_rel = t % self.period
+                idx = 0
+                for tj in self.offsets:
+                        if t_rel >= tj - 1e-9:
+                                idx += 1
+                        else:
+                                break
+                active_idx = idx - 1
+                return self.values[active_idx]
+
+
+class BandLimitedWhiteNoise(Random):
+        """Generates band limited white noise with specified PSD and sample time.
+
+        Attributes:
+                psd (np.ndarray): Power Spectral Density / Noise power of the noise.
+                sample_time (float): Correlation / sample time of the noise.
+        """
+        def __init__(
+                self,
+                psd: float | Iterable[float] = 0.1,
+                sample_time: float = 0.1,
+                seed: int | None = None,
+                name: str | None = None,
+                outputs: list[tuple[str, Any]] | None = None,
+        ):
+                """Initializes the Band Limited White Noise block.
+
+                Args:
+                        psd: Power Spectral Density. Can be a float or an iterable of floats.
+                        sample_time: Correlation / sample time.
+                        seed: Optional seed for the random number generator.
+                        name: Optional block name.
+                        outputs: Optional output port configuration specs.
+
+                Raises:
+                        TypeError: If `psd` is not a float, iterable of floats, or numpy array.
+                """
+                if isinstance(psd, (float, int)):
+                        self.psd = np.array([float(psd)])
+                        num_outputs = 1
+                elif is_iterable_of_floats(psd):
+                        self.psd = np.array([float(p) for p in psd])
+                        num_outputs = len(self.psd)
+                elif isinstance(psd, np.ndarray):
+                        self.psd = np.atleast_1d(psd).astype(float)
+                        num_outputs = len(self.psd)
+                else:
+                        raise TypeError("psd must be a float, an iterable of floats, or a numpy array")
+
+                self.sample_time = sample_time
+                std_noise = np.sqrt(self.psd / sample_time)
+
+                super().__init__(
+                        mean=0.0,
+                        std=std_noise,
+                        period=sample_time,
+                        seed=seed,
+                        name=name,
+                        outputs=outputs,
+                )
