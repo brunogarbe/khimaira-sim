@@ -1,4 +1,7 @@
-# Khimsim (Khimaira-Sim)
+# 🎭 Khimsim (Khimaira-Sim)
+
+[![Python Version](https://img.shields.io/badge/python-3.13+-blue.svg)](https://python.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 `khimsim` is a high-performance Python library for compiling and simulating hybrid dynamical systems (block diagrams). It supports continuous-time ODE dynamics, multi-rate discrete-time clocks, event-driven state transitions (zero-crossings), and simultaneous resolution of algebraic loops.
 
@@ -6,8 +9,9 @@
 
 - **Continuous-Time Simulation**: Native support for ODE models integrated using adaptive-step solvers (via SciPy `solve_ivp`).
 - **Discrete-Time Simulation**: Clock-bound execution (via `PeriodicClock` and `ListClock`) with Zero-Order Hold (ZOH) semantics.
-- **Event-Driven Transitions**: High-precision zero-crossing locator that stops integration to apply discrete updates (e.g., bouncing ball, relays) and handles states jumps.
+- **Event-Driven Transitions**: High-precision zero-crossing locator that stops integration to apply discrete updates (e.g., bouncing ball, relays) and handles state jumps.
 - **Algebraic Loop Solver**: Detects strongly-connected cycles of direct-feedthrough blocks and solves them simultaneously at runtime using `scipy.optimize.fsolve`.
+- **Pythonic & Flexible Block API**: Leverages method signature inspection so blocks only request the parameters they need (`t`, `x`, `xd`, `u`).
 - **Comprehensive Blocks Library**:
   - **Continuous**: Integrator, Filtered Derivative, PID, State-Space, Transfer Function, Zero-Pole, Transport Delay.
   - **Discrete**: Delay, ZOH, Discrete PID, Discrete Transfer Function, Filters, Tapped Delay, Variable Delay.
