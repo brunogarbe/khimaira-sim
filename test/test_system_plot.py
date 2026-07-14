@@ -1,8 +1,10 @@
 """Plotting straight from a System after a run: sys.plot(), sys[key].plot()."""
+
 import numpy as np
 import pytest
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -30,7 +32,7 @@ def _run():
 def test_system_plot_all_channels():
     sys, src, integ, res = _run()
     ax = sys.plot()
-    assert len(ax.get_lines()) == len(res.labels)     # every recorded signal
+    assert len(ax.get_lines()) == len(res.labels)  # every recorded signal
 
 
 def test_system_plot_selected():
@@ -43,7 +45,7 @@ def test_system_plot_selected():
 def test_system_plot_shares_axes():
     sys, src, integ, res = _run()
     ax = sys.plot(integ)
-    ax2 = sys.plot("src", ax=ax)                       # add to the same axes
+    ax2 = sys.plot("src", ax=ax)  # add to the same axes
     assert ax2 is ax and len(ax.get_lines()) == 2
 
 
@@ -67,7 +69,7 @@ def test_system_plot_before_run_raises():
 # ==============================================================================
 def test_getitem_int_handle():
     sys, src, integ, res = _run()
-    h = sys[1]                                         # integrator channel
+    h = sys[1]  # integrator channel
     assert np.array_equal(h.data, res[1])
     assert h.t is res.t
     ax = h.plot()
@@ -89,7 +91,7 @@ def test_getitem_int_out_of_range():
 
 def test_signal_handle_array_protocol():
     sys, src, integ, res = _run()
-    arr = np.asarray(sys[1])                           # __array__
+    arr = np.asarray(sys[1])  # __array__
     assert np.array_equal(arr, res[1])
     assert np.max(np.abs(arr - (1 - np.cos(res.t)))) < 1e-6
 
@@ -112,7 +114,7 @@ def test_two_systems_two_figures():
     Simulator(sys2).run(0.0, 1.0, dt_max=0.1)
 
     n_before = len(plt.get_fignums())
-    sys1.plot()          # figure A
-    sys2[0].plot()       # figure B (channel 0 of sys2)
+    sys1.plot()  # figure A
+    sys2[0].plot()  # figure B (channel 0 of sys2)
     # plt.show() would display both; here just confirm two new figures exist
     assert len(plt.get_fignums()) == n_before + 2

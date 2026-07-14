@@ -1,14 +1,24 @@
 """Tests for the khimsim logging facility: silent by default, per-subsystem
 toggling, and no logging on the hot path."""
+
 import io
 import logging
 
-import numpy as np
 import pytest
 
 import khimsim
-from khimsim import (System, Simulator, Constant, Sine, Integrator, Relay,
-                     get_logger, enable_logging, disable_logging, set_log_level)
+from khimsim import (
+    System,
+    Simulator,
+    Constant,
+    Sine,
+    Integrator,
+    Relay,
+    get_logger,
+    enable_logging,
+    disable_logging,
+    set_log_level,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -33,7 +43,7 @@ def _small_run(sim=None):
 def test_silent_by_default(capsys):
     _small_run()
     out = capsys.readouterr()
-    assert out.err == "" and out.out == ""     # NullHandler swallows everything
+    assert out.err == "" and out.out == ""  # NullHandler swallows everything
 
 
 def test_root_has_nullhandler():
@@ -69,11 +79,12 @@ def test_per_subsystem_isolation():
     sim_buf, sim_h, sim_lg = _attach_capture("khimsim.simulator")
     sch_buf, sch_h, sch_lg = _attach_capture("khimsim.scheduler")
     try:
-        set_log_level("DEBUG", "scheduler")        # simulator left at NOTSET
+        set_log_level("DEBUG", "scheduler")  # simulator left at NOTSET
         # a clocked system so the scheduler actually logs ticks
         sys = System()
         ref = sys.add(Constant(1.0, name="ref"))
         from khimsim import ZeroOrderHolder
+
         zoh = sys.add(ZeroOrderHolder(period=0.25, name="zoh"))
         sys.connect(ref, 0, zoh, 0)
         # needs a continuous state to hit simulate_scipy's tick logging
@@ -85,8 +96,8 @@ def test_per_subsystem_isolation():
     finally:
         sch_lg.removeHandler(sch_h)
         sim_lg.removeHandler(sim_h)
-    assert "tick" in sch_text                       # scheduler spoke
-    assert sim_text == ""                           # simulator stayed silent
+    assert "tick" in sch_text  # scheduler spoke
+    assert sim_text == ""  # simulator stayed silent
 
 
 def test_events_subsystem_logs_handlers():
@@ -95,8 +106,11 @@ def test_events_subsystem_logs_handlers():
         set_log_level("DEBUG", "events")
         sys = System()
         src = sys.add(Sine(amplitude=2.0, frequency=1.0, name="src"))
-        relay = sys.add(Relay(switch_on=1.0, switch_off=-1.0,
-                              on_output=1.0, off_output=-1.0, name="r"))
+        relay = sys.add(
+            Relay(
+                switch_on=1.0, switch_off=-1.0, on_output=1.0, off_output=-1.0, name="r"
+            )
+        )
         integ = sys.add(Integrator(name="i"))
         sys.connect(src, 0, relay, 0)
         sys.connect(relay, 0, integ, 0)
@@ -124,7 +138,7 @@ def test_enable_logging_writes_to_stream():
 def test_disable_logging_silences_subsystem():
     stream = io.StringIO()
     enable_logging("DEBUG", stream=stream)
-    disable_logging("simulator")           # mute just the simulator
+    disable_logging("simulator")  # mute just the simulator
     try:
         _small_run()
     finally:
@@ -164,13 +178,14 @@ def test_no_logging_on_hot_path():
     lg = logging.getLogger("khimsim")
     lg.addHandler(h)
     try:
-        set_log_level("DEBUG")             # whole library at DEBUG
+        set_log_level("DEBUG")  # whole library at DEBUG
         res = _small_run()
     finally:
         lg.removeHandler(h)
 
-    n_samples = len(res.t)                 # ~ number of solver steps kept
+    n_samples = len(res.t)  # ~ number of solver steps kept
     # region/run granularity => O(1)-ish, far below one-per-sample
-    assert len(records) < n_samples, \
+    assert len(records) < n_samples, (
         f"{len(records)} records for {n_samples} samples -- logging is per-step"
-    assert len(records) < 20               # a smooth 1-region run: a handful
+    )
+    assert len(records) < 20  # a smooth 1-region run: a handful

@@ -1,7 +1,14 @@
-#from .version import __version__
+# ruff: noqa: F401, F403
+# from .version import __version__
 
-from ._logging import (get_logger, enable_logging, disable_logging,
-                       set_log_level, SUBSYSTEMS)
+
+from ._logging import (
+    get_logger,
+    enable_logging,
+    disable_logging,
+    set_log_level,
+    SUBSYSTEMS,
+)
 from .core import *
 from .sources import *
 from .math import *
@@ -21,6 +28,7 @@ from .comm import *
 from .gemini import *
 from .analysis import *
 from .distributed import *
+
 
 def hello() -> str:
     return "Hello from khimsim!"

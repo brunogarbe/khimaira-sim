@@ -39,6 +39,7 @@ Example 21 -- Auto-discovery of blocks and the System context manager
     each other (bit-identical trajectories); membership assertions prove
     the blocks really were registered implicitly.
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
@@ -51,7 +52,7 @@ KP = 4.0
 def create_system_and_simulate(show_plot=False):
     # ---- A. one explicit seed, the rest discovered --------------------------
     sys_a = System()
-    ref = sys_a.add(Constant(1.0, name="ref"))     # the only add() call
+    ref = sys_a.add(Constant(1.0, name="ref"))  # the only add() call
     err = Sum(signs="+-", name="err")
     g = Gain(KP, name="g")
     plant = Integrator(name="plant")
@@ -60,14 +61,16 @@ def create_system_and_simulate(show_plot=False):
     err[0] >> g[0]
     g[0] >> plant[0]
 
-    assert len(sys_a.blocks) == 1                  # before compile: just the seed
+    assert len(sys_a.blocks) == 1  # before compile: just the seed
     res_a = Simulator(sys_a).run(0.0, 2.0, dt_max=0.01)
-    assert all(b in sys_a.blocks for b in (err, g, plant)), \
+    assert all(b in sys_a.blocks for b in (err, g, plant)), (
         "compile() must discover every block reachable through the wires"
+    )
     print(f"A: discovered {len(sys_a.blocks) - 1} blocks from 1 seed")
 
-    assert check_signal_similarity(res_a.t, res_a[plant], res_a.t, 1 - np.exp(-KP * res_a.t), atol=1e-6), \
-            "Loop A output deviates from analytical result"
+    assert check_signal_similarity(
+        res_a.t, res_a[plant], res_a.t, 1 - np.exp(-KP * res_a.t), atol=1e-6
+    ), "Loop A output deviates from analytical result"
 
     # ---- B. context manager: zero add() calls ------------------------------
     with System() as sys_b:
@@ -86,9 +89,10 @@ def create_system_and_simulate(show_plot=False):
     assert stray not in sys_b.blocks
 
     res_b = Simulator(sys_b).run(0.0, 2.0, dt_max=0.01)
-    
-    assert check_signal_similarity(res_b.t, res_b[plant_b], res_b.t, 1 - np.exp(-KP * res_b.t), atol=1e-6), \
-            "Loop B output deviates from analytical result"
+
+    assert check_signal_similarity(
+        res_b.t, res_b[plant_b], res_b.t, 1 - np.exp(-KP * res_b.t), atol=1e-6
+    ), "Loop B output deviates from analytical result"
 
     # same structure => bit-identical trajectories
     assert np.array_equal(res_a.t, res_b.t)
@@ -102,6 +106,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(t, y, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -110,9 +115,10 @@ def _plot(t, y, show_plot=False):
     plt.figure()
     plt.plot(t, y, label="auto-discovered loop")
     plt.plot(t, 1 - np.exp(-KP * t), "k--", lw=1, label="analytic")
-    plt.xlabel("t [s]"); plt.legend()
+    plt.xlabel("t [s]")
+    plt.legend()
     plt.title("Blocks registered implicitly (discovery / context manager)")
-    
+
     if show_plot:
         plt.show()
     else:

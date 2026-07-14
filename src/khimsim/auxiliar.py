@@ -1,61 +1,60 @@
 import numpy as np
 
-__all__ = ['check_signal_similarity', 'check_signal_similirarity2']
+__all__ = ["check_signal_similarity", "check_signal_similirarity2"]
+
 
 def check_signal_similarity(t1, y1, t2, y2, rtol=1e-5, atol=1e-8):
-        """
-        Compares two time-series signals to determine if they are similar within a tolerance.
-        Interpolates y2 onto the timebase of t1 for accurate point-by-point comparison.
+    """
+    Compares two time-series signals to determine if they are similar within a tolerance.
+    Interpolates y2 onto the timebase of t1 for accurate point-by-point comparison.
 
-        Args:
-                t1 (array_like): Time array for the first signal.
-                y1 (array_like): Data array for the first signal.
-                t2 (array_like): Time array for the second signal.
-                y2 (array_like): Data array for the second signal.
-                rtol (float): Relative tolerance parameter (default: 1e-5).
-                atol (float): Absolute tolerance parameter (default: 1e-8).
+    Args:
+            t1 (array_like): Time array for the first signal.
+            y1 (array_like): Data array for the first signal.
+            t2 (array_like): Time array for the second signal.
+            y2 (array_like): Data array for the second signal.
+            rtol (float): Relative tolerance parameter (default: 1e-5).
+            atol (float): Absolute tolerance parameter (default: 1e-8).
 
-        Returns:
-                bool: True if the signals are similar, False otherwise.
-        """
-        t1, y1 = np.asarray(t1), np.asarray(y1)
-        t2, y2 = np.asarray(t2), np.asarray(y2)
+    Returns:
+            bool: True if the signals are similar, False otherwise.
+    """
+    t1, y1 = np.asarray(t1), np.asarray(y1)
+    t2, y2 = np.asarray(t2), np.asarray(y2)
 
-        # Handle 2D signals from SimulationResult (shape (1, N) or (n_signals, N))
-        # by squeezing any singleton signal dimension, but keep at least 1D.
-        if y1.ndim > 1 and y1.shape[0] == 1:
-                y1 = np.squeeze(y1, axis=0)
-        if y2.ndim > 1 and y2.shape[0] == 1:
-                y2 = np.squeeze(y2, axis=0)
+    # Handle 2D signals from SimulationResult (shape (1, N) or (n_signals, N))
+    # by squeezing any singleton signal dimension, but keep at least 1D.
+    if y1.ndim > 1 and y1.shape[0] == 1:
+        y1 = np.squeeze(y1, axis=0)
+    if y2.ndim > 1 and y2.shape[0] == 1:
+        y2 = np.squeeze(y2, axis=0)
 
-        # 1. Find the overlapping time window
-        t_start = max(t1[0], t2[0])
-        t_end = min(t1[-1], t2[-1])
+    # 1. Find the overlapping time window
+    t_start = max(t1[0], t2[0])
+    t_end = min(t1[-1], t2[-1])
 
-        if t_start >= t_end:
-                raise ValueError("The two signals have no overlapping time regions to compare.")
+    if t_start >= t_end:
+        raise ValueError("The two signals have no overlapping time regions to compare.")
 
-        # 2. Extract the points of signal 1 that fall within the overlapping window
-        mask = (t1 >= t_start) & (t1 <= t_end)
-        t_common = t1[mask]
-        y1_common = y1[..., mask]
+    # 2. Extract the points of signal 1 that fall within the overlapping window
+    mask = (t1 >= t_start) & (t1 <= t_end)
+    t_common = t1[mask]
+    y1_common = y1[..., mask]
 
-        # 3. Interpolate signal 2 onto the common timebase
-        # np.interp performs fast linear interpolation for 1D arrays;
-        # for multidimensional arrays, interpolate row-by-row.
-        if y2.ndim == 1:
-                y2_interp = np.interp(t_common, t2, y2)
-        else:
-                flat_y2 = y2.reshape((-1, y2.shape[-1]))
-                interpolated = np.vstack([
-                        np.interp(t_common, t2, row)
-                        for row in flat_y2
-                ])
-                y2_interp = interpolated.reshape(y2.shape[:-1] + (len(t_common),))
+    # 3. Interpolate signal 2 onto the common timebase
+    # np.interp performs fast linear interpolation for 1D arrays;
+    # for multidimensional arrays, interpolate row-by-row.
+    if y2.ndim == 1:
+        y2_interp = np.interp(t_common, t2, y2)
+    else:
+        flat_y2 = y2.reshape((-1, y2.shape[-1]))
+        interpolated = np.vstack([np.interp(t_common, t2, row) for row in flat_y2])
+        y2_interp = interpolated.reshape(y2.shape[:-1] + (len(t_common),))
 
-        # 4. Compare the arrays using numpy's built-in floating point comparison
-        # Equation used by allclose: absolute(a - b) <= (atol + rtol * absolute(b))
-        return bool(np.allclose(y1_common, y2_interp, rtol=rtol, atol=atol))
+    # 4. Compare the arrays using numpy's built-in floating point comparison
+    # Equation used by allclose: absolute(a - b) <= (atol + rtol * absolute(b))
+    return bool(np.allclose(y1_common, y2_interp, rtol=rtol, atol=atol))
+
 
 def check_signal_similirarity2(
     t1,
@@ -109,8 +108,12 @@ def check_signal_similirarity2(
         True if the two signals are similar within tolerance.
     """
 
-    t1, y1 = _prepare_time_signal(t1, y1, axis=axis, duplicate=duplicate, time_tol=time_tol)
-    t2, y2 = _prepare_time_signal(t2, y2, axis=axis, duplicate=duplicate, time_tol=time_tol)
+    t1, y1 = _prepare_time_signal(
+        t1, y1, axis=axis, duplicate=duplicate, time_tol=time_tol
+    )
+    t2, y2 = _prepare_time_signal(
+        t2, y2, axis=axis, duplicate=duplicate, time_tol=time_tol
+    )
 
     if y1.shape[:-1] != y2.shape[:-1]:
         return False
@@ -146,8 +149,7 @@ def _prepare_time_signal(t, y, *, axis, duplicate, time_tol):
 
     if y.shape[axis] != len(t):
         raise ValueError(
-            f"time length {len(t)} does not match signal shape {y.shape} "
-            f"on axis {axis}"
+            f"time length {len(t)} does not match signal shape {y.shape} on axis {axis}"
         )
 
     if not np.all(np.isfinite(t)):
@@ -195,7 +197,9 @@ def _prepare_time_signal(t, y, *, axis, duplicate, time_tol):
     y = np.stack(y_new, axis=-1)
 
     if np.any(np.diff(t) <= 0):
-        raise ValueError("time array must be strictly increasing after duplicate handling")
+        raise ValueError(
+            "time array must be strictly increasing after duplicate handling"
+        )
 
     return t, y
 
@@ -209,9 +213,6 @@ def _interp_signal(t, y, grid):
 
     flat = y.reshape((-1, y.shape[-1]))
 
-    interpolated = np.vstack([
-        np.interp(grid, t, row)
-        for row in flat
-    ])
+    interpolated = np.vstack([np.interp(grid, t, row) for row in flat])
 
     return interpolated.reshape(y.shape[:-1] + (len(grid),))

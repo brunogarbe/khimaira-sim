@@ -38,6 +38,7 @@ Example -- SimulatorClaude: simulation without scipy
     * Measured convergence slopes: Euler ~ 1, RK4 ~ 4.
     * Ball impact times vs the closed-form schedule (< 1e-6).
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
@@ -52,10 +53,18 @@ WN, ZETA, X0 = 2.0, 0.1, 1.0
 
 
 def build_oscillator():
-    A = [[0.0, 1.0], [-WN**2, -2 * ZETA * WN]]
+    A = [[0.0, 1.0], [-(WN**2), -2 * ZETA * WN]]
     sys = System()
-    osc = sys.add(StateSpace(A, [[0.0], [0.0]], [[1.0, 0.0], [0.0, 1.0]],
-                             [[0.0], [0.0]], x0=[X0, 0.0], name="osc"))
+    osc = sys.add(
+        StateSpace(
+            A,
+            [[0.0], [0.0]],
+            [[1.0, 0.0], [0.0, 1.0]],
+            [[0.0], [0.0]],
+            x0=[X0, 0.0],
+            name="osc",
+        )
+    )
     return sys, osc
 
 
@@ -71,8 +80,12 @@ def oscillator_exact(t):
 class Ball(Block):
     def __init__(self, h0=1.0, e=0.8, g=9.81):
         self.e, self.g, self.stopped = e, g, False
-        super().__init__(num_outputs=2, num_states=2, name="ball",
-                         outputs=[("height", "m"), ("velocity", "m/s")])
+        super().__init__(
+            num_outputs=2,
+            num_states=2,
+            name="ball",
+            outputs=[("height", "m"), ("velocity", "m/s")],
+        )
         self.x0 = np.array([h0, 0.0])
         self.add_event(self.hit, self.bounce, direction=+1, name="impact")
 
@@ -101,16 +114,18 @@ def create_system_and_simulate(show_plot=False):
     # ---- 1. drop-in parity + analytic accuracy (adaptive RK45) -------------
     sys_c, osc_c = build_oscillator()
     res_c = SimulatorClaude(sys_c).run(0.0, 15.0, dt_max=0.02)
-    
-    assert check_signal_similarity(res_c.t, res_c[osc_c][0], res_c.t, oscillator_exact(res_c.t), atol=1e-6), \
-            "ClaudeRK45 deviates from closed-form oscillator response"
+
+    assert check_signal_similarity(
+        res_c.t, res_c[osc_c][0], res_c.t, oscillator_exact(res_c.t), atol=1e-6
+    ), "ClaudeRK45 deviates from closed-form oscillator response"
 
     sys_s, osc_s = build_oscillator()
-    res_s = Simulator(sys_s).run(0.0, 15.0, dt_max=0.02)     # scipy-backed
+    res_s = Simulator(sys_s).run(0.0, 15.0, dt_max=0.02)  # scipy-backed
     x_scipy = np.interp(res_c.t, res_s.t, res_s[osc_s][0])
-    
-    assert check_signal_similarity(res_c.t, res_c[osc_c][0], res_c.t, x_scipy, atol=1e-5), \
-            "ClaudeRK45 deviates from scipy Simulator response"
+
+    assert check_signal_similarity(
+        res_c.t, res_c[osc_c][0], res_c.t, x_scipy, atol=1e-5
+    ), "ClaudeRK45 deviates from scipy Simulator response"
 
     # ---- 2. fixed-step methods: measure the convergence order --------------
     orders = {}
@@ -121,12 +136,13 @@ def create_system_and_simulate(show_plot=False):
         for h in hs:
             sys_m, osc_m = build_oscillator()
             res = SimulatorClaude(sys_m, method=method).run(0.0, 5.0, dt_max=h)
-            errs.append(np.max(np.abs(res[osc_m][0]
-                                      - oscillator_exact(res.t))))
+            errs.append(np.max(np.abs(res[osc_m][0] - oscillator_exact(res.t))))
         slope = np.polyfit(np.log(hs), np.log(errs), 1)[0]
         orders[method], errors[method] = slope, errs
-        print(f"{method:5s}: errors {['%.2e' % e for e in errs]} "
-              f"-> measured order {slope:.2f}")
+        print(
+            f"{method:5s}: errors {['%.2e' % e for e in errs]} "
+            f"-> measured order {slope:.2f}"
+        )
     assert abs(orders["Euler"] - 1.0) < 0.25, "Euler must converge at O(h)"
     assert abs(orders["RK4"] - 4.0) < 0.6, "RK4 must converge at O(h^4)"
 
@@ -144,9 +160,10 @@ def create_system_and_simulate(show_plot=False):
             break
         t_impacts.append(t_next)
     t_events = [te for te, blk, name in res_b.events if name == "impact"]
-    
-    assert check_signal_similarity(t_events, t_events, t_impacts, t_impacts, atol=1e-6), \
-            "ball impact times deviate from analytical schedule"
+
+    assert check_signal_similarity(
+        t_events, t_events, t_impacts, t_impacts, atol=1e-6
+    ), "ball impact times deviate from analytical schedule"
     assert np.min(res_b[ball][0]) > -1e-7
 
     _plot(steps, errors, res_b, ball, t_events, show_plot)
@@ -156,6 +173,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(steps, errors, res_b, ball, t_events, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -166,17 +184,25 @@ def _plot(steps, errors, res_b, ball, t_events, show_plot=False):
         ax1.loglog(hs, errors[method], "o-", label=f"{method} (measured)")
     for order, style in [(1, ":"), (4, "--")]:
         h = np.array([0.005, 0.2])
-        ax1.loglog(h, errors["RK4"][-1] * (h / 0.05) ** order, "k" + style,
-                   lw=1, label=f"O(h^{order}) reference")
-    ax1.set_xlabel("step size h"); ax1.set_ylabel("max error")
-    ax1.set_title("fixed-step convergence orders"); ax1.legend(fontsize=8)
+        ax1.loglog(
+            h,
+            errors["RK4"][-1] * (h / 0.05) ** order,
+            "k" + style,
+            lw=1,
+            label=f"O(h^{order}) reference",
+        )
+    ax1.set_xlabel("step size h")
+    ax1.set_ylabel("max error")
+    ax1.set_title("fixed-step convergence orders")
+    ax1.legend(fontsize=8)
 
     ax2.plot(res_b.t, res_b[ball][0], label="height")
     for te in t_events:
         ax2.axvline(te, color="0.85", lw=0.8, zorder=0)
-    ax2.set_xlabel("t [s]"); ax2.set_title("events without scipy")
+    ax2.set_xlabel("t [s]")
+    ax2.set_title("events without scipy")
     ax2.legend()
-    
+
     if show_plot:
         plt.show()
     else:

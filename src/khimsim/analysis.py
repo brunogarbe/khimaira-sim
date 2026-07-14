@@ -18,14 +18,14 @@ candidate values during evaluation, overriding whatever the block would
 compute -- so any source block (typically a Constant) can serve as a
 trimmable input without rewiring.
 """
+
 import numpy as np
 from typing import List, Tuple
 from scipy.optimize import least_squares
 from .core import System, Block, Simulator
 from ._logging import get_logger
 
-__all__ = ['trim', 'steady_state', 'linearize', 'sensitivity',
-           'SensitivityResult']
+__all__ = ["trim", "steady_state", "linearize", "sensitivity", "SensitivityResult"]
 
 log = get_logger("analysis")
 
@@ -79,8 +79,9 @@ def trim(
     x_guess = np.asarray(x_guess, dtype=float)
     u_guess = np.asarray(u_guess, dtype=float)
     if x_guess.size != n_x:
-        raise ValueError(f"x_guess has {x_guess.size} entries; the system "
-                         f"has {n_x} states")
+        raise ValueError(
+            f"x_guess has {x_guess.size} entries; the system has {n_x} states"
+        )
     w = np.sqrt(target_weight)
 
     def residual(z):
@@ -98,20 +99,27 @@ def trim(
         return _with_override(system, inputs, u_val, evaluate)
 
     z0 = np.concatenate([x_guess, u_guess])
-    log.debug("trim: %d states, %d free inputs, %d target(s)",
-              n_x, n_u, len(y_targets) if y_targets else 0)
-    res = least_squares(residual, z0, method="trf", xtol=1e-14, ftol=1e-14,
-                        gtol=1e-14)
+    log.debug(
+        "trim: %d states, %d free inputs, %d target(s)",
+        n_x,
+        n_u,
+        len(y_targets) if y_targets else 0,
+    )
+    res = least_squares(residual, z0, method="trf", xtol=1e-14, ftol=1e-14, gtol=1e-14)
 
     r_final = np.abs(residual(res.x))
     if r_final.size and np.max(r_final) > tol:
         raise RuntimeError(
             f"trim did not converge: max |residual| = {np.max(r_final):.3g} "
             f"(> tol={tol:g}). The targets may be unreachable with the "
-            f"given free inputs, or the guess is in the wrong basin.")
+            f"given free inputs, or the guess is in the wrong basin."
+        )
 
-    log.debug("trim converged in %d evals: max|residual|=%.2e",
-              res.nfev, np.max(r_final) if r_final.size else 0.0)
+    log.debug(
+        "trim converged in %d evals: max|residual|=%.2e",
+        res.nfev,
+        np.max(r_final) if r_final.size else 0.0,
+    )
     return res.x[:n_x], res.x[n_x:]
 
 
@@ -172,12 +180,15 @@ def linearize(
                 for k, (blk, idx) in enumerate(outputs):
                     y_val[k] = out[system.blocks_spec[blk].output_index[idx]]
             return dx, y_val
+
         return _with_override(system, inputs, u_val, evaluate)
 
     for i in range(n_x):
         h = eps * max(1.0, abs(x0[i]))
-        xp = x0.copy(); xp[i] += h
-        xm = x0.copy(); xm[i] -= h
+        xp = x0.copy()
+        xp[i] += h
+        xm = x0.copy()
+        xm[i] -= h
         dx_p, y_p = eval_sys(xp, u0)
         dx_m, y_m = eval_sys(xm, u0)
         A[:, i] = (dx_p - dx_m) / (2.0 * h)
@@ -185,8 +196,10 @@ def linearize(
 
     for j in range(n_u):
         h = eps * max(1.0, abs(u0[j]))
-        up = u0.copy(); up[j] += h
-        um = u0.copy(); um[j] -= h
+        up = u0.copy()
+        up[j] += h
+        um = u0.copy()
+        um[j] -= h
         dx_p, y_p = eval_sys(x0, up)
         dx_m, y_m = eval_sys(x0, um)
         B[:, j] = (dx_p - dx_m) / (2.0 * h)
@@ -217,9 +230,11 @@ class SensitivityResult:
         self.params = dict(params)
 
     def __repr__(self):
-        return (f"SensitivityResult({len(self.t)} samples, "
-                f"{len(self.labels)} channels, "
-                f"params {sorted(self.dy)})")
+        return (
+            f"SensitivityResult({len(self.t)} samples, "
+            f"{len(self.labels)} channels, "
+            f"params {sorted(self.dy)})"
+        )
 
     def channel(self, param, label):
         return self.dy[param][self.labels.index(label), :]
@@ -258,8 +273,9 @@ def sensitivity(
 
     def run_once(values):
         system = factory(**values)
-        res = sim_cls(system).run(t_start, t_final, dt_max=dt_max,
-                                  record=record, **run_kwargs)
+        res = sim_cls(system).run(
+            t_start, t_final, dt_max=dt_max, record=record, **run_kwargs
+        )
         return res
 
     res0 = run_once(dict(params))
@@ -270,17 +286,24 @@ def sensitivity(
         if res.labels != labels:
             raise ValueError(
                 "factory produced different channels between runs "
-                f"({res.labels} vs {labels}); block names must be stable")
-        return np.vstack([np.interp(t_ref, res.t, res.y[i])
-                          for i in range(res.y.shape[0])])
+                f"({res.labels} vs {labels}); block names must be stable"
+            )
+        return np.vstack(
+            [np.interp(t_ref, res.t, res.y[i]) for i in range(res.y.shape[0])]
+        )
 
-    log.debug("sensitivity: %d parameter(s) x 2 runs each (%s)",
-              len(params), ", ".join(params))
+    log.debug(
+        "sensitivity: %d parameter(s) x 2 runs each (%s)",
+        len(params),
+        ", ".join(params),
+    )
     dy = {}
     for name, p0 in params.items():
         h = rel_step * max(abs(float(p0)), 1.0)
-        vp = dict(params); vp[name] = p0 + h
-        vm = dict(params); vm[name] = p0 - h
+        vp = dict(params)
+        vp[name] = p0 + h
+        vm = dict(params)
+        vm[name] = p0 - h
         y_p = on_ref_grid(run_once(vp))
         y_m = on_ref_grid(run_once(vm))
         dy[name] = (y_p - y_m) / (2.0 * h)

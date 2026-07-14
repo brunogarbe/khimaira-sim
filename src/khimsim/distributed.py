@@ -28,17 +28,30 @@ NON-feedthrough edges (a state between the two sides) so the coupling is
 well posed; a direct-feedthrough cut is an algebraic loop across partitions
 and will not converge.
 """
+
 from abc import ABC, abstractmethod
 
 import numpy as np
 
-from .core import (Block, System, Simulator, PortRef, Solver, ScipySolver,
-                   SolverResult, SimulationResult)
+from .core import (
+    Block,
+    System,
+    Simulator,
+    PortRef,
+    Solver,
+    ScipySolver,
+    SolverResult,
+    SimulationResult,
+)
 from ._logging import get_logger
 
 __all__ = [
-    "BoundaryInput", "DistributedSystem", "DistributedSimulator",
-    "DistributedResult", "CouplingStrategy", "GaussSeidelCoupling",
+    "BoundaryInput",
+    "DistributedSystem",
+    "DistributedSimulator",
+    "DistributedResult",
+    "CouplingStrategy",
+    "GaussSeidelCoupling",
     "JacobiCoupling",
 ]
 
@@ -66,7 +79,9 @@ class BoundaryInput(Block):
         self._t = np.array([0.0])
         self._y = init.reshape(self.width, 1)
         super().__init__(
-            num_inputs=0, num_outputs=self.width, name=name,
+            num_inputs=0,
+            num_outputs=self.width,
+            name=name,
             outputs=[(f"y{i}", None) for i in range(self.width)],
         )
 
@@ -80,8 +95,9 @@ class BoundaryInput(Block):
         self._y = y_arr
 
     def output(self, t):
-        return np.array([np.interp(t, self._t, self._y[i])
-                         for i in range(self.width)], dtype=float)
+        return np.array(
+            [np.interp(t, self._t, self._y[i]) for i in range(self.width)], dtype=float
+        )
 
 
 # ==============================================================================
@@ -101,8 +117,7 @@ class _StateCapturingSolver(Solver):
         self.last_y = None
 
     def integrate(self, fun, t_span, y0, events=None, max_step=np.inf) -> SolverResult:
-        res = self.inner.integrate(fun, t_span, y0, events=events,
-                                   max_step=max_step)
+        res = self.inner.integrate(fun, t_span, y0, events=events, max_step=max_step)
         if res.y.size:
             self.last_y = res.y[:, -1].copy()
         return res
@@ -130,10 +145,10 @@ class DistributedSystem:
     """
 
     def __init__(self):
-        self.partitions = {}      # name -> System
-        self.solvers = {}         # name -> Solver | None
-        self.links = []           # list[_Link]
-        self._owner = {}          # BoundaryInput -> partition name (cache)
+        self.partitions = {}  # name -> System
+        self.solvers = {}  # name -> Solver | None
+        self.links = []  # list[_Link]
+        self._owner = {}  # BoundaryInput -> partition name (cache)
 
     def add_partition(self, name, system, solver=None):
         """Register a partition. `solver` (a Solver instance) is used to build
@@ -159,8 +174,10 @@ class DistributedSystem:
             if block in sysm.blocks:
                 self._owner[block] = pname
                 return pname
-        raise ValueError(f"block '{getattr(block, 'name', block)}' is not in "
-                         f"any registered partition")
+        raise ValueError(
+            f"block '{getattr(block, 'name', block)}' is not in "
+            f"any registered partition"
+        )
 
     def link(self, source, boundary, channel=0):
         """Feed a partition block output into a BoundaryInput of another
@@ -179,8 +196,7 @@ class DistributedSystem:
             raise TypeError("boundary must be a BoundaryInput block")
         src_block, src_port = source._as_source()
         src_part = self._partition_of(src_block)
-        self.links.append(_Link(src_part, src_block, src_port,
-                                boundary, channel))
+        self.links.append(_Link(src_part, src_block, src_port, boundary, channel))
         return self
 
 
@@ -220,12 +236,11 @@ class JacobiCoupling(CouplingStrategy):
     def sweep(self, dsim):
         names = list(dsim.dsys.partitions)
         if dsim.executor is not None:
-            futs = {n: dsim.executor.submit(dsim._run_partition, n)
-                    for n in names}
+            futs = {n: dsim.executor.submit(dsim._run_partition, n) for n in names}
             results = {n: f.result() for n, f in futs.items()}
         else:
             results = {n: dsim._run_partition(n) for n in names}
-        for pname in names:                      # refresh AFTER all ran
+        for pname in names:  # refresh AFTER all ran
             dsim._refresh_boundaries_from(pname, results)
         return results
 
@@ -236,11 +251,11 @@ class JacobiCoupling(CouplingStrategy):
 class DistributedResult:
     """Per-partition SimulationResults plus convergence metadata.
 
-        res["plant"]              -> that partition's SimulationResult
-        res["plant"][block]       -> a signal, as usual
-        res.sweeps                -> relaxation sweeps performed
-        res.residual              -> final max boundary change (convergence)
-        res.converged             -> whether residual < tol
+    res["plant"]              -> that partition's SimulationResult
+    res["plant"][block]       -> a signal, as usual
+    res.sweeps                -> relaxation sweeps performed
+    res.residual              -> final max boundary change (convergence)
+    res.converged             -> whether residual < tol
     """
 
     def __init__(self, results, sweeps, residual, tol):
@@ -257,9 +272,11 @@ class DistributedResult:
         return iter(self._results.items())
 
     def __repr__(self):
-        return (f"DistributedResult({len(self._results)} partitions, "
-                f"{self.sweeps} sweeps, residual={self.residual:.2e}, "
-                f"converged={self.converged})")
+        return (
+            f"DistributedResult({len(self._results)} partitions, "
+            f"{self.sweeps} sweeps, residual={self.residual:.2e}, "
+            f"converged={self.converged})"
+        )
 
 
 # ==============================================================================
@@ -295,8 +312,17 @@ class DistributedSimulator:
                  relaxation, higher accuracy per window).
     """
 
-    def __init__(self, dsys, coupling=None, max_sweeps=25, tol=1e-6,
-                 executor=None, grid=200, window=None, window_sweeps=1):
+    def __init__(
+        self,
+        dsys,
+        coupling=None,
+        max_sweeps=25,
+        tol=1e-6,
+        executor=None,
+        grid=200,
+        window=None,
+        window_sweeps=1,
+    ):
         self.dsys = dsys
         self.coupling = coupling or GaussSeidelCoupling()
         self.max_sweeps = max_sweeps
@@ -306,8 +332,8 @@ class DistributedSimulator:
         self.window = window
         self.window_sweeps = window_sweeps
         self._sims = {}
-        self._cap = {}               # name -> _StateCapturingSolver
-        self._prev_boundary = {}     # id(boundary) -> sampled trajectory
+        self._cap = {}  # name -> _StateCapturingSolver
+        self._prev_boundary = {}  # id(boundary) -> sampled trajectory
 
     # ---- per-partition run --------------------------------------------------
     def _run_partition(self, pname):
@@ -321,13 +347,14 @@ class DistributedSimulator:
         for lk in self.dsys.links:
             if lk.src_part != pname:
                 continue
-            y = res[lk.src_block[lk.src_port]]      # 1-D trajectory
+            y = res[lk.src_block[lk.src_port]]  # 1-D trajectory
             bnd = lk.boundary
             if bnd.width == 1:
                 bnd.set_trajectory(res.t, y)
-            else:                                    # update one channel
-                cur = np.array([np.interp(res.t, bnd._t, bnd._y[i])
-                                for i in range(bnd.width)])
+            else:  # update one channel
+                cur = np.array(
+                    [np.interp(res.t, bnd._t, bnd._y[i]) for i in range(bnd.width)]
+                )
                 cur[lk.channel] = y
                 bnd.set_trajectory(res.t, cur)
 
@@ -337,8 +364,9 @@ class DistributedSimulator:
         snap = {}
         for lk in self.dsys.links:
             b = lk.boundary
-            snap[id(b)] = np.array([np.interp(g, b._t, b._y[i])
-                                    for i in range(b.width)])
+            snap[id(b)] = np.array(
+                [np.interp(g, b._t, b._y[i]) for i in range(b.width)]
+            )
         return snap
 
     def _residual(self, prev, cur):
@@ -364,9 +392,12 @@ class DistributedSimulator:
             name: Simulator(sysm, solver=self.dsys.solvers.get(name))
             for name, sysm in self.dsys.partitions.items()
         }
-        log.info("distributed run: %d partitions, coupling=%s, executor=%s",
-                 len(self._sims), type(self.coupling).__name__,
-                 type(self.executor).__name__ if self.executor else "none")
+        log.info(
+            "distributed run: %d partitions, coupling=%s, executor=%s",
+            len(self._sims),
+            type(self.coupling).__name__,
+            type(self.executor).__name__ if self.executor else "none",
+        )
 
         prev_snap = {}
         results = {}
@@ -381,8 +412,12 @@ class DistributedSimulator:
             if residual < self.tol:
                 break
 
-        log.info("distributed done: %d sweeps, residual %.2e (converged=%s)",
-                 sweeps, residual, residual < self.tol)
+        log.info(
+            "distributed done: %d sweeps, residual %.2e (converged=%s)",
+            sweeps,
+            residual,
+            residual < self.tol,
+        )
         return DistributedResult(results, sweeps, residual, self.tol)
 
     # ---- windowed co-simulation --------------------------------------------
@@ -403,8 +438,9 @@ class DistributedSimulator:
         snap = {}
         for lk in self.dsys.links:
             bnd = lk.boundary
-            snap[id(bnd)] = np.array([np.interp(g, bnd._t, bnd._y[i])
-                                      for i in range(bnd.width)])
+            snap[id(bnd)] = np.array(
+                [np.interp(g, bnd._t, bnd._y[i]) for i in range(bnd.width)]
+            )
         return snap
 
     def _run_windowed(self, t_start, t_final, dt_max):
@@ -413,21 +449,32 @@ class DistributedSimulator:
         jacobi = isinstance(self.coupling, JacobiCoupling)
 
         # wrap each partition's chosen solver so we can read its final state
-        self._cap = {n: _StateCapturingSolver(self.dsys.solvers.get(n)
-                                              or ScipySolver())
-                     for n in names}
-        self._sims = {n: Simulator(self.dsys.partitions[n], solver=self._cap[n])
-                      for n in names}
-        log.info("windowed run: %d partitions, H=%g, sweeps/window=%d, "
-                 "coupling=%s", len(names), self.window, self.window_sweeps,
-                 "Jacobi" if jacobi else "GaussSeidel")
+        self._cap = {
+            n: _StateCapturingSolver(self.dsys.solvers.get(n) or ScipySolver())
+            for n in names
+        }
+        self._sims = {
+            n: Simulator(self.dsys.partitions[n], solver=self._cap[n]) for n in names
+        }
+        log.info(
+            "windowed run: %d partitions, H=%g, sweeps/window=%d, coupling=%s",
+            len(names),
+            self.window,
+            self.window_sweeps,
+            "Jacobi" if jacobi else "GaussSeidel",
+        )
 
         # snapshot original x0 so we (a) start window 0 from it and (b) leave
         # the user's blocks untouched afterwards
-        orig = {n: {blk: blk.x0.copy()
-                    for blk in self.dsys.partitions[n].blocks if blk.has_states}
-                for n in names}
-        carried = {n: None for n in names}     # None -> use original x0
+        orig = {
+            n: {
+                blk: blk.x0.copy()
+                for blk in self.dsys.partitions[n].blocks
+                if blk.has_states
+            }
+            for n in names
+        }
+        carried = {n: None for n in names}  # None -> use original x0
         t_chunks = {n: [] for n in names}
         y_chunks = {n: [] for n in names}
 
@@ -445,11 +492,10 @@ class DistributedSimulator:
                 for _ in range(self.window_sweeps):
                     for name in names:
                         self._restore_state(name, carried[name], orig)
-                        results[name] = self._sims[name].run(t, t_end,
-                                                             dt_max=dt_max)
-                        if not jacobi:               # Gauss-Seidel: refresh now
+                        results[name] = self._sims[name].run(t, t_end, dt_max=dt_max)
+                        if not jacobi:  # Gauss-Seidel: refresh now
                             self._refresh_boundaries_from(name, results)
-                    if jacobi:                       # Jacobi: refresh after all
+                    if jacobi:  # Jacobi: refresh after all
                         for name in names:
                             self._refresh_boundaries_from(name, results)
                     total_sweeps += 1
@@ -458,8 +504,7 @@ class DistributedSimulator:
                     prev_bsnap = bsnap
                     if win_res < self.tol:
                         break
-                worst_res = max(worst_res,
-                                win_res if np.isfinite(win_res) else 0.0)
+                worst_res = max(worst_res, win_res if np.isfinite(win_res) else 0.0)
 
                 # commit the window: carry final state, append (trim overlap)
                 for name in names:
@@ -467,22 +512,26 @@ class DistributedSimulator:
                         carried[name] = self._cap[name].last_y.copy()
                     rt, ry = results[name].t, results[name].y
                     if not first and rt.size:
-                        rt, ry = rt[1:], ry[:, 1:]      # drop duplicate joint
+                        rt, ry = rt[1:], ry[:, 1:]  # drop duplicate joint
                     t_chunks[name].append(rt)
                     y_chunks[name].append(ry)
                 first = False
                 t = t_end
         finally:
-            for name in names:                          # leave x0 untouched
+            for name in names:  # leave x0 untouched
                 self._restore_state(name, None, orig)
 
         merged = {}
         for name, sysm in self.dsys.partitions.items():
             t_all = np.concatenate(t_chunks[name])
             y_all = np.hstack(y_chunks[name])
-            merged[name] = SimulationResult(t_all, y_all, sysm,
-                                            events=[], channels=None)
-        log.info("windowed done: %d windows, %d total sweeps, "
-                 "worst window residual %.2e",
-                 sum(1 for _ in t_chunks[names[0]]), total_sweeps, worst_res)
+            merged[name] = SimulationResult(
+                t_all, y_all, sysm, events=[], channels=None
+            )
+        log.info(
+            "windowed done: %d windows, %d total sweeps, worst window residual %.2e",
+            sum(1 for _ in t_chunks[names[0]]),
+            total_sweeps,
+            worst_res,
+        )
         return DistributedResult(merged, total_sweeps, worst_res, self.tol)

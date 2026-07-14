@@ -1,7 +1,18 @@
 import pytest
 import numpy as np
-from khimsim import (System, Simulator, Block, Integrator, Gain, Sum,
-                     Constant, trim, steady_state, linearize, sensitivity)
+from khimsim import (
+    System,
+    Block,
+    Integrator,
+    Gain,
+    Sum,
+    Constant,
+    trim,
+    steady_state,
+    linearize,
+    sensitivity,
+)
+
 
 def test_serialization():
     sys = System()
@@ -10,7 +21,7 @@ def test_serialization():
     sys.add(gain)
     sys.add(c)
     c[0] >> gain[0]
-    
+
     config = sys.to_dict()
     assert len(config["blocks"]) == 2
     assert config["blocks"][0]["name"] == "g"
@@ -25,41 +36,37 @@ def test_trim_and_linearize():
     u_block = Constant(value=0.0, name="u")  # Unconnected input port will be overridden
     sum_blk = Sum(signs="+-", name="sum")
     intg = Integrator(initial_value=0.0, name="intg")
-    
+
     sys.add(u_block)
     sys.add(sum_blk)
     sys.add(intg)
-    
-    u_block[0] >> sum_blk[0]   # sum port 0 is u
-    intg[0] >> sum_blk[1]      # sum port 1 is -x (feedback)
-    sum_blk[0] >> intg[0]      # dx/dt = u - x
-    
+
+    u_block[0] >> sum_blk[0]  # sum port 0 is u
+    intg[0] >> sum_blk[1]  # sum port 1 is -x (feedback)
+    sum_blk[0] >> intg[0]  # dx/dt = u - x
+
     # We want to trim with:
     # - Free input: u_block output port index 0 (value of the Constant source)
     # - Guess: x = 0.0, u = 0.0
     # - Target output: x (intg output) == 1.5
-    
+
     x_trim, u_trim = trim(
         system=sys,
         x_guess=np.array([0.0]),
         inputs=[(u_block, 0)],
         u_guess=np.array([0.0]),
-        y_targets=[(intg, 0, 1.5)]
+        y_targets=[(intg, 0, 1.5)],
     )
-    
+
     # At steady state dx/dt = u - x = 0 => x == u. Since target x == 1.5, u must be 1.5
     assert np.allclose(x_trim, [1.5], rtol=1e-3, atol=1e-3)
     assert np.allclose(u_trim, [1.5], rtol=1e-3, atol=1e-3)
-    
+
     # Linearize around trimmed point
     A, B, C, D = linearize(
-        system=sys,
-        x0=x_trim,
-        inputs=[(u_block, 0)],
-        u0=u_trim,
-        outputs=[(intg, 0)]
+        system=sys, x0=x_trim, inputs=[(u_block, 0)], u0=u_trim, outputs=[(intg, 0)]
     )
-    
+
     # dx/dt = u - x => A = -1.0, B = 1.0, C = 1.0, D = 0.0
     assert np.allclose(A, [[-1.0]], rtol=1e-3, atol=1e-3)
     assert np.allclose(B, [[1.0]], rtol=1e-3, atol=1e-3)
@@ -75,9 +82,9 @@ G_L, C_DAMP = 9.81 / 0.5, 0.4
 
 class _Pendulum(Block):
     """dth = w; dw = -(g/L) sin(th) - c w + u"""
+
     def __init__(self):
-        super().__init__(num_inputs=1, num_outputs=2, num_states=2,
-                         name="pend")
+        super().__init__(num_inputs=1, num_outputs=2, num_states=2, name="pend")
         self.x0 = np.zeros(2)
 
     def derivative(self, t, x, u):
@@ -98,9 +105,13 @@ def _pendulum_system():
 def test_trim_pendulum_exact():
     sys, torque, pend = _pendulum_system()
     theta = np.pi / 4
-    x_trim, u_trim = trim(sys, x_guess=np.array([0.5, 0.1]),
-                          inputs=[(torque, 0)], u_guess=np.array([1.0]),
-                          y_targets=[(pend, 0, theta)])
+    x_trim, u_trim = trim(
+        sys,
+        x_guess=np.array([0.5, 0.1]),
+        inputs=[(torque, 0)],
+        u_guess=np.array([1.0]),
+        y_targets=[(pend, 0, theta)],
+    )
     # least-squares trim is exact, not penalty-limited
     assert abs(x_trim[0] - theta) < 1e-9
     assert abs(x_trim[1]) < 1e-9
@@ -136,9 +147,13 @@ def test_linearize_pendulum_analytic_jacobian():
     sys, torque, pend = _pendulum_system()
     theta = np.pi / 4
     u_eq = G_L * np.sin(theta)
-    A, B, C, D = linearize(sys, x0=np.array([theta, 0.0]),
-                           inputs=[(torque, 0)], u0=np.array([u_eq]),
-                           outputs=[(pend, 0), (pend, 1)])
+    A, B, C, D = linearize(
+        sys,
+        x0=np.array([theta, 0.0]),
+        inputs=[(torque, 0)],
+        u0=np.array([u_eq]),
+        outputs=[(pend, 0), (pend, 1)],
+    )
     A_exact = np.array([[0.0, 1.0], [-G_L * np.cos(theta), -C_DAMP]])
     assert np.max(np.abs(A - A_exact)) < 1e-6
     assert np.max(np.abs(B - [[0.0], [1.0]])) < 1e-6
@@ -151,6 +166,7 @@ def test_linearize_pendulum_analytic_jacobian():
 # ==============================================================================
 class _Decay(Block):
     """dx/dt = -k x, x(0) = 1  =>  x = e^(-k t), dx/dk = -t e^(-k t)"""
+
     def __init__(self, k):
         self.k = k
         super().__init__(num_outputs=1, num_states=1, name="decay")
@@ -172,8 +188,9 @@ def test_sensitivity_analytic():
         return sys
 
     k0, a0 = 1.3, 2.0
-    sres = sensitivity(factory, {"k": k0, "a": a0},
-                       t_final=3.0, dt_max=0.01, record=["scaled"])
+    sres = sensitivity(
+        factory, {"k": k0, "a": a0}, t_final=3.0, dt_max=0.01, record=["scaled"]
+    )
 
     # y = a e^(-k t):  dy/dk = -a t e^(-k t),  dy/da = e^(-k t)
     t = sres.t

@@ -2,13 +2,26 @@ import numpy as np
 import scipy.signal
 from .core import Block
 
-__all__ = ['Derivative', 'Integrator', 'IntegratorLimited', 'PIDController', 'SecondOrderIntegrator', 'SecondOrderIntegratorLimited', 'StateSpace', 'TransferFunction', 'TransportDelay', 'ZeroPole']
+__all__ = [
+    "Derivative",
+    "Integrator",
+    "IntegratorLimited",
+    "PIDController",
+    "SecondOrderIntegrator",
+    "SecondOrderIntegratorLimited",
+    "StateSpace",
+    "TransferFunction",
+    "TransportDelay",
+    "ZeroPole",
+]
+
 
 class Derivative(Block):
     """
     Approximates the derivative of the input signal using a first-order filter.
     G(s) = s / (tau * s + 1)
     """
+
     def __init__(self, tau=0.01, initial_value=0.0, name=None):
         self.tau = tau
         super().__init__(
@@ -35,6 +48,7 @@ class Integrator(Block):
     Integrator block.
     y = integral(u) dt
     """
+
     def __init__(self, initial_value=0.0, name=None):
         self.initial_value = np.atleast_1d(initial_value).astype(float)
         n = len(self.initial_value)
@@ -61,17 +75,18 @@ class IntegratorLimited(Block):
     Integrator block with saturation limits on the state and output.
     Prevents windup by zeroing out the derivative when pushing against the limits.
     """
+
     def __init__(self, initial_value=0.0, limit_min=-1.0, limit_max=1.0, name=None):
         self.initial_value = np.atleast_1d(initial_value).astype(float)
         self.limit_min = np.atleast_1d(limit_min).astype(float)
         self.limit_max = np.atleast_1d(limit_max).astype(float)
         n = len(self.initial_value)
-        
+
         if len(self.limit_min) == 1 and n > 1:
             self.limit_min = np.repeat(self.limit_min, n)
         if len(self.limit_max) == 1 and n > 1:
             self.limit_max = np.repeat(self.limit_max, n)
-            
+
         super().__init__(
             num_inputs=n,
             num_outputs=n,
@@ -101,7 +116,10 @@ class PIDController(Block):
     Continuous PID controller with a first-order filtered derivative term.
     G(s) = Kp + Ki/s + (Kd * s) / (tau * s + 1)
     """
-    def __init__(self, Kp=1.0, Ki=0.0, Kd=0.0, tau=0.01, initial_value_int=0.0, name=None):
+
+    def __init__(
+        self, Kp=1.0, Ki=0.0, Kd=0.0, tau=0.01, initial_value_int=0.0, name=None
+    ):
         self.Kp = Kp
         self.Ki = Ki
         self.Kd = Kd
@@ -119,8 +137,8 @@ class PIDController(Block):
 
     def derivative(self, t, x, u):
         dx = np.zeros(2)
-        dx[0] = u[0]                                   # Integral of error
-        dx[1] = -1.0 / self.tau * x[1] + u[0]          # Derivative filter state
+        dx[0] = u[0]  # Integral of error
+        dx[1] = -1.0 / self.tau * x[1] + u[0]  # Derivative filter state
         return dx
 
     def output(self, t, x, u):
@@ -133,6 +151,7 @@ class SecondOrderIntegrator(Block):
     Second-order integrator: y = double_integral(u) dt^2
     Outputs both position and velocity.
     """
+
     def __init__(self, initial_position=0.0, initial_velocity=0.0, name=None):
         self.initial_position = float(initial_position)
         self.initial_velocity = float(initial_velocity)
@@ -159,7 +178,15 @@ class SecondOrderIntegratorLimited(Block):
     Second-order integrator with saturation limits on the position state.
     Clamps both position and velocity to zero when hitting a limit.
     """
-    def __init__(self, initial_position=0.0, initial_velocity=0.0, limit_min=-1.0, limit_max=1.0, name=None):
+
+    def __init__(
+        self,
+        initial_position=0.0,
+        initial_velocity=0.0,
+        limit_min=-1.0,
+        limit_max=1.0,
+        name=None,
+    ):
         self.initial_position = float(initial_position)
         self.initial_velocity = float(initial_velocity)
         self.limit_min = float(limit_min)
@@ -173,16 +200,18 @@ class SecondOrderIntegratorLimited(Block):
             outputs=[("pos", None), ("vel", None)],
             states=[("pos", None), ("vel", None)],
         )
-        self.x0 = np.array([
-            np.clip(self.initial_position, self.limit_min, self.limit_max),
-            self.initial_velocity
-        ])
+        self.x0 = np.array(
+            [
+                np.clip(self.initial_position, self.limit_min, self.limit_max),
+                self.initial_velocity,
+            ]
+        )
 
     def derivative(self, t, x, u):
         dx = np.zeros(2)
         dx[0] = x[1]
         dx[1] = u[0]
-        
+
         if x[0] >= self.limit_max:
             if x[1] > 0:
                 dx[0] = 0.0
@@ -199,7 +228,12 @@ class SecondOrderIntegratorLimited(Block):
 
     def output(self, t, x):
         pos = np.clip(x[0], self.limit_min, self.limit_max)
-        vel = 0.0 if (x[0] >= self.limit_max and x[1] > 0) or (x[0] <= self.limit_min and x[1] < 0) else x[1]
+        vel = (
+            0.0
+            if (x[0] >= self.limit_max and x[1] > 0)
+            or (x[0] <= self.limit_min and x[1] < 0)
+            else x[1]
+        )
         return np.array([pos, vel])
 
 
@@ -209,20 +243,21 @@ class StateSpace(Block):
     dx/dt = A*x + B*u
     y     = C*x + D*u
     """
+
     def __init__(self, A, B, C, D=None, x0=None, name=None):
         self.A = np.atleast_2d(A).astype(float)
         self.B = np.atleast_2d(B).astype(float)
         self.C = np.atleast_2d(C).astype(float)
-        
+
         n_states = self.A.shape[0]
         n_inputs = self.B.shape[1]
         n_outputs = self.C.shape[0]
-        
+
         if D is None:
             self.D = np.zeros((n_outputs, n_inputs), dtype=float)
         else:
             self.D = np.atleast_2d(D).astype(float)
-        
+
         super().__init__(
             num_inputs=n_inputs,
             num_outputs=n_outputs,
@@ -250,6 +285,7 @@ class TransferFunction(StateSpace):
     Linear Transfer Function block.
     G(s) = num(s) / den(s)
     """
+
     def __init__(self, num, den, x0=None, name=None):
         A, B, C, D = scipy.signal.tf2ss(num, den)
         super().__init__(A, B, C, D, x0=x0, name=name)
@@ -260,6 +296,7 @@ class ZeroPole(StateSpace):
     Linear Zero-Pole-Gain block.
     G(s) = K * prod(s - z) / prod(s - p)
     """
+
     def __init__(self, zeros, poles, gain, x0=None, name=None):
         A, B, C, D = scipy.signal.zpk2ss(zeros, poles, gain)
         super().__init__(A, B, C, D, x0=x0, name=name)
@@ -271,10 +308,11 @@ class TransportDelay(Block):
     y(t) = u(t - delay_time)
     Uses linear interpolation over history.
     """
+
     def __init__(self, delay_time=1.0, initial_value=0.0, name=None):
         self.delay_time = delay_time
         self.initial_value = np.atleast_1d(initial_value).astype(float)
-        
+
         super().__init__(
             num_inputs=len(self.initial_value),
             num_outputs=len(self.initial_value),
@@ -295,30 +333,30 @@ class TransportDelay(Block):
         while self.history_t and self.history_t[-1] > t:
             self.history_t.pop()
             self.history_u.pop()
-            
+
         # 2. Append current point
         self.history_t.append(t)
         self.history_u.append(np.copy(u))
-        
+
         # 3. Find delayed value
         t_target = t - self.delay_time
         if t_target <= self.history_t[0]:
             return np.copy(self.initial_value)
-            
+
         idx = np.searchsorted(self.history_t, t_target)
         t0 = self.history_t[idx - 1]
         t1 = self.history_t[idx]
         u0 = self.history_u[idx - 1]
         u1 = self.history_u[idx]
-        
+
         fraction = (t_target - t0) / (t1 - t0) if t1 != t0 else 0.0
         y = u0 + fraction * (u1 - u0)
-        
+
         # 4. Prune old history
         while len(self.history_t) > 2 and self.history_t[1] < t_target:
             self.history_t.pop(0)
             self.history_u.pop(0)
-            
+
         return y
 
     @property

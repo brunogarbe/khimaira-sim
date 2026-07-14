@@ -36,11 +36,11 @@ Example 12 -- Scheduled test sequence via ListClock
 
     Asserted pointwise, plus the early-stop time t_end = 6 (not 10).
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import (System, Simulator, Constant, Integrator, ListClock,
-                     StopSimulation)
+from khimsim import System, Simulator, Constant, Integrator, ListClock, StopSimulation
 from khimsim.auxiliar import check_signal_similarity
 
 
@@ -62,11 +62,13 @@ def create_system_and_simulate(show_plot=False):
     seq = ListClock(name="sequence")
     for t_i, v_i in SCHEDULE:
         # default-arg trick captures v_i by value, not by reference
-        seq.at(t_i, lambda t, v=v_i: setattr(source, "value",
-                                             np.array([v], dtype=float)))
+        seq.at(
+            t_i, lambda t, v=v_i: setattr(source, "value", np.array([v], dtype=float))
+        )
 
     def stop(t):
         raise StopSimulation
+
     seq.at(T_STOP, stop)
 
     sys.add_clock(seq)
@@ -81,7 +83,7 @@ def create_system_and_simulate(show_plot=False):
 
     # ---- piecewise-linear analytic integral --------------------------------
     times = [s[0] for s in SCHEDULE] + [T_STOP]
-    values = [0.0] + [s[1] for s in SCHEDULE]      # value active BEFORE each time
+    values = [0.0] + [s[1] for s in SCHEDULE]  # value active BEFORE each time
     breaks = [0.0] + times
 
     def y_exact_fn(tq):
@@ -91,9 +93,10 @@ def create_system_and_simulate(show_plot=False):
         return acc
 
     y_exact = np.array([y_exact_fn(tq) for tq in t])
-    
-    assert check_signal_similarity(t, y_sim, t, y_exact, atol=1e-8), \
-            "integrator output deviates from analytic piecewise-linear integral"
+
+    assert check_signal_similarity(t, y_sim, t, y_exact, atol=1e-8), (
+        "integrator output deviates from analytic piecewise-linear integral"
+    )
 
     # each scheduled instant appears exactly in the time grid (region split)
     for t_i, _ in SCHEDULE:
@@ -109,6 +112,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(t, y_sim, y_exact, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -120,8 +124,10 @@ def _plot(t, y_sim, y_exact, show_plot=False):
     for t_i, _ in SCHEDULE:
         plt.axvline(t_i, color="0.8", lw=1)
     plt.axvline(T_STOP, color="r", ls=":", lw=1, label="StopSimulation")
-    plt.xlabel("t [s]"); plt.legend(); plt.title("Scheduled sequence via ListClock")
-    
+    plt.xlabel("t [s]")
+    plt.legend()
+    plt.title("Scheduled sequence via ListClock")
+
     if show_plot:
         plt.show()
     else:

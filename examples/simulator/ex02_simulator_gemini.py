@@ -20,6 +20,7 @@ Example -- SimulatorGemini: simulation without scipy
 # HOW IT IS SOLVED
     sim = SimulatorGemini(sys)
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
@@ -32,12 +33,22 @@ from khimsim.auxiliar import check_signal_similarity
 # --------------------------------------------------------------------------
 WN, ZETA, X0 = 2.0, 0.1, 1.0
 
+
 def build_oscillator():
-    A = [[0.0, 1.0], [-WN**2, -2 * ZETA * WN]]
+    A = [[0.0, 1.0], [-(WN**2), -2 * ZETA * WN]]
     sys = System()
-    osc = sys.add(StateSpace(A, [[0.0], [0.0]], [[1.0, 0.0], [0.0, 1.0]],
-                             [[0.0], [0.0]], x0=[X0, 0.0], name="osc"))
+    osc = sys.add(
+        StateSpace(
+            A,
+            [[0.0], [0.0]],
+            [[1.0, 0.0], [0.0, 1.0]],
+            [[0.0], [0.0]],
+            x0=[X0, 0.0],
+            name="osc",
+        )
+    )
     return sys, osc
+
 
 def oscillator_exact(t):
     wd = WN * np.sqrt(1 - ZETA**2)
@@ -51,8 +62,12 @@ def oscillator_exact(t):
 class Ball(Block):
     def __init__(self, h0=1.0, e=0.8, g=9.81):
         self.e, self.g, self.stopped = e, g, False
-        super().__init__(num_outputs=2, num_states=2, name="ball",
-                         outputs=[("height", "m"), ("velocity", "m/s")])
+        super().__init__(
+            num_outputs=2,
+            num_states=2,
+            name="ball",
+            outputs=[("height", "m"), ("velocity", "m/s")],
+        )
         self.x0 = np.array([h0, 0.0])
         self.add_event(self.hit, self.bounce, direction=+1, name="impact")
 
@@ -81,16 +96,18 @@ def create_system_and_simulate(show_plot=False):
     # ---- 1. Drop-in parity + analytic accuracy (adaptive RK45) -------------
     sys_c, osc_c = build_oscillator()
     res_c = SimulatorGemini(sys_c).run(0.0, 15.0, dt_max=0.02)
-    
-    assert check_signal_similarity(res_c.t, res_c[osc_c][0], res_c.t, oscillator_exact(res_c.t), atol=1e-6), \
-            "SimulatorGemini deviates from closed-form oscillator response"
+
+    assert check_signal_similarity(
+        res_c.t, res_c[osc_c][0], res_c.t, oscillator_exact(res_c.t), atol=1e-6
+    ), "SimulatorGemini deviates from closed-form oscillator response"
 
     sys_s, osc_s = build_oscillator()
     res_s = Simulator(sys_s).run(0.0, 15.0, dt_max=0.02)
     x_scipy = np.interp(res_c.t, res_s.t, res_s[osc_s][0])
-    
-    assert check_signal_similarity(res_c.t, res_c[osc_c][0], res_c.t, x_scipy, atol=1e-4), \
-            "SimulatorGemini deviates from scipy Simulator response"
+
+    assert check_signal_similarity(
+        res_c.t, res_c[osc_c][0], res_c.t, x_scipy, atol=1e-4
+    ), "SimulatorGemini deviates from scipy Simulator response"
 
     # ---- 2. Events: Bouncing ball ------------------------------------------
     h0, e, g, T = 1.0, 0.8, 9.81, 3.5
@@ -108,9 +125,10 @@ def create_system_and_simulate(show_plot=False):
         t_impacts.append(t_next)
 
     t_events = [te for te, blk, name in res_b.events if name == "impact"]
-    
-    assert check_signal_similarity(t_events, t_events, t_impacts, t_impacts, atol=1e-3), \
-            "ball impact times deviate from analytical schedule"
+
+    assert check_signal_similarity(
+        t_events, t_events, t_impacts, t_impacts, atol=1e-3
+    ), "ball impact times deviate from analytical schedule"
     assert np.min(res_b[ball][0]) > -1e-7
 
     _plot(res_b, ball, t_events, show_plot)
@@ -120,6 +138,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res_b, ball, t_events, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -129,13 +148,19 @@ def _plot(res_b, ball, t_events, show_plot=False):
 
     ax.plot(res_b.t, res_b[ball][0], "b-", label="Height")
     for te in t_events:
-        ax.axvline(te, color="r", linestyle="--", alpha=0.5, label="Impact Event" if te == t_events[0] else "")
+        ax.axvline(
+            te,
+            color="r",
+            linestyle="--",
+            alpha=0.5,
+            label="Impact Event" if te == t_events[0] else "",
+        )
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Height (m)")
     ax.set_title("SimulatorGemini: Hybrid Bouncing Ball Example")
     ax.grid(True, linestyle=":", alpha=0.6)
     ax.legend()
-    
+
     if show_plot:
         plt.show()
     else:

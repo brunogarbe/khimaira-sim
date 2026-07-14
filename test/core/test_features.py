@@ -1,12 +1,24 @@
 """Tests for lookup tables, feedback(), SubSystem, '>>' wiring,
 auto-discovery, expression wiring and SimulationResult."""
+
 import numpy as np
 import pytest
 
 from khimsim import (
-    System, SubSystem, Simulator, SimulationResult, PortRef,
-    Constant, Sine, Sum, Gain, Integrator, TransferFunction,
-    LookupTable1D, LookupTable2D, WiringError,
+    System,
+    SubSystem,
+    Simulator,
+    SimulationResult,
+    PortRef,
+    Constant,
+    Sine,
+    Sum,
+    Gain,
+    Integrator,
+    TransferFunction,
+    LookupTable1D,
+    LookupTable2D,
+    WiringError,
 )
 
 
@@ -17,23 +29,22 @@ def test_lookup_1d_interp_and_clip():
     lut = LookupTable1D([0.0, 1.0, 2.0], [0.0, 10.0, 15.0])
     assert np.allclose(lut.output(0, np.array([0.5])), [5.0])
     assert np.allclose(lut.output(0, np.array([1.5])), [12.5])
-    assert np.allclose(lut.output(0, np.array([1.0])), [10.0])   # exact node
-    assert np.allclose(lut.output(0, np.array([9.0])), [15.0])   # clip high
-    assert np.allclose(lut.output(0, np.array([-3.0])), [0.0])   # clip low
+    assert np.allclose(lut.output(0, np.array([1.0])), [10.0])  # exact node
+    assert np.allclose(lut.output(0, np.array([9.0])), [15.0])  # clip high
+    assert np.allclose(lut.output(0, np.array([-3.0])), [0.0])  # clip low
 
 
 def test_lookup_1d_linear_extrapolation():
-    lut = LookupTable1D([0.0, 1.0, 2.0], [0.0, 10.0, 15.0],
-                        extrapolation="linear")
-    assert np.allclose(lut.output(0, np.array([3.0])), [20.0])   # slope 5
-    assert np.allclose(lut.output(0, np.array([-1.0])), [-10.0]) # slope 10
+    lut = LookupTable1D([0.0, 1.0, 2.0], [0.0, 10.0, 15.0], extrapolation="linear")
+    assert np.allclose(lut.output(0, np.array([3.0])), [20.0])  # slope 5
+    assert np.allclose(lut.output(0, np.array([-1.0])), [-10.0])  # slope 10
 
 
 def test_lookup_1d_validation():
     with pytest.raises(ValueError):
-        LookupTable1D([0.0, 0.0, 1.0], [1, 2, 3])       # not increasing
+        LookupTable1D([0.0, 0.0, 1.0], [1, 2, 3])  # not increasing
     with pytest.raises(ValueError):
-        LookupTable1D([0.0, 1.0], [1, 2, 3])            # length mismatch
+        LookupTable1D([0.0, 1.0], [1, 2, 3])  # length mismatch
 
 
 def test_lookup_2d_bilinear():
@@ -43,7 +54,7 @@ def test_lookup_2d_bilinear():
     lut = LookupTable2D(x, y, table)
     assert np.allclose(lut.output(0, np.array([0.5, 0.5])), [1.5])
     assert np.allclose(lut.output(0, np.array([1.7, 0.3])), [3.7])
-    assert np.allclose(lut.output(0, np.array([5.0, 0.0])), [4.0])   # clip x->2
+    assert np.allclose(lut.output(0, np.array([5.0, 0.0])), [4.0])  # clip x->2
     lin = LookupTable2D(x, y, table, extrapolation="linear")
     assert np.allclose(lin.output(0, np.array([5.0, 0.0])), [10.0])  # extrapolate
 
@@ -65,7 +76,7 @@ def test_feedback_unity():
     sys = System()
     ref = sys.add(Constant(1.0, name="ref"))
     plant = Integrator(name="plant")
-    loop = sys.feedback(plant)                     # junction auto-created
+    loop = sys.feedback(plant)  # junction auto-created
     ref[0] >> loop.input
     res = Simulator(sys).run(0.0, 6.0, dt_max=0.01)
     assert np.max(np.abs(res[plant] - (1 - np.exp(-res.t)))) < 1e-6
@@ -104,7 +115,7 @@ def test_feedback_in_subsystem():
         def __init__(self, name=None):
             super().__init__(num_inputs=1, num_outputs=1, name=name)
             plant = Integrator()
-            loop = self.feedback(plant)            # inner junction
+            loop = self.feedback(plant)  # inner junction
             self.map_input(0, loop.junction, 0)
             self.map_output(0, plant, 0)
 
@@ -122,7 +133,7 @@ def test_feedback_in_subsystem():
 def test_connect_with_lists():
     sys = System()
     c = sys.add(Constant([1.0, 2.0, 3.0], name="c"))
-    g = sys.add(Gain([1.0, 2.0, 3.0], name="g"))     # element-wise vector gain
+    g = sys.add(Gain([1.0, 2.0, 3.0], name="g"))  # element-wise vector gain
     sys.connect(c, [0, 1, 2], g, [0, 1, 2])
     res = Simulator(sys).run(0.0, 1.0, dt_max=0.1)
     assert np.allclose(res[g][:, 0], [1.0, 4.0, 9.0])
@@ -132,13 +143,14 @@ def test_connect_broadcast_scalar_to_list():
     sys = System()
     src = sys.add(Constant(2.0, name="src"))
     add3 = sys.add(Sum(signs="+++", name="add3"))
-    sys.connect(src, 0, add3, [0, 1, 2])             # one output fans out
+    sys.connect(src, 0, add3, [0, 1, 2])  # one output fans out
     res = Simulator(sys).run(0.0, 1.0, dt_max=0.1)
     assert np.allclose(res[add3], 6.0)
 
 
 def test_connect_list_length_mismatch():
     from khimsim import WiringError as WE
+
     sys = System()
     c = sys.add(Constant([1.0, 2.0, 3.0], name="c"))
     g = sys.add(Gain([1.0, 1.0, 1.0], name="g"))
@@ -150,7 +162,7 @@ def test_slice_wiring():
     sys = System()
     c = sys.add(Constant([1.0, 2.0, 3.0], name="c"))
     g = sys.add(Gain([10.0, 10.0, 10.0], name="g"))
-    c[0:3] >> g[0:3]                                  # pairwise slice wiring
+    c[0:3] >> g[0:3]  # pairwise slice wiring
     res = Simulator(sys).run(0.0, 1.0, dt_max=0.1)
     assert np.allclose(res[g][:, 0], [10.0, 20.0, 30.0])
 
@@ -159,13 +171,14 @@ def test_slice_broadcast_source():
     sys = System()
     src = sys.add(Constant(2.0, name="src"))
     add3 = sys.add(Sum(signs="+++", name="add3"))
-    src[0] >> add3[0:3]                               # fan one source out
+    src[0] >> add3[0:3]  # fan one source out
     res = Simulator(sys).run(0.0, 1.0, dt_max=0.1)
     assert np.allclose(res[add3], 6.0)
 
 
 def test_slice_length_mismatch():
     from khimsim import WiringError as WE
+
     c = Constant([1.0, 2.0, 3.0])
     g = Gain([1.0, 1.0, 1.0])
     with pytest.raises(WE):
@@ -176,7 +189,7 @@ def test_list_indexing_returns_bundle():
     sys = System()
     c = sys.add(Constant([1.0, 2.0, 3.0], name="c"))
     g = sys.add(Gain([1.0, 1.0, 1.0], name="g"))
-    c[[0, 2]] >> g[[2, 0]]                            # arbitrary index lists
+    c[[0, 2]] >> g[[2, 0]]  # arbitrary index lists
     res = Simulator(sys).run(0.0, 1.0, dt_max=0.1)
     assert np.allclose(res[g][:, 0], [3.0, 0.0, 1.0])
 
@@ -197,7 +210,7 @@ def test_rshift_getitem_closed_loop():
     err[0] >> g[0]
     g[0] >> plant[0]
     res = Simulator(sys).run(0.0, 2.0, dt_max=0.01)
-    assert all(b in sys.blocks for b in (err, g, plant))     # discovered
+    assert all(b in sys.blocks for b in (err, g, plant))  # discovered
     assert np.max(np.abs(res[plant] - (1 - np.exp(-4 * res.t)))) < 1e-6
 
 
@@ -205,7 +218,7 @@ def test_named_port_wiring():
     sys = System()
     sine = sys.add(Sine(amplitude=1.0, frequency=1.0, name="src"))
     integ = Integrator(name="i")
-    sine.y >> integ.u0                     # Sine names its output 'y'
+    sine.y >> integ.u0  # Sine names its output 'y'
     res = Simulator(sys).run(0.0, 3.0, dt_max=0.01)
     assert np.max(np.abs(res["i"] - (1 - np.cos(res.t)))) < 1e-6
 
@@ -214,7 +227,7 @@ def test_rshift_on_block_defaults_to_port0():
     sys = System()
     sine = sys.add(Sine(amplitude=1.0, frequency=1.0, name="src"))
     integ = Integrator(name="i")
-    sine >> integ                          # block >> block == [0] >> [0]
+    sine >> integ  # block >> block == [0] >> [0]
     res = Simulator(sys).run(0.0, 2.0, dt_max=0.01)
     assert np.max(np.abs(res[integ] - (1 - np.cos(res.t)))) < 1e-6
 
@@ -233,8 +246,8 @@ def test_explicit_connect_still_works_alongside_rshift():
     a = sys.add(Constant(2.0, name="a"))
     g1 = sys.add(Gain(3.0, name="g1"))
     g2 = Gain(5.0, name="g2")
-    sys.connect(a, 0, g1, 0)               # classic API
-    g1[0] >> g2[0]                          # new API, mixed freely
+    sys.connect(a, 0, g1, 0)  # classic API
+    g1[0] >> g2[0]  # new API, mixed freely
     res = Simulator(sys).run(0.0, 1.0, dt_max=0.1)
     assert np.allclose(res[g2], 30.0)
 
@@ -277,6 +290,7 @@ def test_expression_with_scalar_offset():
 # ==============================================================================
 class _Stage(SubSystem):
     """gain 2 into a first-order lag (tau = 0.5, unity DC gain)."""
+
     def __init__(self, name=None):
         super().__init__(num_inputs=1, num_outputs=1, name=name)
         g = self.add(Gain(2.0))
@@ -299,9 +313,9 @@ def test_subsystem_reuse_two_instances():
     res = Simulator(sys).run(0.0, 6.0, dt_max=0.01)
     tau = 0.5
     y_exact = 4.0 * (1 - np.exp(-res.t / tau) * (1 + res.t / tau))
-    assert np.max(np.abs(res[s2] - y_exact)) < 1e-6      # lookup via the sub
-    assert np.max(np.abs(res["s2"] - y_exact)) < 1e-6    # ... or by name
-    assert s1 not in sys.blocks                          # flattened away
+    assert np.max(np.abs(res[s2] - y_exact)) < 1e-6  # lookup via the sub
+    assert np.max(np.abs(res["s2"] - y_exact)) < 1e-6  # ... or by name
+    assert s1 not in sys.blocks  # flattened away
 
 
 def test_subsystem_nested():
@@ -370,6 +384,7 @@ def test_result_lookups():
 
 def test_result_multi_output_block_is_2d():
     from khimsim import SecondOrderIntegrator
+
     sys = System()
     src = sys.add(Constant(1.0, name="src"))
     soi = sys.add(SecondOrderIntegrator(name="soi"))
@@ -377,12 +392,12 @@ def test_result_multi_output_block_is_2d():
     res = Simulator(sys).run(0.0, 1.0, dt_max=0.01)
     data = res[soi]
     assert data.shape == (2, len(res.t))
-    assert np.max(np.abs(data[0] - 0.5 * res.t**2)) < 1e-6   # position
-    assert np.max(np.abs(data[1] - res.t)) < 1e-6            # velocity
+    assert np.max(np.abs(data[0] - 0.5 * res.t**2)) < 1e-6  # position
+    assert np.max(np.abs(data[1] - res.t)) < 1e-6  # velocity
 
 
 def test_result_to_pandas():
-    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pandas")
     sys, sine, integ, res = _small_run()
     df = res.to_pandas()
     assert list(df.columns) == ["src.y", "i.y0"]
@@ -402,11 +417,11 @@ def test_selective_recording():
     sim = Simulator(sys)
 
     res = sim.run(0.0, 2.0, dt_max=0.01, record=[integ])
-    assert res.y.shape[0] == 1                       # only 1 channel stored
+    assert res.y.shape[0] == 1  # only 1 channel stored
     assert res.labels == ["i.y0"]
     assert np.max(np.abs(res[integ] - (1 - np.cos(res.t)))) < 1e-6
     with pytest.raises(KeyError):
-        res[sine]                                     # not recorded
+        res[sine]  # not recorded
 
     # by port ref and by name string, order preserved
     res2 = sim.run(0.0, 1.0, dt_max=0.01, record=[integ[0], "src"])
@@ -451,6 +466,7 @@ def test_result_to_csv(tmp_path):
 
 def test_result_to_dict_and_json(tmp_path):
     import json
+
     sys, sine, integ, res = _small_run()
     d = res.to_dict()
     assert set(d) == {"t", "signals", "events"}
@@ -467,7 +483,7 @@ def test_result_to_dict_and_json(tmp_path):
 
 
 def test_result_to_xarray():
-    xr = pytest.importorskip("xarray")
+    pytest.importorskip("xarray")
     sys, sine, integ, res = _small_run()
     ds = res.to_xarray()
     assert "i.y0" in ds and "src.y" in ds
@@ -491,12 +507,12 @@ def test_result_plot_matplotlib():
     matplotlib = pytest.importorskip("matplotlib")
     matplotlib.use("Agg")
     sys, sine, integ, res = _small_run()
-    ax = res.plot()                                   # all channels
+    ax = res.plot()  # all channels
     assert len(ax.get_lines()) == len(res.labels)
-    ax2 = res.plot(integ)                             # one block
+    ax2 = res.plot(integ)  # one block
     assert len(ax2.get_lines()) == 1
     assert ax2.get_lines()[0].get_label() == "i.y0"
-    ax3 = res.plot("src", integ[0], ax=ax2)           # mixed keys, reuse axes
+    ax3 = res.plot("src", integ[0], ax=ax2)  # mixed keys, reuse axes
     assert ax3 is ax2 and len(ax2.get_lines()) == 3
 
 
@@ -512,4 +528,5 @@ def test_result_plot_plotly():
 
 def test_simulator_result_alias():
     from khimsim import SimulatorResult
+
     assert SimulatorResult is SimulationResult

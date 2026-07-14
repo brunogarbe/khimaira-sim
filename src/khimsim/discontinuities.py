@@ -1,7 +1,15 @@
 import numpy as np
 from .core import Block, PeriodicClock
 
-__all__ = ['CoulombAndViscousFriction', 'CoulombViscousFriction', 'DeadZone', 'PWM', 'Relay', 'Saturation']
+__all__ = [
+    "CoulombAndViscousFriction",
+    "CoulombViscousFriction",
+    "DeadZone",
+    "PWM",
+    "Relay",
+    "Saturation",
+]
+
 
 class PWM(Block):
     """
@@ -27,6 +35,7 @@ class PWM(Block):
     via its hysteresis band) instead of by value keeps the event silent
     for the remainder of the period.
     """
+
     def __init__(self, period=1.0, amplitude=1.0, name=None):
         self.period = period
         self.amplitude = amplitude
@@ -37,7 +46,9 @@ class PWM(Block):
             inputs=[("duty_cycle", None)],
             outputs=[("y", None)],
         )
-        self.clock = PeriodicClock(period=self.period, start=0.0, name=f"{self.name}_clock")
+        self.clock = PeriodicClock(
+            period=self.period, start=0.0, name=f"{self.name}_clock"
+        )
         self.clock.bind(self)
         self._armed = True
         self.add_event(self.falling_event, self.falling_handler, direction=+1)
@@ -47,7 +58,9 @@ class PWM(Block):
         self._armed = True
 
     def update(self, t):
-        self._armed = True  # rising edge: re-arm the falling-edge detector for the new period
+        self._armed = (
+            True  # rising edge: re-arm the falling-edge detector for the new period
+        )
 
     def falling_event(self, t, u):
         if not self._armed:
@@ -76,13 +89,22 @@ class Relay(Block):
     committed exclusively by the event handler -- output() never resolves
     the thresholds itself (see the comment in output()).
     """
-    def __init__(self, switch_on=0.5, switch_off=-0.5, on_output=1.0, off_output=0.0, initial_state=False, name=None):
+
+    def __init__(
+        self,
+        switch_on=0.5,
+        switch_off=-0.5,
+        on_output=1.0,
+        off_output=0.0,
+        initial_state=False,
+        name=None,
+    ):
         self.switch_on = switch_on
         self.switch_off = switch_off
         self.on_output = on_output
         self.off_output = off_output
         self.initial_state = bool(initial_state)
-        
+
         super().__init__(
             num_inputs=1,
             num_outputs=1,
@@ -90,7 +112,7 @@ class Relay(Block):
             inputs=[("u", None)],
             outputs=[("y", None)],
         )
-        
+
         self.current_state = self.initial_state
         # Register zero-crossing events:
         # Fired when crossing switch_on (rising/both) or switch_off (falling/both)
@@ -135,6 +157,7 @@ class Saturation(Block):
     """
     Saturation block. Clamps the input to lower and upper limits.
     """
+
     def __init__(self, limit_min=-0.5, limit_max=0.5, name=None):
         self.limit_min = limit_min
         self.limit_max = limit_max
@@ -154,6 +177,7 @@ class DeadZone(Block):
     """
     Dead Zone block. Output is zero when input is within limits.
     """
+
     def __init__(self, limit_min=-0.5, limit_max=0.5, name=None):
         self.limit_min = limit_min
         self.limit_max = limit_max
@@ -202,6 +226,7 @@ class CoulombAndViscousFriction(Block):
     only introduces a numerically negligible (default 1e-9) delay in
     *when* a crossing is detected, not an error in the output value.
     """
+
     def __init__(self, coulomb=1.0, viscous=1.0, name=None, event_deadband=1e-9):
         self.coulomb = coulomb
         self.viscous = viscous
@@ -232,7 +257,10 @@ class CoulombAndViscousFriction(Block):
         return None
 
     def output(self, t, u):
-        return np.array([self.coulomb * np.sign(u[0]) + self.viscous * u[0]], dtype=float)
+        return np.array(
+            [self.coulomb * np.sign(u[0]) + self.viscous * u[0]], dtype=float
+        )
+
 
 # Alias for ease of import
 CoulombViscousFriction = CoulombAndViscousFriction

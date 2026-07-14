@@ -15,9 +15,12 @@ The layout engine automatically:
 import os
 from khimsim import System, Step, Sum, Gain, Integrator
 
+
 def main():
     # 1. Instantiate the blocks of a cascade feedback loop
-    outer_ref = Step(step_time=1.0, initial_value=0.0, step_value=2.0, name="OuterReference")
+    outer_ref = Step(
+        step_time=1.0, initial_value=0.0, step_value=2.0, name="OuterReference"
+    )
     outer_error = Sum(signs="+-", name="OuterError")
     outer_ctrl = Gain(K=2.0, name="OuterController")
 
@@ -70,9 +73,9 @@ def main():
         "colors": {
             "OuterController": "#10b981",  # Green
             "InnerController": "#06b6d4",  # Cyan
-            "PlantInner": "#8b5cf6",       # Violet
-            "PlantOuter": "#d946ef",       # Fuchsia
-        }
+            "PlantInner": "#8b5cf6",  # Violet
+            "PlantOuter": "#d946ef",  # Fuchsia
+        },
     }
     svg_content = sys.svg(outputs=[plant_outer], style=custom_style)
 
@@ -83,7 +86,10 @@ def main():
 
     print("Successfully generated block diagram!")
     print(f"Saved SVG output to: {os.path.abspath(output_filename)}")
-    print("Open this file in a web browser to view the clean, vector-based textbook layout.")
+    print(
+        "Open this file in a web browser to view the clean, vector-based textbook layout."
+    )
+
 
 if __name__ == "__main__":
     main()

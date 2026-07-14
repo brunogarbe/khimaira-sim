@@ -16,3 +16,6 @@ Makefile
 docs/
 make.bat
 ./source/
+examples/**/*.png
+*.svg
+*.pdf

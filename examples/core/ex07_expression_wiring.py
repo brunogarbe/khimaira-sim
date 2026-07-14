@@ -40,6 +40,7 @@ Example 22 -- Mathematical expressions in wires
     Asserted pointwise, plus a static expression check with scalars on
     both sides: 2 * (src + 1.5) = 7.
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
@@ -52,7 +53,7 @@ KP, KD = 4.0, 0.5
 def create_system_and_simulate(show_plot=False):
     sys = System()
     ref = sys.add(Constant(1.0, name="ref"))
-    plant = SecondOrderIntegrator(name="plant")     # outputs: pos, vel
+    plant = SecondOrderIntegrator(name="plant")  # outputs: pos, vel
 
     # ---- the control law, verbatim ------------------------------------------
     KP * (ref[0] - plant[0]) - KD * plant[1] >> plant[0]
@@ -63,9 +64,11 @@ def create_system_and_simulate(show_plot=False):
     x = res[plant[0]]
 
     # blocks the expression created (2 Sums, 2 Gains) were discovered:
-    n_auto = len(sys.blocks) - 2                    # minus ref and plant
-    print(f"expression auto-created {n_auto} blocks "
-          f"({[type(b).__name__ for b in sys.blocks]})")
+    n_auto = len(sys.blocks) - 2  # minus ref and plant
+    print(
+        f"expression auto-created {n_auto} blocks "
+        f"({[type(b).__name__ for b in sys.blocks]})"
+    )
     assert n_auto == 4
 
     # ---- exact second-order step response ----------------------------------
@@ -73,18 +76,18 @@ def create_system_and_simulate(show_plot=False):
     assert abs(poles[0] - poles[1]) > 1e-9
     x_exact = np.ones_like(res.t)
     for p in poles:
-        x_exact = x_exact + np.real(
-            KP / (p * (2 * p + KD)) * np.exp(p * res.t))
+        x_exact = x_exact + np.real(KP / (p * (2 * p + KD)) * np.exp(p * res.t))
 
-    assert check_signal_similarity(res.t, x, res.t, x_exact, atol=1e-6), \
-            "PD loop position output deviates from analytical result"
-    assert abs(x[-1] - 1.0) < 1e-3                  # Kp/(s=0 gain) tracks r
+    assert check_signal_similarity(res.t, x, res.t, x_exact, atol=1e-6), (
+        "PD loop position output deviates from analytical result"
+    )
+    assert abs(x[-1] - 1.0) < 1e-3  # Kp/(s=0 gain) tracks r
 
     # ---- scalars mix on either side -----------------------------------------
     sys2 = System()
     src = sys2.add(Constant(2.0, name="src"))
     probe = Gain(1.0, name="probe")
-    2.0 * (src[0] + 1.5) >> probe[0]                # (2 + 1.5) * 2 = 7
+    2.0 * (src[0] + 1.5) >> probe[0]  # (2 + 1.5) * 2 = 7
     res2 = Simulator(sys2).run(0.0, 1.0, dt_max=0.1)
     assert np.allclose(res2[probe], 7.0)
     print("static expression 2*(src + 1.5) evaluated to 7.0")
@@ -96,6 +99,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, x, x_exact, plant, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -106,9 +110,10 @@ def _plot(res, x, x_exact, plant, show_plot=False):
     plt.plot(res.t, x_exact, "k--", lw=1, label="analytic 2nd-order response")
     plt.plot(res.t, res[plant[1]], lw=0.8, label="velocity")
     plt.axhline(1.0, color="r", ls=":", lw=1)
-    plt.xlabel("t [s]"); plt.legend()
+    plt.xlabel("t [s]")
+    plt.legend()
     plt.title("Kp*(ref - x) - Kd*v  >>  plant  (one-line PD controller)")
-    
+
     if show_plot:
         plt.show()
     else:

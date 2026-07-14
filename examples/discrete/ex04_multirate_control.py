@@ -40,11 +40,11 @@ Example 13 -- Multi-rate digital control: fast inner loop, slow outer loop
     tick. This 6-line replica reproduces the hybrid trajectory to solver
     precision and is asserted at every fast tick, plus convergence p -> r.
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import (System, Simulator, Constant, Sum, Gain,
-                     ZeroOrderHolder, Integrator)
+from khimsim import System, Simulator, Constant, Sum, Gain, ZeroOrderHolder, Integrator
 from khimsim.auxiliar import check_signal_similarity
 
 
@@ -54,8 +54,8 @@ def out_idx(sys, blk, port=0):
 
 def create_system_and_simulate(show_plot=False):
     r = 1.0
-    H, h = 0.25, 0.05                  # slow (outer) and fast (inner) periods
-    ratio = int(round(H / h))          # 5 fast ticks per slow tick
+    H, h = 0.25, 0.05  # slow (outer) and fast (inner) periods
+    ratio = int(round(H / h))  # 5 fast ticks per slow tick
     Kp, Kv = 1.2, 4.0
     T_end = 10.0
 
@@ -64,11 +64,11 @@ def create_system_and_simulate(show_plot=False):
     # ---- outer (slow) loop: position error -> velocity command -------------
     err_p = sys.add(Sum(signs="+-", name="pos_error"))
     gain_p = sys.add(Gain(Kp, name="Kp_outer"))
-    zoh_slow = sys.add(ZeroOrderHolder(period=H, name="slow_hold"))   # added FIRST:
+    zoh_slow = sys.add(ZeroOrderHolder(period=H, name="slow_hold"))  # added FIRST:
     # ---- inner (fast) loop: velocity error -> acceleration ----------------
     err_v = sys.add(Sum(signs="+-", name="vel_error"))
     gain_v = sys.add(Gain(Kv, name="Kv_inner"))
-    zoh_fast = sys.add(ZeroOrderHolder(period=h, name="fast_hold"))   # ... so at
+    zoh_fast = sys.add(ZeroOrderHolder(period=h, name="fast_hold"))  # ... so at
     # coincident ticks the slow clock updates BEFORE the fast one, and the
     # inner loop samples the freshly computed velocity command.
     int_v = sys.add(Integrator(initial_value=0.0, name="velocity"))
@@ -97,20 +97,22 @@ def create_system_and_simulate(show_plot=False):
     vc = 0.0
     u_hist = np.zeros(n)
     for k in range(n):
-        if k % ratio == 0:                       # coincident tick: outer first
+        if k % ratio == 0:  # coincident tick: outer first
             vc = Kp * (r - p_ref[k])
-        u = Kv * (vc - v_ref[k])                 # then the fast inner sampler
+        u = Kv * (vc - v_ref[k])  # then the fast inner sampler
         v_ref[k + 1] = v_ref[k] + h * u
         p_ref[k + 1] = p_ref[k] + h * v_ref[k] + 0.5 * h * h * u
         u_hist[k] = u
 
     tk = h * np.arange(n + 1)
     idx = np.searchsorted(t, tk - 1e-9)
-    
-    assert check_signal_similarity(tk, v_sim_all[idx], tk, v_ref, atol=1e-6), \
-            "velocity deviates from the exact multi-rate recurrence"
-    assert check_signal_similarity(tk, p_sim_all[idx], tk, p_ref, atol=1e-6), \
-            "position deviates from the exact multi-rate recurrence"
+
+    assert check_signal_similarity(tk, v_sim_all[idx], tk, v_ref, atol=1e-6), (
+        "velocity deviates from the exact multi-rate recurrence"
+    )
+    assert check_signal_similarity(tk, p_sim_all[idx], tk, p_ref, atol=1e-6), (
+        "position deviates from the exact multi-rate recurrence"
+    )
 
     # ---- closed-loop convergence (type-1 loop: zero steady-state error) ----
     print(f"final position = {p_sim_all[-1]:.6f} (setpoint {r})")
@@ -123,6 +125,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, int_p, int_v, zoh_slow, r, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -131,12 +134,19 @@ def _plot(res, int_p, int_v, zoh_slow, r, show_plot=False):
     plt.figure()
     plt.plot(res.t, res[int_p], label="position (plant)")
     plt.plot(res.t, res[int_v], label="velocity (plant)")
-    plt.step(res.t, res[zoh_slow], where="post", color="0.6", lw=1,
-             label="velocity command (slow ZOH)")
+    plt.step(
+        res.t,
+        res[zoh_slow],
+        where="post",
+        color="0.6",
+        lw=1,
+        label="velocity command (slow ZOH)",
+    )
     plt.axhline(r, color="k", ls="--", lw=1)
-    plt.xlabel("t [s]"); plt.legend()
+    plt.xlabel("t [s]")
+    plt.legend()
     plt.title("Multi-rate cascade: 0.05 s inner loop, 0.25 s outer loop")
-    
+
     if show_plot:
         plt.show()
     else:

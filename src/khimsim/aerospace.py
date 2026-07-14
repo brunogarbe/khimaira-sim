@@ -1,7 +1,8 @@
 import numpy as np
 from .core import Block
 
-__all__ = ['RigidBody6DOF', 'StandardAtmosphere']
+__all__ = ["RigidBody6DOF", "StandardAtmosphere"]
+
 
 class StandardAtmosphere(Block):
     """
@@ -15,13 +16,14 @@ class StandardAtmosphere(Block):
       [2]: Density rho (kg/m^3)
       [3]: Speed of sound a (m/s)
     """
+
     def __init__(self, name=None):
         super().__init__(
             num_inputs=1,
             num_outputs=4,
             name=name,
             inputs=[("h", "m")],
-            outputs=[("T", "K"), ("P", "Pa"), ("rho", "kg/m^3"), ("a", "m/s")]
+            outputs=[("T", "K"), ("P", "Pa"), ("rho", "kg/m^3"), ("a", "m/s")],
         )
 
     def output(self, u):
@@ -32,8 +34,8 @@ class StandardAtmosphere(Block):
         g = 9.80665
         R = 287.05
         gamma = 1.4
-        L = 0.0065 # Lapse rate (K/m)
-        
+        L = 0.0065  # Lapse rate (K/m)
+
         # Simple Troposphere model (h < 11000m)
         if h < 11000.0:
             T = T0 - L * h
@@ -44,7 +46,7 @@ class StandardAtmosphere(Block):
             P11 = P0 * (1.0 - L * 11000.0 / T0) ** (g / (L * R))
             T = T11
             P = P11 * np.exp(-g * (h - 11000.0) / (R * T11))
-            
+
         rho = P / (R * T)
         a = np.sqrt(gamma * R * T)
         return np.array([T, P, rho, a])
@@ -67,6 +69,7 @@ class RigidBody6DOF(Block):
       [6:10] - Quaternion q_wxyz
       [10:13]- Angular rates omega_body (rad/s)
     """
+
     def __init__(self, mass=1.0, inertia=None, x0=None, name=None):
         self.mass = float(mass)
         if inertia is None:
@@ -74,71 +77,110 @@ class RigidBody6DOF(Block):
         else:
             self.I = np.asarray(inertia, dtype=float)
         self.I_inv = np.linalg.inv(self.I)
-        
+
         super().__init__(
             num_inputs=6,
             num_outputs=13,
             num_states=13,
             name=name,
-            inputs=[("Fx", "N"), ("Fy", "N"), ("Fz", "N"), ("Mx", "Nm"), ("My", "Nm"), ("Mz", "Nm")],
+            inputs=[
+                ("Fx", "N"),
+                ("Fy", "N"),
+                ("Fz", "N"),
+                ("Mx", "Nm"),
+                ("My", "Nm"),
+                ("Mz", "Nm"),
+            ],
             outputs=[
-                ("px", "m"), ("py", "m"), ("pz", "m"),
-                ("u", "m/s"), ("v", "m/s"), ("w", "m/s"),
-                ("q0", None), ("q1", None), ("q2", None), ("q3", None),
-                ("p", "rad/s"), ("q", "rad/s"), ("r", "rad/s")
+                ("px", "m"),
+                ("py", "m"),
+                ("pz", "m"),
+                ("u", "m/s"),
+                ("v", "m/s"),
+                ("w", "m/s"),
+                ("q0", None),
+                ("q1", None),
+                ("q2", None),
+                ("q3", None),
+                ("p", "rad/s"),
+                ("q", "rad/s"),
+                ("r", "rad/s"),
             ],
             states=[
-                ("px", "m"), ("py", "m"), ("pz", "m"),
-                ("u", "m/s"), ("v", "m/s"), ("w", "m/s"),
-                ("q0", None), ("q1", None), ("q2", None), ("q3", None),
-                ("p", "rad/s"), ("q", "rad/s"), ("r", "rad/s")
-            ]
+                ("px", "m"),
+                ("py", "m"),
+                ("pz", "m"),
+                ("u", "m/s"),
+                ("v", "m/s"),
+                ("w", "m/s"),
+                ("q0", None),
+                ("q1", None),
+                ("q2", None),
+                ("q3", None),
+                ("p", "rad/s"),
+                ("q", "rad/s"),
+                ("r", "rad/s"),
+            ],
         )
-        
+
         # Default state: [0,0,0,  0,0,0,  1,0,0,0,  0,0,0]
-        self.x0 = np.array([0,0,0, 0,0,0, 1,0,0,0, 0,0,0], dtype=float)
+        self.x0 = np.array([0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], dtype=float)
         if x0 is not None:
             self.x0 = np.asarray(x0, dtype=float).copy()
 
     def derivative(self, t, x, u):
         # Unpack state
-        pos = x[0:3]
+        _pos = x[0:3]
         v_body = x[3:6]
         q = x[6:10]
         omega = x[10:13]
-        
+
         # Normalize quaternion to prevent numerical drift
         q = q / np.linalg.norm(q)
         q0, q1, q2, q3 = q
-        
+
         # Unpack inputs
         F_body = u[0:3]
         M_body = u[3:6]
-        
+
         # 1. Position derivative (Transform body velocity to inertial)
-        R = np.array([
-            [q0**2 + q1**2 - q2**2 - q3**2, 2.0*(q1*q2 - q0*q3), 2.0*(q1*q3 + q0*q2)],
-            [2.0*(q1*q2 + q0*q3), q0**2 - q1**2 + q2**2 - q3**2, 2.0*(q2*q3 - q0*q1)],
-            [2.0*(q1*q3 - q0*q2), 2.0*(q2*q3 + q0*q1), q0**2 - q1**2 - q2**2 + q3**2]
-        ])
+        R = np.array(
+            [
+                [
+                    q0**2 + q1**2 - q2**2 - q3**2,
+                    2.0 * (q1 * q2 - q0 * q3),
+                    2.0 * (q1 * q3 + q0 * q2),
+                ],
+                [
+                    2.0 * (q1 * q2 + q0 * q3),
+                    q0**2 - q1**2 + q2**2 - q3**2,
+                    2.0 * (q2 * q3 - q0 * q1),
+                ],
+                [
+                    2.0 * (q1 * q3 - q0 * q2),
+                    2.0 * (q2 * q3 + q0 * q1),
+                    q0**2 - q1**2 - q2**2 + q3**2,
+                ],
+            ]
+        )
         dpos = R @ v_body
-        
+
         # 2. Velocity derivative (Translational dynamics)
         # dv = F/m - omega x v
         dv_body = F_body / self.mass - np.cross(omega, v_body)
-        
+
         # 3. Quaternion derivative (Rotational kinematics)
         p, q_rate, r = omega
-        dq0 = 0.5 * (-q1*p - q2*q_rate - q3*r)
-        dq1 = 0.5 * ( q0*p + q2*r - q3*q_rate)
-        dq2 = 0.5 * ( q0*q_rate - q1*r + q3*p)
-        dq3 = 0.5 * ( q0*r + q1*q_rate - q2*p)
+        dq0 = 0.5 * (-q1 * p - q2 * q_rate - q3 * r)
+        dq1 = 0.5 * (q0 * p + q2 * r - q3 * q_rate)
+        dq2 = 0.5 * (q0 * q_rate - q1 * r + q3 * p)
+        dq3 = 0.5 * (q0 * r + q1 * q_rate - q2 * p)
         dq = np.array([dq0, dq1, dq2, dq3])
-        
+
         # 4. Angular rates derivative (Rotational dynamics)
         # domega = I^-1 (M - omega x (I * omega))
         domega = self.I_inv @ (M_body - np.cross(omega, self.I @ omega))
-        
+
         return np.concatenate([dpos, dv_body, dq, domega])
 
     def output(self, t, x):

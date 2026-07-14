@@ -38,11 +38,11 @@ Example 19 -- SubSystem: reusable composite blocks
     the subsystem objects are gone from sys.blocks, replaced by their
     2 inner blocks each.
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import (System, SubSystem, Simulator, Constant, Gain,
-                     TransferFunction)
+from khimsim import System, SubSystem, Simulator, Constant, Gain, TransferFunction
 from khimsim.auxiliar import check_signal_similarity
 
 TAU = 0.5
@@ -56,14 +56,14 @@ class Stage(SubSystem):
         g = self.add(Gain(2.0))
         f = self.add(TransferFunction([1.0], [TAU, 1.0]))
         self.connect(g, 0, f, 0)
-        self.map_input(0, g, 0)        # subsystem u0 -> gain input
-        self.map_output(0, f, 0)       # lag output   -> subsystem y0
+        self.map_input(0, g, 0)  # subsystem u0 -> gain input
+        self.map_output(0, f, 0)  # lag output   -> subsystem y0
 
 
 def create_system_and_simulate(show_plot=False):
     sys = System()
     src = sys.add(Constant(1.0, name="src"))
-    stages = [sys.add(Stage(name=f"stage{i+1}")) for i in range(3)]
+    stages = [sys.add(Stage(name=f"stage{i + 1}")) for i in range(3)]
     sys.connect(src, 0, stages[0], 0)
     sys.connect(stages[0], 0, stages[1], 0)
     sys.connect(stages[1], 0, stages[2], 0)
@@ -73,9 +73,10 @@ def create_system_and_simulate(show_plot=False):
     # ---- analytic triple-pole step response --------------------------------
     s = res.t / TAU
     y_exact = 8.0 * (1.0 - np.exp(-s) * (1.0 + s + s**2 / 2.0))
-    
-    assert check_signal_similarity(res.t, res[stages[2]], res.t, y_exact, atol=1e-6), \
-            "3-stage cascade output deviates from analytical result"
+
+    assert check_signal_similarity(res.t, res[stages[2]], res.t, y_exact, atol=1e-6), (
+        "3-stage cascade output deviates from analytical result"
+    )
 
     # lookups work through the flattened boundary, by object or by name
     assert np.array_equal(res[stages[2]], res["stage3"])
@@ -84,8 +85,7 @@ def create_system_and_simulate(show_plot=False):
     for st in stages:
         assert st not in sys.blocks, "subsystems must be flattened away"
     # 1 source + 3 stages x 2 inner blocks = 7 simulated blocks
-    print(f"compiled system has {len(sys.blocks)} atomic blocks "
-          f"(source + 3 x 2 inner)")
+    print(f"compiled system has {len(sys.blocks)} atomic blocks (source + 3 x 2 inner)")
     assert len(sys.blocks) == 7
 
     # the three instances are INDEPENDENT: each stage's output differs
@@ -99,6 +99,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, stages, y_exact, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -108,9 +109,10 @@ def _plot(res, stages, y_exact, show_plot=False):
     for i, st in enumerate(stages, 1):
         plt.plot(res.t, res[st], label=f"after stage {i}")
     plt.plot(res.t, y_exact, "k--", lw=1, label="analytic (triple pole)")
-    plt.xlabel("t [s]"); plt.legend()
+    plt.xlabel("t [s]")
+    plt.legend()
     plt.title("Three instances of one SubSystem in cascade")
-    
+
     if show_plot:
         plt.show()
     else:

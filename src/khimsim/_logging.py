@@ -22,11 +22,15 @@ never appears there. Where a message is emitted, it uses lazy %-formatting
 (the message is only rendered when the level is enabled), and any expensive
 detail is guarded by `logger.isEnabledFor(...)`.
 """
+
 import logging
 import sys
 
 __all__ = [
-    "get_logger", "enable_logging", "disable_logging", "set_log_level",
+    "get_logger",
+    "enable_logging",
+    "disable_logging",
+    "set_log_level",
     "SUBSYSTEMS",
 ]
 
@@ -34,20 +38,20 @@ PACKAGE = "khimsim"
 
 #: named subsystem loggers (khimsim.<name>), for discoverability
 SUBSYSTEMS = (
-    "system",      # wiring, compile, algebraic-loop condensation
-    "simulator",   # run() dispatch, region loop, recording
-    "scheduler",   # clocks, tick merging, region boundaries
-    "solver",      # ODE backend calls, event location
-    "events",      # zero-crossing detection / handler firing
-    "fmu",         # FMU instantiate / step / event protocol
-    "analysis",    # trim / linearize / sensitivity
-    "gemini",      # the Gemini simulator variant
+    "system",  # wiring, compile, algebraic-loop condensation
+    "simulator",  # run() dispatch, region loop, recording
+    "scheduler",  # clocks, tick merging, region boundaries
+    "solver",  # ODE backend calls, event location
+    "events",  # zero-crossing detection / handler firing
+    "fmu",  # FMU instantiate / step / event protocol
+    "analysis",  # trim / linearize / sensitivity
+    "gemini",  # the Gemini simulator variant
 )
 
 _root = logging.getLogger(PACKAGE)
-_root.addHandler(logging.NullHandler())   # silent by default (library default)
+_root.addHandler(logging.NullHandler())  # silent by default (library default)
 
-_console_handler = None                    # attached lazily by enable_logging
+_console_handler = None  # attached lazily by enable_logging
 
 
 def get_logger(subsystem=None):
@@ -83,8 +87,9 @@ def set_log_level(level, subsystem=None):
     get_logger(subsystem).setLevel(_coerce_level(level))
 
 
-def enable_logging(level="DEBUG", subsystem=None, *, stream=None, fmt=None,
-                   datefmt=None):
+def enable_logging(
+    level="DEBUG", subsystem=None, *, stream=None, fmt=None, datefmt=None
+):
     """Turn khimsim logging ON with a self-contained console handler.
 
     Attaches a StreamHandler to the package root once (default: stderr) and
@@ -98,11 +103,14 @@ def enable_logging(level="DEBUG", subsystem=None, *, stream=None, fmt=None,
     global _console_handler
     if _console_handler is None:
         _console_handler = logging.StreamHandler(stream or sys.stderr)
-        _console_handler.setLevel(logging.NOTSET)      # loggers do the gating
-        _console_handler.setFormatter(logging.Formatter(
-            fmt or "%(levelname)-7s %(name)s: %(message)s", datefmt=datefmt))
+        _console_handler.setLevel(logging.NOTSET)  # loggers do the gating
+        _console_handler.setFormatter(
+            logging.Formatter(
+                fmt or "%(levelname)-7s %(name)s: %(message)s", datefmt=datefmt
+            )
+        )
         _root.addHandler(_console_handler)
-        _root.propagate = False                        # sole sink -> no dupes
+        _root.propagate = False  # sole sink -> no dupes
     set_log_level(level, subsystem)
     return get_logger(subsystem)
 

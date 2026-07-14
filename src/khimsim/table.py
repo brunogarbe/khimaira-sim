@@ -2,7 +2,7 @@ import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from .core import Block
 
-__all__ = ['LookupTable1D', 'LookupTable2D']
+__all__ = ["LookupTable1D", "LookupTable2D"]
 
 
 class LookupTable1D(Block):
@@ -24,7 +24,8 @@ class LookupTable1D(Block):
         if self.breakpoints.size != self.values.size:
             raise ValueError(
                 f"breakpoints ({self.breakpoints.size}) and values "
-                f"({self.values.size}) must have the same length")
+                f"({self.values.size}) must have the same length"
+            )
         if np.any(np.diff(self.breakpoints) <= 0):
             raise ValueError("breakpoints must be strictly increasing")
         if extrapolation not in ("clip", "linear"):
@@ -66,21 +67,24 @@ class LookupTable2D(Block):
                     'linear' -- extend the boundary cells' gradients
     """
 
-    def __init__(self, x_breakpoints, y_breakpoints, table,
-                 extrapolation="clip", name=None):
+    def __init__(
+        self, x_breakpoints, y_breakpoints, table, extrapolation="clip", name=None
+    ):
         self.x_breakpoints = np.asarray(x_breakpoints, dtype=float).ravel()
         self.y_breakpoints = np.asarray(y_breakpoints, dtype=float).ravel()
         self.table = np.asarray(table, dtype=float)
         if self.x_breakpoints.size < 2 or self.y_breakpoints.size < 2:
             raise ValueError("LookupTable2D needs at least 2 breakpoints per axis")
-        if np.any(np.diff(self.x_breakpoints) <= 0) or \
-           np.any(np.diff(self.y_breakpoints) <= 0):
+        if np.any(np.diff(self.x_breakpoints) <= 0) or np.any(
+            np.diff(self.y_breakpoints) <= 0
+        ):
             raise ValueError("breakpoints must be strictly increasing")
         if self.table.shape != (self.x_breakpoints.size, self.y_breakpoints.size):
             raise ValueError(
                 f"table shape {self.table.shape} must be "
                 f"(len(x), len(y)) = "
-                f"({self.x_breakpoints.size}, {self.y_breakpoints.size})")
+                f"({self.x_breakpoints.size}, {self.y_breakpoints.size})"
+            )
         if extrapolation not in ("clip", "linear"):
             raise ValueError("extrapolation must be 'clip' or 'linear'")
         self.extrapolation = extrapolation
@@ -88,8 +92,12 @@ class LookupTable2D(Block):
         # fill_value=None -> linear extrapolation outside the grid; the
         # 'clip' mode clamps the inputs before evaluating instead
         self._interp = RegularGridInterpolator(
-            (self.x_breakpoints, self.y_breakpoints), self.table,
-            method="linear", bounds_error=False, fill_value=None)
+            (self.x_breakpoints, self.y_breakpoints),
+            self.table,
+            method="linear",
+            bounds_error=False,
+            fill_value=None,
+        )
 
         super().__init__(
             num_inputs=2,

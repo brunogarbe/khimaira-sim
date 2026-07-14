@@ -1,12 +1,27 @@
 """Tests for SimulatorClaude: the scipy-free integration stack
 (ClaudeSolver RK45/RK4/Euler, brentq, ClaudeAlgebraicSolver)."""
+
 import numpy as np
 import pytest
 
-from khimsim import (System, Simulator, SimulatorClaude, ClaudeSolver,
-                     ClaudeAlgebraicSolver, AlgebraicLoopError, Block,
-                     Constant, Sum, Gain, Sine, Integrator, StateSpace,
-                     ZeroOrderHolder, Relay, SecondOrderIntegrator)
+from khimsim import (
+    System,
+    Simulator,
+    SimulatorClaude,
+    ClaudeSolver,
+    ClaudeAlgebraicSolver,
+    AlgebraicLoopError,
+    Block,
+    Constant,
+    Sum,
+    Gain,
+    Sine,
+    Integrator,
+    StateSpace,
+    ZeroOrderHolder,
+    Relay,
+    SecondOrderIntegrator,
+)
 from khimsim.simulator_claude import brentq
 
 
@@ -16,9 +31,9 @@ from khimsim.simulator_claude import brentq
 def test_brentq_basics():
     assert abs(brentq(np.cos, 0.0, 2.0) - np.pi / 2) < 1e-14
     assert abs(brentq(lambda x: x**3 - 2, 0.0, 2.0) - 2 ** (1 / 3)) < 1e-14
-    assert brentq(lambda x: x, 0.0, 1.0) == 0.0          # root at bracket end
+    assert brentq(lambda x: x, 0.0, 1.0) == 0.0  # root at bracket end
     with pytest.raises(ValueError):
-        brentq(lambda x: x + 1.0, 0.0, 1.0)              # no sign change
+        brentq(lambda x: x + 1.0, 0.0, 1.0)  # no sign change
 
 
 # ==============================================================================
@@ -36,10 +51,18 @@ def test_rk45_sine_integrator():
 
 def test_rk45_harmonic_oscillator():
     wn, zeta, x0 = 2.0, 0.1, 1.0
-    A = [[0.0, 1.0], [-wn**2, -2 * zeta * wn]]
+    A = [[0.0, 1.0], [-(wn**2), -2 * zeta * wn]]
     sys = System()
-    osc = sys.add(StateSpace(A, [[0.0], [0.0]], [[1.0, 0.0], [0.0, 1.0]],
-                             [[0.0], [0.0]], x0=[x0, 0.0], name="osc"))
+    osc = sys.add(
+        StateSpace(
+            A,
+            [[0.0], [0.0]],
+            [[1.0, 0.0], [0.0, 1.0]],
+            [[0.0], [0.0]],
+            x0=[x0, 0.0],
+            name="osc",
+        )
+    )
     res = SimulatorClaude(sys).run(0.0, 15.0, dt_max=0.02)
     wd = wn * np.sqrt(1 - zeta**2)
     env = x0 * np.exp(-zeta * wn * res.t)
@@ -65,7 +88,7 @@ def test_rk4_fixed_step():
     integ = sys.add(Integrator(name="i"))
     sys.connect(src, 0, integ, 0)
     res = SimulatorClaude(sys, method="RK4").run(0.0, 6.0, dt_max=0.01)
-    assert np.max(np.abs(res[integ] - (1 - np.cos(res.t)))) < 1e-6   # O(h^4)
+    assert np.max(np.abs(res[integ] - (1 - np.cos(res.t)))) < 1e-6  # O(h^4)
 
 
 def test_euler_fixed_step():
@@ -74,7 +97,7 @@ def test_euler_fixed_step():
     integ = sys.add(Integrator(name="i"))
     sys.connect(src, 0, integ, 0)
     res = SimulatorClaude(sys, method="Euler").run(0.0, 6.0, dt_max=0.001)
-    assert np.max(np.abs(res[integ] - (1 - np.cos(res.t)))) < 5e-3   # O(h)
+    assert np.max(np.abs(res[integ] - (1 - np.cos(res.t)))) < 5e-3  # O(h)
 
 
 def test_unknown_method_rejected():
@@ -121,7 +144,6 @@ def test_bouncing_ball_event_location():
     res = sim.run(0.0, T, dt_max=0.005)
 
     t1 = np.sqrt(2 * h0 / g)
-    v1 = np.sqrt(2 * g * h0)
     t_impacts = [t1]
     while True:
         t_next = t_impacts[-1] + 2 * t1 * e ** len(t_impacts)
@@ -132,16 +154,23 @@ def test_bouncing_ball_event_location():
     t_events = [te for te, blk, name in res.events if name == "impact"]
     assert len(t_events) == len(t_impacts)
     assert np.max(np.abs(np.array(t_events) - t_impacts)) < 1e-6
-    assert np.min(res[ball][0]) > -1e-7          # never through the floor
+    assert np.min(res[ball][0]) > -1e-7  # never through the floor
 
 
 def test_relay_switching_times():
     # relay on 2 sin(t): thresholds +-1 cross at pi/6, 7pi/6, 13pi/6
     sys = System()
     src = sys.add(Sine(amplitude=2.0, frequency=1.0, name="src"))
-    relay = sys.add(Relay(switch_on=1.0, switch_off=-1.0,
-                          on_output=2.0, off_output=-2.0,
-                          initial_state=False, name="relay"))
+    relay = sys.add(
+        Relay(
+            switch_on=1.0,
+            switch_off=-1.0,
+            on_output=2.0,
+            off_output=-2.0,
+            initial_state=False,
+            name="relay",
+        )
+    )
     integ = sys.add(Integrator(name="i"))
     sys.connect(src, 0, relay, 0)
     sys.connect(relay, 0, integ, 0)
@@ -211,7 +240,7 @@ def test_claude_algebraic_solver_rejects_unsolvable():
     u = sys.add(Gain(1.0, name="u"))
     sys.connect(c, 0, s, 0)
     sys.connect(u, 0, s, 1)
-    sys.connect(s, 0, u, 0)             # y = y + 1: no solution
+    sys.connect(s, 0, u, 0)  # y = y + 1: no solution
     with pytest.raises(AlgebraicLoopError):
         SimulatorClaude(sys).run(0.0, 1.0, dt_max=0.1)
 
@@ -252,20 +281,27 @@ def test_no_scipy_in_integration_path(monkeypatch):
     def boom(*args, **kwargs):
         raise AssertionError("scipy routine called by SimulatorClaude path")
 
-    monkeypatch.setattr(core, "solve_ivp", boom)   # ScipySolver backend
-    monkeypatch.setattr(core, "fsolve", boom)      # FsolveAlgebraicSolver
+    monkeypatch.setattr(core, "solve_ivp", boom)  # ScipySolver backend
+    monkeypatch.setattr(core, "fsolve", boom)  # FsolveAlgebraicSolver
 
     # hybrid run: continuous states + relay events + algebraic loop
     sys = System(algebraic_solver=ClaudeAlgebraicSolver())
     src = sys.add(Sine(amplitude=2.0, frequency=1.0, name="src"))
-    relay = sys.add(Relay(switch_on=1.0, switch_off=-1.0,
-                          on_output=2.0, off_output=-2.0,
-                          initial_state=False, name="relay"))
+    relay = sys.add(
+        Relay(
+            switch_on=1.0,
+            switch_off=-1.0,
+            on_output=2.0,
+            off_output=-2.0,
+            initial_state=False,
+            name="relay",
+        )
+    )
     integ = sys.add(Integrator(name="i"))
     sys.connect(src, 0, relay, 0)
     sys.connect(relay, 0, integ, 0)
     res = SimulatorClaude(sys).run(0.0, 4.0, dt_max=0.01)
-    assert len(res.events) >= 2                    # events located and handled
+    assert len(res.events) >= 2  # events located and handled
 
     # ... whereas the scipy-backed Simulator must now blow up
     sys2 = System()
@@ -284,11 +320,10 @@ def test_result_interface():
     src = sys.add(Constant(1.0, name="src"))
     soi = sys.add(SecondOrderIntegrator(name="soi"))
     sys.connect(src, 0, soi, 0)
-    res = SimulatorClaude(sys).run(0.0, 2.0, dt_max=0.01,
-                                   record=[soi])
-    t, y = res                                     # tuple unpacking
-    assert y.shape[0] == 2                         # selective recording
-    assert np.max(np.abs(res[soi[0]] - 0.5 * res.t ** 2)) < 1e-7
+    res = SimulatorClaude(sys).run(0.0, 2.0, dt_max=0.01, record=[soi])
+    t, y = res  # tuple unpacking
+    assert y.shape[0] == 2  # selective recording
+    assert np.max(np.abs(res[soi[0]] - 0.5 * res.t**2)) < 1e-7
     assert np.max(np.abs(res["soi"][1] - res.t)) < 1e-7
     with pytest.raises(KeyError):
-        res[src]                                   # not recorded
+        res[src]  # not recorded

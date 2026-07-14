@@ -42,27 +42,35 @@ Example 15 -- Room thermostat with hysteresis (bang-bang control)
     The pre-switch trajectory, every switching instant in the event log,
     the temperatures AT the switches, and the cycle period are asserted.
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import (System, Simulator, Constant, Sum, Gain, Integrator, Relay)
+from khimsim import System, Simulator, Constant, Sum, Gain, Integrator, Relay
 from khimsim.auxiliar import check_signal_similarity
 
 
 def create_system_and_simulate(show_plot=False):
     T_amb, T_set, delta = 15.0, 20.0, 0.5
-    a, P = 0.1, 1.0                       # tau = 10 s, heater power in K/s
+    a, P = 0.1, 1.0  # tau = 10 s, heater power in K/s
     tau = 1.0 / a
-    T_on_inf = T_amb + P / a              # = 25 C
+    T_on_inf = T_amb + P / a  # = 25 C
     T_lo, T_hi = T_set - delta, T_set + delta
 
     sys = System()
     room = sys.add(Integrator(initial_value=T_amb, name="room_T"))
     err = sys.add(Sum(signs="+-", name="T_error"))
     setp = sys.add(Constant(T_set, name="setpoint"))
-    relay = sys.add(Relay(switch_on=delta, switch_off=-delta,
-                          on_output=P, off_output=0.0,
-                          initial_state=True, name="thermostat"))
+    relay = sys.add(
+        Relay(
+            switch_on=delta,
+            switch_off=-delta,
+            on_output=P,
+            off_output=0.0,
+            initial_state=True,
+            name="thermostat",
+        )
+    )
     # dT/dt = q + a*T_amb - a*T
     dyn = sys.add(Sum(signs="++-", name="heat_balance"))
     amb = sys.add(Constant(a * T_amb, name="ambient_leak"))
@@ -70,7 +78,7 @@ def create_system_and_simulate(show_plot=False):
 
     sys.connect(setp, 0, err, 0)
     sys.connect(room, 0, err, 1)
-    sys.connect(err, 0, relay, 0)         # relay input: e = T_set - T
+    sys.connect(err, 0, relay, 0)  # relay input: e = T_set - T
     sys.connect(relay, 0, dyn, 0)
     sys.connect(amb, 0, dyn, 1)
     sys.connect(room, 0, cool, 0)
@@ -86,9 +94,10 @@ def create_system_and_simulate(show_plot=False):
     t_first_off = tau * np.log((T_on_inf - T_amb) / (T_on_inf - T_hi))
     pre = t < t_first_off - 1e-9
     T_exact = T_on_inf - (T_on_inf - T_amb) * np.exp(-a * t[pre])
-    
-    assert check_signal_similarity(t[pre], T[pre], t[pre], T_exact, atol=1e-6), \
-            "first heating segment output deviates from exact exponential rise"
+
+    assert check_signal_similarity(t[pre], T[pre], t[pre], T_exact, atol=1e-6), (
+        "first heating segment output deviates from exact exponential rise"
+    )
 
     # ---- 2. switching instants and temperatures ----------------------------
     t_events = [te for te, name, h in res.events]
@@ -106,11 +115,11 @@ def create_system_and_simulate(show_plot=False):
     t_r = tau * np.log((T_on_inf - T_lo) / (T_on_inf - T_hi))
     t_f = tau * np.log((T_hi - T_amb) / (T_lo - T_amb))
     period_theory = t_r + t_f
-    periods = np.diff(t_events)[::1]
     # events alternate off/on; consecutive same-type events are 2 apart
     cycle_meas = np.array(t_events[2:]) - np.array(t_events[:-2])
-    print(f"limit-cycle period = {np.mean(cycle_meas):.5f} "
-          f"(analytic {period_theory:.5f})")
+    print(
+        f"limit-cycle period = {np.mean(cycle_meas):.5f} (analytic {period_theory:.5f})"
+    )
     assert np.max(np.abs(cycle_meas - period_theory)) < 1e-4
 
     # ---- 4. temperature confined to the hysteresis band after transient ----
@@ -125,21 +134,25 @@ def create_system_and_simulate(show_plot=False):
 def _plot(t, T, q, T_lo, T_hi, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         return
-    fig, (ax1, ax2) = plt.subplots(2, 1, sharex=True, figsize=(9, 5),
-                                   height_ratios=[3, 1])
+    fig, (ax1, ax2) = plt.subplots(
+        2, 1, sharex=True, figsize=(9, 5), height_ratios=[3, 1]
+    )
     ax1.plot(t, T, label="room temperature")
     ax1.axhline(T_lo, color="r", ls=":", lw=1)
     ax1.axhline(T_hi, color="r", ls=":", lw=1, label="hysteresis band")
-    ax1.set_ylabel("T [C]"); ax1.legend()
+    ax1.set_ylabel("T [C]")
+    ax1.legend()
     ax1.set_title("Thermostat with hysteresis (bang-bang limit cycle)")
     ax2.step(t, q, where="post")
-    ax2.set_ylabel("heater"); ax2.set_xlabel("t [s]")
-    
+    ax2.set_ylabel("heater")
+    ax2.set_xlabel("t [s]")
+
     if show_plot:
         plt.show()
     else:

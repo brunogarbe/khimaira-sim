@@ -36,11 +36,11 @@ Example 11 -- Sampled P-control with a Zero-Order Hold
     and for t in [t_k, t_k + Ts):  y(t) = y_k + Kp (r - y_k)(t - t_k).
     The whole trajectory (sampled AND intersample) is asserted pointwise.
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import (System, Simulator, Constant, Sum, Gain,
-                     ZeroOrderHolder, Integrator)
+from khimsim import System, Simulator, Constant, Sum, Gain, ZeroOrderHolder, Integrator
 from khimsim.auxiliar import check_signal_similarity
 
 
@@ -49,7 +49,7 @@ def out_idx(sys, blk, port=0):
 
 
 def create_system_and_simulate(show_plot=False):
-    r, Kp, Ts = 1.0, 2.0, 0.2          # contraction factor 1 - Kp Ts = 0.6
+    r, Kp, Ts = 1.0, 2.0, 0.2  # contraction factor 1 - Kp Ts = 0.6
     T_end = 3.0
 
     sys = System()
@@ -71,19 +71,22 @@ def create_system_and_simulate(show_plot=False):
     # ---- exact hybrid trajectory ------------------------------------------
     contraction = 1.0 - Kp * Ts
     k = np.floor(t / Ts + 1e-9).astype(int)
-    y_k = r * (1.0 - contraction ** k)                     # value at the last tick
-    y_exact = y_k + Kp * (r - y_k) * (t - k * Ts)          # linear ramp since then
+    y_k = r * (1.0 - contraction**k)  # value at the last tick
+    y_exact = y_k + Kp * (r - y_k) * (t - k * Ts)  # linear ramp since then
 
-    assert check_signal_similarity(t, y_sim, t, y_exact, atol=1e-7), \
-            "plant output deviates from exact hybrid trajectory"
+    assert check_signal_similarity(t, y_sim, t, y_exact, atol=1e-7), (
+        "plant output deviates from exact hybrid trajectory"
+    )
 
     # geometric convergence at the samples: 1 - y_k = (1 - Kp Ts)^k
     for kk in [1, 3, 6, 10]:
         i = np.argmin(np.abs(t - kk * Ts))
-        assert abs((r - y_sim[i]) - contraction ** kk) < 1e-7
+        assert abs((r - y_sim[i]) - contraction**kk) < 1e-7
 
-    print(f"final error = {r - y_sim[-1]:.2e} "
-          f"(theory {contraction ** int(T_end / Ts):.2e})")
+    print(
+        f"final error = {r - y_sim[-1]:.2e} "
+        f"(theory {contraction ** int(T_end / Ts):.2e})"
+    )
 
     _plot(res, plant, zoh, y_exact, r, show_plot)
     print("-- all assertions passed --")
@@ -92,6 +95,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, plant, zoh, y_exact, r, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -102,8 +106,10 @@ def _plot(res, plant, zoh, y_exact, r, show_plot=False):
     plt.plot(res.t, y_exact, "k--", lw=1, label="exact discrete recurrence")
     plt.step(res.t, res[zoh], where="post", color="0.6", label="held error (ZOH)")
     plt.axhline(r, color="r", ls=":", lw=1)
-    plt.xlabel("t [s]"); plt.legend(); plt.title("Sampled P-control with ZOH")
-    
+    plt.xlabel("t [s]")
+    plt.legend()
+    plt.title("Sampled P-control with ZOH")
+
     if show_plot:
         plt.show()
     else:

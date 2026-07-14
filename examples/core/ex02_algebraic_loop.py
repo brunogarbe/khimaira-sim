@@ -44,85 +44,90 @@ Example 02 -- Algebraic loops: detection, resolution, and a negative test
 import argparse
 import numpy as np
 
-from khimsim import (System, Simulator, Constant, Sum, Gain,
-                     AlgebraicGroup, AlgebraicLoopError)
+from khimsim import (
+    System,
+    Simulator,
+    Constant,
+    Sum,
+    Gain,
+    AlgebraicGroup,
+    AlgebraicLoopError,
+)
 from khimsim.auxiliar import check_signal_similarity
 
 
 def create_system_and_simulate(show_plot=False):
-        # Simulation Parameters
-        c, G = 1.0, 2.0
+    # Simulation Parameters
+    c, G = 1.0, 2.0
 
-        # ---------------- Part 1: solvable loop --------------------------------
-        # Define the blocks
-        const = Constant(c, name="c")
-        err = Sum(signs="+-", name="sum")
-        gain = Gain(G, name="gain")
+    # ---------------- Part 1: solvable loop --------------------------------
+    # Define the blocks
+    const = Constant(c, name="c")
+    err = Sum(signs="+-", name="sum")
+    gain = Gain(G, name="gain")
 
-        # Create the system
-        sys = System()
-        sys.add(const)
-        sys.add(err)
-        sys.add(gain)
+    # Create the system
+    sys = System()
+    sys.add(const)
+    sys.add(err)
+    sys.add(gain)
 
-        # Connect the blocks (Sum -> Gain -> Sum closes the loop)
-        sys.connect(const, 0, err, 0)
-        sys.connect(gain, 0, err, 1)
-        sys.connect(err, 0, gain, 0)
+    # Connect the blocks (Sum -> Gain -> Sum closes the loop)
+    sys.connect(const, 0, err, 0)
+    sys.connect(gain, 0, err, 1)
+    sys.connect(err, 0, gain, 0)
 
-        # Compile and check the loop was detected and condensed
-        sys.compile()
-        loops = [s for s in sys.eval_plan if isinstance(s, AlgebraicGroup)]
-        names = sorted(d.model.name for grp in loops for d in grp.blocks)
-        print(f"detected {len(loops)} algebraic loop(s): {names}")
-        assert len(loops) == 1, "compile() must condense the cycle into ONE group"
-        assert names == ["gain", "sum"], "the loop must contain exactly Sum and Gain"
+    # Compile and check the loop was detected and condensed
+    sys.compile()
+    loops = [s for s in sys.eval_plan if isinstance(s, AlgebraicGroup)]
+    names = sorted(d.model.name for grp in loops for d in grp.blocks)
+    print(f"detected {len(loops)} algebraic loop(s): {names}")
+    assert len(loops) == 1, "compile() must condense the cycle into ONE group"
+    assert names == ["gain", "sum"], "the loop must contain exactly Sum and Gain"
 
-        # Run the simulation
-        result = Simulator(sys).run(t_start=0.0, t_final=1.0, dt_max=0.1)
+    # Run the simulation
+    result = Simulator(sys).run(t_start=0.0, t_final=1.0, dt_max=0.1)
 
-        # Assert: every sample sits at the analytic fixed point
-        t = result.t
-        y_expected = G * c / (1.0 + G)                     # 2/3
-        print(f"resolved loop: y = {result[gain][0]:.9f} "
-              f"(analytic {y_expected:.9f})")
-        assert check_signal_similarity(t, result[gain], t,
-                                       np.full_like(t, y_expected)), \
-                "loop solution deviates from the analytic fixed point."
-        assert check_signal_similarity(t, result[err], t,
-                                       np.full_like(t, c / (1.0 + G))), \
-                "error signal deviates from the analytic fixed point."
+    # Assert: every sample sits at the analytic fixed point
+    t = result.t
+    y_expected = G * c / (1.0 + G)  # 2/3
+    print(f"resolved loop: y = {result[gain][0]:.9f} (analytic {y_expected:.9f})")
+    assert check_signal_similarity(t, result[gain], t, np.full_like(t, y_expected)), (
+        "loop solution deviates from the analytic fixed point."
+    )
+    assert check_signal_similarity(t, result[err], t, np.full_like(t, c / (1.0 + G))), (
+        "error signal deviates from the analytic fixed point."
+    )
 
-        # ---------------- Part 2: negative test (no solution) ------------------
-        sys2 = System()
-        const2 = sys2.add(Constant(c, name="c"))
-        add2 = sys2.add(Sum(signs="++", name="sum"))
-        unity = sys2.add(Gain(1.0, name="unity"))
-        sys2.connect(const2, 0, add2, 0)
-        sys2.connect(unity, 0, add2, 1)   # y = c + y: residual is always -c
-        sys2.connect(add2, 0, unity, 0)
+    # ---------------- Part 2: negative test (no solution) ------------------
+    sys2 = System()
+    const2 = sys2.add(Constant(c, name="c"))
+    add2 = sys2.add(Sum(signs="++", name="sum"))
+    unity = sys2.add(Gain(1.0, name="unity"))
+    sys2.connect(const2, 0, add2, 0)
+    sys2.connect(unity, 0, add2, 1)  # y = c + y: residual is always -c
+    sys2.connect(add2, 0, unity, 0)
 
-        raised = False
-        try:
-                Simulator(sys2).run(t_start=0.0, t_final=1.0, dt_max=0.1)
-        except AlgebraicLoopError as exc:
-                raised = True
-                print(f"unsolvable loop correctly rejected: {exc}")
-        assert raised, "y = y + 1 has no solution; AlgebraicLoopError expected"
+    raised = False
+    try:
+        Simulator(sys2).run(t_start=0.0, t_final=1.0, dt_max=0.1)
+    except AlgebraicLoopError as exc:
+        raised = True
+        print(f"unsolvable loop correctly rejected: {exc}")
+    assert raised, "y = y + 1 has no solution; AlgebraicLoopError expected"
 
-        print("-- all assertions passed --")
+    print("-- all assertions passed --")
 
 
 if __name__ == "__main__":
+    # Initialize the parser
+    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
 
-        # Initialize the parser
-        parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    # Enable the gui plot (default is to save plot in a png file)
+    parser.add_argument("--show", action="store_true", help="Enable gui plot.")
 
-        # Enable the gui plot (default is to save plot in a png file)
-        parser.add_argument("--show", action="store_true", help="Enable gui plot.")
+    # Parse command line inputs
+    args = parser.parse_args()
 
-        # Parse command line inputs
-        args = parser.parse_args()
-
-        # Simulate the system
-        create_system_and_simulate(show_plot=args.show)
+    # Simulate the system
+    create_system_and_simulate(show_plot=args.show)

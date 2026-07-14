@@ -1,25 +1,44 @@
 """Tests for the lazy Scheduler, Clock-as-Iterable, and DynamicClock."""
+
 import itertools
 import numpy as np
-import pytest
 
-from khimsim import (System, Simulator, Scheduler, Clock, PeriodicClock,
-                     ListClock, DynamicClock, Region, StopSimulation,
-                     Constant, Integrator, ZeroOrderHolder, Sine)
+from khimsim import (
+    System,
+    Simulator,
+    Scheduler,
+    PeriodicClock,
+    ListClock,
+    DynamicClock,
+    Region,
+    StopSimulation,
+    Constant,
+    Integrator,
+    ZeroOrderHolder,
+    Sine,
+)
 
 
 # ==============================================================================
 # lazy == eager for static clocks (no behaviour change)
 # ==============================================================================
 def _region_tuples(regions):
-    return [(round(r.t_start, 9), round(r.t_final, 9),
-             tuple(c.name for c in r.clock_handlers)) for r in regions]
+    return [
+        (
+            round(r.t_start, 9),
+            round(r.t_final, 9),
+            tuple(c.name for c in r.clock_handlers),
+        )
+        for r in regions
+    ]
 
 
 def test_iter_regions_matches_get_regions_periodic():
     sch = Scheduler()
-    sch.clocks = [PeriodicClock(period=0.3, name="a"),
-                  PeriodicClock(period=0.5, name="b")]
+    sch.clocks = [
+        PeriodicClock(period=0.3, name="a"),
+        PeriodicClock(period=0.5, name="b"),
+    ]
     lazy = _region_tuples(sch.iter_regions(0.0, 2.0))
     eager = _region_tuples(sch.get_regions(0.0, 2.0))
     assert lazy == eager
@@ -34,8 +53,8 @@ def test_iter_regions_matches_get_regions_periodic():
 def test_iter_regions_lazy_is_a_generator():
     sch = Scheduler()
     sch.clocks = [PeriodicClock(period=1.0, name="a")]
-    it = sch.iter_regions(0.0, 1e9)          # unbounded-ish: must not hang
-    first = list(itertools.islice(it, 3))    # only pull 3
+    it = sch.iter_regions(0.0, 1e9)  # unbounded-ish: must not hang
+    first = list(itertools.islice(it, 3))  # only pull 3
     assert len(first) == 3
     assert isinstance(first[0], Region)
 
@@ -46,7 +65,7 @@ def test_iter_regions_lazy_is_a_generator():
 def test_clock_iterable_listclock():
     clk = ListClock(times=[0.5, 1.0, 2.5])
     assert list(clk) == [0.5, 1.0, 2.5]
-    assert list(clk) == [0.5, 1.0, 2.5]      # repeatable, not one-shot
+    assert list(clk) == [0.5, 1.0, 2.5]  # repeatable, not one-shot
 
 
 def test_clock_iterable_periodic_is_infinite():
@@ -68,7 +87,7 @@ def test_rerun_still_ticks():
     r2 = sim.run(0.0, 2.0, dt_max=0.05)
     assert np.array_equal(r1.t, r2.t)
     assert np.array_equal(r1.y, r2.y)
-    assert np.allclose(r2[zoh], 1.0)         # the hold actually sampled
+    assert np.allclose(r2[zoh], 1.0)  # the hold actually sampled
 
 
 # ==============================================================================
@@ -82,7 +101,8 @@ def test_dynamic_clock_self_reschedules():
     def handler(t):
         fired.append(round(t, 6))
         if len(fired) < 3:
-            clk.schedule(t + 1.0)            # decide the NEXT tick at runtime
+            clk.schedule(t + 1.0)  # decide the NEXT tick at runtime
+
     clk.handler = handler
 
     sys = System()
@@ -106,18 +126,18 @@ def test_dynamic_clock_eager_sees_only_first_tick():
     clk = DynamicClock(first_tick=1.0, handler=lambda t: clk.schedule(t + 1.0))
     sch = Scheduler()
     sch.clocks = [clk]
-    regions = sch.get_regions(0.0, 5.0)      # eager: handler never runs here
+    regions = sch.get_regions(0.0, 5.0)  # eager: handler never runs here
     tick_edges = [r.t_start for r in regions if r.clock_handlers]
-    assert tick_edges == [1.0]               # just the first tick
+    assert tick_edges == [1.0]  # just the first tick
 
 
 def test_dynamic_clock_dormant_when_unscheduled():
-    clk = DynamicClock()                     # nothing scheduled
+    clk = DynamicClock()  # nothing scheduled
     assert clk.end()
     sch = Scheduler()
     sch.clocks = [clk]
     regions = sch.get_regions(0.0, 3.0)
-    assert len(regions) == 1                 # one region spanning the whole window
+    assert len(regions) == 1  # one region spanning the whole window
     assert regions[0].clock_handlers == []
 
 
@@ -137,6 +157,7 @@ def test_stop_simulation_halts_region_production():
     def stop_at_1(t):
         if t >= 1.0 - 1e-9:
             raise StopSimulation
+
     lst = ListClock(times=[1.0], handlers={1.0: stop_at_1}, name="stopper")
 
     sys = System()
@@ -146,7 +167,7 @@ def test_stop_simulation_halts_region_production():
     sys.add_clock(clk)
     sys.add_clock(lst)
 
-    res = Simulator(sys).run(0.0, 100.0, dt_max=0.1)   # would be huge if eager
+    res = Simulator(sys).run(0.0, 100.0, dt_max=0.1)  # would be huge if eager
     assert res.t[-1] <= 1.0 + 1e-9
     # the counting clock was not advanced for the full 100 s horizon
     assert max(produced) <= 1.0 + 1e-9

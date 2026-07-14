@@ -1,13 +1,15 @@
 import numpy as np
 from .core import Block
 
-__all__ = ['Abs', 'Gain', 'MathFunction', 'Sign', 'Sum']
+__all__ = ["Abs", "Gain", "MathFunction", "Sign", "Sum"]
+
 
 class Abs(Block):
     """
     Element-wise absolute value block.
     y = |u|
     """
+
     def __init__(self, num_inputs=1, name=None):
         super().__init__(
             num_inputs=num_inputs,
@@ -27,9 +29,10 @@ class Gain(Block):
     y = K * u (for scalar or vector element-wise gain)
     y = K @ u (for matrix gain)
     """
+
     def __init__(self, K=1.0, name=None):
         self.K = np.asarray(K)
-        
+
         if self.K.ndim == 0:
             # Scalar gain
             num_in = 1
@@ -43,7 +46,7 @@ class Gain(Block):
             num_out, num_in = self.K.shape
         else:
             raise ValueError("Gain K must be 0D (scalar), 1D (vector), or 2D (matrix).")
-            
+
         super().__init__(
             num_inputs=num_in,
             num_outputs=num_out,
@@ -64,8 +67,11 @@ class MathFunction(Block):
     Common functions: 'square', 'sqrt', 'exp', 'log', 'sin', 'cos', 'reciprocal'.
     Also accepts a custom callable.
     """
+
     def __init__(self, func="square", num_inputs=1, name=None):
-        self.func_name = func if isinstance(func, str) else getattr(func, "__name__", "custom")
+        self.func_name = (
+            func if isinstance(func, str) else getattr(func, "__name__", "custom")
+        )
         if isinstance(func, str):
             if func == "square":
                 self.func = np.square
@@ -85,7 +91,7 @@ class MathFunction(Block):
                 raise ValueError(f"Unknown function name: {func}")
         else:
             self.func = func
-            
+
         super().__init__(
             num_inputs=num_inputs,
             num_outputs=num_inputs,
@@ -103,6 +109,7 @@ class Sign(Block):
     Element-wise sign block.
     y = sign(u)
     """
+
     def __init__(self, num_inputs=1, name=None):
         super().__init__(
             num_inputs=num_inputs,
@@ -122,6 +129,7 @@ class Sum(Block):
     signs: string or list/tuple of signs, e.g., '+-' or ('+', '+')
     width: dimension of each signal port (default 1)
     """
+
     def __init__(self, signs=("+", "+"), width=1, name=None):
         self.signs = list(signs)
         self.width = width

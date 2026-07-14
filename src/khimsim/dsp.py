@@ -1,7 +1,8 @@
 import numpy as np
 from .core import Block
 
-__all__ = ['FIRFilter', 'WhiteNoise']
+__all__ = ["FIRFilter", "WhiteNoise"]
+
 
 class FIRFilter(Block):
     """
@@ -13,11 +14,12 @@ class FIRFilter(Block):
     Outputs:
       [0]: y (filtered output signal)
     """
+
     def __init__(self, b, clock, name=None):
         self.b = np.asarray(b, dtype=float)
         self.clock = clock
         self.N = len(self.b)
-        
+
         # We store the last (N - 1) inputs as discrete states
         # discrete state xd = [u[k-1], u[k-2], ..., u[k-N+1]]
         num_discrete = self.N - 1
@@ -29,7 +31,7 @@ class FIRFilter(Block):
             name=name,
             inputs=[("u", None)],
             outputs=[("y", None)],
-            discrete=[(f"u_delay_{i}", None) for i in range(num_discrete)]
+            discrete=[(f"u_delay_{i}", None) for i in range(num_discrete)],
         )
         self.xd0 = np.zeros(num_discrete, dtype=float)
 
@@ -60,12 +62,13 @@ class WhiteNoise(Block):
     Outputs:
       [0]: noise value
     """
+
     def __init__(self, mean=0.0, std=1.0, seed=None, clock=None, name=None):
         self.mean = float(mean)
         self.std = float(std)
         self.rng = np.random.default_rng(seed)
         self.clock = clock
-        
+
         num_discrete = 1 if clock else 0
         super().__init__(
             num_inputs=0,
@@ -74,7 +77,7 @@ class WhiteNoise(Block):
             clock=clock,
             name=name,
             outputs=[("noise", None)],
-            discrete=[("noise_hold", None)] if clock else None
+            discrete=[("noise_hold", None)] if clock else None,
         )
         if clock:
             self.xd0 = np.array([self.mean])

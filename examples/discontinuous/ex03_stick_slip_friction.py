@@ -47,6 +47,7 @@ Example 16 -- Stick-slip friction (mass on a moving belt)
     Event times, the linear stick segments and the sinusoidal slip
     segment are all asserted against these closed forms.
 """
+
 import argparse
 from enum import Enum
 from pathlib import Path
@@ -60,20 +61,33 @@ class StickSlip(Block):
         STICK = 1
         SLIP = 2
 
-    def __init__(self, m=1.0, g=10.0, mu_s=0.5, mu_k=0.3, k=4.0, v_belt=1.0,
-                 x0=0.0, name="stickslip"):
+    def __init__(
+        self,
+        m=1.0,
+        g=10.0,
+        mu_s=0.5,
+        mu_k=0.3,
+        k=4.0,
+        v_belt=1.0,
+        x0=0.0,
+        name="stickslip",
+    ):
         self.m, self.k, self.v_belt = m, k, v_belt
         self.F_s = mu_s * m * g
         self.F_k = mu_k * m * g
         self.fsm = self.FSM.STICK
-        super().__init__(num_outputs=2, num_states=2, name=name,
-                         states=[("x", "m"), ("v", "m/s")],
-                         outputs=[("x", "m"), ("v", "m/s")])
-        self.x0 = np.array([x0, v_belt])          # start riding the belt
-        self.add_event(self.ev_breakaway, self.on_breakaway,
-                       direction=+1, name="break_away")
-        self.add_event(self.ev_capture, self.on_capture,
-                       direction=+1, name="capture")
+        super().__init__(
+            num_outputs=2,
+            num_states=2,
+            name=name,
+            states=[("x", "m"), ("v", "m/s")],
+            outputs=[("x", "m"), ("v", "m/s")],
+        )
+        self.x0 = np.array([x0, v_belt])  # start riding the belt
+        self.add_event(
+            self.ev_breakaway, self.on_breakaway, direction=+1, name="break_away"
+        )
+        self.add_event(self.ev_capture, self.on_capture, direction=+1, name="capture")
 
     def initialize(self):
         super().initialize()
@@ -81,7 +95,7 @@ class StickSlip(Block):
 
     def derivative(self, t, x):
         if self.fsm == self.FSM.STICK:
-            return np.array([x[1], 0.0])          # v pinned at v_belt
+            return np.array([x[1], 0.0])  # v pinned at v_belt
         # slipping slower than the belt: kinetic friction acts forward
         return np.array([x[1], (-self.k * x[0] + self.F_k) / self.m])
 
@@ -91,7 +105,7 @@ class StickSlip(Block):
     # ---- STICK -> SLIP: spring force reaches the static limit --------------
     def ev_breakaway(self, t, x):
         if self.fsm != self.FSM.STICK:
-            return -1.0                            # mode gate (Zeno protection)
+            return -1.0  # mode gate (Zeno protection)
         return self.k * x[0] - self.F_s
 
     def on_breakaway(self, t, x):
@@ -101,7 +115,7 @@ class StickSlip(Block):
     # ---- SLIP -> STICK: relative velocity returns to zero ------------------
     def ev_capture(self, t, x):
         if self.fsm != self.FSM.SLIP:
-            return -1.0                            # mode gate
+            return -1.0  # mode gate
         return x[1] - self.v_belt
 
     def on_capture(self, t, x):
@@ -110,13 +124,14 @@ class StickSlip(Block):
         if abs(self.k * x[0]) >= self.F_s - 1e-9:
             return None
         self.fsm = self.FSM.STICK
-        return np.array([x[0], self.v_belt])       # snap exactly onto the belt
+        return np.array([x[0], self.v_belt])  # snap exactly onto the belt
+
 
 def create_system_and_simulate(show_plot=False):
     k, v_belt = 4.0, 1.0
     F_s, F_k = 5.0, 3.0
-    x_c = F_k / k                                  # 0.75
-    w = 2.0                                        # sqrt(k/m)
+    x_c = F_k / k  # 0.75
+    w = 2.0  # sqrt(k/m)
 
     sys = System()
     mass = sys.add(StickSlip())
@@ -127,17 +142,20 @@ def create_system_and_simulate(show_plot=False):
     v = res[mass[1]]
 
     # ---- analytic event schedule -------------------------------------------
-    t1 = (F_s / k) / v_belt                        # 1.25: first break-away
-    t_slip = 3 * np.pi / 4                         # slip duration
-    t_stick = ( (F_s / k) - (2 * x_c - F_s / k) ) / v_belt    # 1.0
+    t1 = (F_s / k) / v_belt  # 1.25: first break-away
+    t_slip = 3 * np.pi / 4  # slip duration
+    t_stick = ((F_s / k) - (2 * x_c - F_s / k)) / v_belt  # 1.0
     period = t_slip + t_stick
 
     expected = []
     te, kind = t1, "break_away"
     while te < 9.0:
         expected.append((te, kind))
-        te, kind = ((te + t_slip, "capture") if kind == "break_away"
-                    else (te + t_stick, "break_away"))
+        te, kind = (
+            (te + t_slip, "capture")
+            if kind == "break_away"
+            else (te + t_stick, "break_away")
+        )
 
     # The engine's simultaneous-event sweep calls EVERY handler whose guard
     # sits at zero at a located crossing; at break-away v == v_belt too, so
@@ -146,39 +164,45 @@ def create_system_and_simulate(show_plot=False):
     # any 'capture' entry coinciding with a 'break_away' at the same instant.
     raw = [(tt, hname) for tt, bname, hname in res.events]
     breakaways = {round(tt, 9) for tt, n in raw if n == "break_away"}
-    events = [(tt, n) for tt, n in raw
-              if not (n == "capture" and round(tt, 9) in breakaways)]
+    events = [
+        (tt, n) for tt, n in raw if not (n == "capture" and round(tt, 9) in breakaways)
+    ]
     print("mode changes:", [(round(tt, 4), n) for tt, n in events])
-    assert len(events) == len(expected), \
+    assert len(events) == len(expected), (
         f"expected {len(expected)} mode switches, got {len(events)}"
+    )
     for (tt, name), (tt_x, name_x) in zip(events, expected):
         assert name == name_x, f"event order broken: {name} vs {name_x}"
         assert abs(tt - tt_x) < 1e-6, f"{name} at {tt}, analytic {tt_x}"
 
     # ---- stick segments: exactly linear, v == v_belt ------------------------
-    seg = (t > 1e-6) & (t < t1 - 1e-6)             # initial stick phase
-    assert check_signal_similarity(t[seg], v[seg], t[seg], np.full_like(t[seg], v_belt), atol=1e-9), \
-            "velocity during stick must equal belt speed"
-    assert check_signal_similarity(t[seg], x[seg], t[seg], v_belt * t[seg], atol=1e-9), \
-            "position during stick must ramp linearly"
+    seg = (t > 1e-6) & (t < t1 - 1e-6)  # initial stick phase
+    assert check_signal_similarity(
+        t[seg], v[seg], t[seg], np.full_like(t[seg], v_belt), atol=1e-9
+    ), "velocity during stick must equal belt speed"
+    assert check_signal_similarity(
+        t[seg], x[seg], t[seg], v_belt * t[seg], atol=1e-9
+    ), "position during stick must ramp linearly"
 
     # ---- slip segment: exact sinusoid about x_c ----------------------------
     seg = (t > t1 + 1e-6) & (t < t1 + t_slip - 1e-6)
     ts = t[seg] - t1
     x_exact = x_c + 0.5 * np.cos(w * ts) + 0.5 * np.sin(w * ts)
     v_exact = -np.sin(w * ts) + np.cos(w * ts)
-    
-    assert check_signal_similarity(t[seg], x[seg], t[seg], x_exact, atol=1e-6), \
-            "position during slip deviates from exact sinusoid"
-    assert check_signal_similarity(t[seg], v[seg], t[seg], v_exact, atol=1e-6), \
-            "velocity during slip deviates from exact sinusoid"
+
+    assert check_signal_similarity(t[seg], x[seg], t[seg], x_exact, atol=1e-6), (
+        "position during slip deviates from exact sinusoid"
+    )
+    assert check_signal_similarity(t[seg], v[seg], t[seg], v_exact, atol=1e-6), (
+        "velocity during slip deviates from exact sinusoid"
+    )
 
     # ---- the motion is periodic with the analytic period --------------------
     ba = [tt for tt, n in events if n == "break_away"]
-    assert all(abs(d - period) < 1e-6 for d in np.diff(ba)), \
+    assert all(abs(d - period) < 1e-6 for d in np.diff(ba)), (
         "break-away spacing must equal the analytic limit-cycle period"
-    print(f"stick-slip period = {np.diff(ba)[0]:.6f} "
-          f"(analytic {period:.6f})")
+    )
+    print(f"stick-slip period = {np.diff(ba)[0]:.6f} (analytic {period:.6f})")
 
     _plot(t, x, v, events, v_belt, show_plot)
     print("-- all assertions passed --")
@@ -187,6 +211,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(t, x, v, events, v_belt, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -197,11 +222,11 @@ def _plot(t, x, v, events, v_belt, show_plot=False):
     plt.plot(t, v, label="velocity v")
     plt.axhline(v_belt, color="k", ls=":", lw=1, label="belt speed")
     for tt, name in events:
-        plt.axvline(tt, color=("r" if name == "break_away" else "g"),
-                    lw=0.7, alpha=0.4)
-    plt.xlabel("t [s]"); plt.legend()
+        plt.axvline(tt, color=("r" if name == "break_away" else "g"), lw=0.7, alpha=0.4)
+    plt.xlabel("t [s]")
+    plt.legend()
     plt.title("Stick-slip: red = break-away, green = capture")
-    
+
     if show_plot:
         plt.show()
     else:

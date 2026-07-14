@@ -28,10 +28,10 @@ Usage is identical to Simulator:
     res = sim.run(0.0, 10.0, dt_max=0.01)
     sim = SimulatorClaude(sys, method="RK4")      # fixed step = dt_max
 """
+
 import numpy as np
 
-from .core import AlgebraicSolver, AlgebraicLoopError, Simulator, Solver, \
-    SolverResult
+from .core import AlgebraicSolver, AlgebraicLoopError, Simulator, Solver, SolverResult
 
 _EPS = float(np.finfo(float).eps)
 
@@ -106,8 +106,13 @@ def _hermite(t0, y0, f0, t1, y1, f1):
         x = (t - t0) / h
         x2 = x * x
         x3 = x2 * x
-        return ((2 * x3 - 3 * x2 + 1) * y0 + (x3 - 2 * x2 + x) * h * f0
-                + (-2 * x3 + 3 * x2) * y1 + (x3 - x2) * h * f1)
+        return (
+            (2 * x3 - 3 * x2 + 1) * y0
+            + (x3 - 2 * x2 + x) * h * f0
+            + (-2 * x3 + 3 * x2) * y1
+            + (x3 - x2) * h * f1
+        )
+
     return sol
 
 
@@ -124,13 +129,14 @@ _DP_A = (
 )
 _DP_B = np.array([35 / 384, 0.0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84])
 #: 5th-order minus embedded 4th-order weights (error estimator)
-_DP_E = np.array([71 / 57600, 0.0, -71 / 16695, 71 / 1920,
-                  -17253 / 339200, 22 / 525, -1 / 40])
+_DP_E = np.array(
+    [71 / 57600, 0.0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40]
+)
 
 _SAFETY = 0.9
 _MIN_FACTOR = 0.2
 _MAX_FACTOR = 10.0
-_ERR_EXPONENT = -0.2                      # -1 / (4 + 1)
+_ERR_EXPONENT = -0.2  # -1 / (4 + 1)
 
 
 def _rms_norm(v):
@@ -181,8 +187,7 @@ class ClaudeSolver(Solver):
     def __init__(self, method="RK45", rtol=1e-8, atol=1e-10):
         method = method.upper()
         if method not in ("RK45", "RK4", "EULER"):
-            raise ValueError(f"unknown method {method!r} "
-                             f"(choose RK45, RK4 or Euler)")
+            raise ValueError(f"unknown method {method!r} (choose RK45, RK4 or Euler)")
         self.method = method
         self.rtol = rtol
         self.atol = atol
@@ -203,7 +208,7 @@ class ClaudeSolver(Solver):
     def _fixed_step(self, fun, t, y, h, f0):
         if self.method == "EULER":
             y_new = y + h * f0
-        else:                                        # classic RK4
+        else:  # classic RK4
             k1 = f0
             k2 = fun(t + h / 2, y + h / 2 * k1)
             k3 = fun(t + h / 2, y + h / 2 * k2)
@@ -241,8 +246,7 @@ class ClaudeSolver(Solver):
 
         adaptive = self.method == "RK45"
         if adaptive:
-            h = _initial_step(fun, t0, y, f, t_bound, max_step,
-                              self.rtol, self.atol)
+            h = _initial_step(fun, t0, y, f, t_bound, max_step, self.rtol, self.atol)
         else:
             h = max_step if np.isfinite(max_step) else (t_bound - t0) / 1000.0
 
@@ -265,24 +269,28 @@ class ClaudeSolver(Solver):
             if adaptive:
                 while True:
                     y_new, f_new, err = self._dp_step(fun, t, y, h, f)
-                    scale = self.atol + self.rtol * np.maximum(np.abs(y),
-                                                               np.abs(y_new))
+                    scale = self.atol + self.rtol * np.maximum(np.abs(y), np.abs(y_new))
                     err_norm = _rms_norm(err / scale)
                     if err_norm <= 1.0:
-                        factor = (_MAX_FACTOR if err_norm == 0.0 else
-                                  min(_MAX_FACTOR,
-                                      _SAFETY * err_norm ** _ERR_EXPONENT))
+                        factor = (
+                            _MAX_FACTOR
+                            if err_norm == 0.0
+                            else min(_MAX_FACTOR, _SAFETY * err_norm**_ERR_EXPONENT)
+                        )
                         h_next = min(h * factor, max_step)
                         break
-                    h *= max(_MIN_FACTOR, _SAFETY * err_norm ** _ERR_EXPONENT)
+                    h *= max(_MIN_FACTOR, _SAFETY * err_norm**_ERR_EXPONENT)
                     if h < min_h:
                         return SolverResult(
-                                t=np.array(ts), y=np.array(ys).T, status=-1,
-                                success=False,
-                                message=f"required step size fell below the "
-                                        f"resolvable minimum at t={t:.6g}",
-                                t_events=[np.array(l) for l in t_events],
-                                y_events=[np.array(l) for l in y_events])
+                            t=np.array(ts),
+                            y=np.array(ys).T,
+                            status=-1,
+                            success=False,
+                            message=f"required step size fell below the "
+                            f"resolvable minimum at t={t:.6g}",
+                            t_events=[np.array(ev) for ev in t_events],
+                            y_events=[np.array(ev) for ev in y_events],
+                        )
             else:
                 y_new, f_new = self._fixed_step(fun, t, y, h, f)
                 h_next = h
@@ -298,8 +306,7 @@ class ClaudeSolver(Solver):
                     roots = []
                     for i in active:
                         gi = events[i]
-                        root = brentq(lambda tt: float(gi(tt, dense(tt))),
-                                      t, t_new)
+                        root = brentq(lambda tt: float(gi(tt, dense(tt))), t, t_new)
                         roots.append((root, i))
                     term_roots = [r for r, i in roots if terminals[i]]
                     t_stop = min(term_roots) if term_roots else None
@@ -322,10 +329,14 @@ class ClaudeSolver(Solver):
             h = h_next
 
         return SolverResult(
-                t=np.array(ts), y=np.array(ys).T, status=status,
-                success=True, message=message,
-                t_events=[np.array(l) for l in t_events],
-                y_events=[np.array(l) for l in y_events])
+            t=np.array(ts),
+            y=np.array(ys).T,
+            status=status,
+            success=True,
+            message=message,
+            t_events=[np.array(ev) for ev in t_events],
+            y_events=[np.array(ev) for ev in y_events],
+        )
 
 
 # ==============================================================================
@@ -360,8 +371,7 @@ class ClaudeAlgebraicSolver(AlgebraicSolver):
             try:
                 dy = np.linalg.solve(J, -r)
             except np.linalg.LinAlgError:
-                raise AlgebraicLoopError(
-                        "algebraic loop Jacobian is singular")
+                raise AlgebraicLoopError("algebraic loop Jacobian is singular")
             # damped line search: halve until the residual improves
             r_norm = np.max(np.abs(r))
             alpha = 1.0
@@ -373,15 +383,17 @@ class ClaudeAlgebraicSolver(AlgebraicSolver):
                 alpha *= 0.5
             else:
                 raise AlgebraicLoopError(
-                        "algebraic loop failed to converge "
-                        "(Newton step cannot reduce the residual)")
+                    "algebraic loop failed to converge "
+                    "(Newton step cannot reduce the residual)"
+                )
             y = y + alpha * dy
         r = np.max(np.abs(np.atleast_1d(residual(y))))
-        if r < self.tol * 1e3:            # accept near-converged
+        if r < self.tol * 1e3:  # accept near-converged
             return y
         raise AlgebraicLoopError(
-                f"algebraic loop failed to converge "
-                f"(max|residual|={r:.3g} after {self.maxiter} iterations)")
+            f"algebraic loop failed to converge "
+            f"(max|residual|={r:.3g} after {self.maxiter} iterations)"
+        )
 
 
 # ==============================================================================
@@ -408,12 +420,14 @@ class SimulatorClaude(Simulator):
     class swaps out).
     """
 
-    def __init__(self,
-                 system,
-                 solver=None,
-                 method: str = "RK45",
-                 rtol: float = 1e-8,
-                 atol: float = 1e-10):
-        super().__init__(system,
-                         solver=solver or ClaudeSolver(method=method,
-                                                       rtol=rtol, atol=atol))
+    def __init__(
+        self,
+        system,
+        solver=None,
+        method: str = "RK45",
+        rtol: float = 1e-8,
+        atol: float = 1e-10,
+    ):
+        super().__init__(
+            system, solver=solver or ClaudeSolver(method=method, rtol=rtol, atol=atol)
+        )

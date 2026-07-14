@@ -1,10 +1,20 @@
 """Tests for the '%' feedback operator:  forward % backward, and its
 composition with '>>' to close a loop (controller >> plant % sensor)."""
+
 import numpy as np
 import pytest
 
-from khimsim import (System, Simulator, Constant, Gain, Integrator,
-                     TransferFunction, Sum, FeedbackLoop, WiringError)
+from khimsim import (
+    System,
+    Simulator,
+    Constant,
+    Gain,
+    Integrator,
+    TransferFunction,
+    Sum,
+    FeedbackLoop,
+    WiringError,
+)
 
 
 # ==============================================================================
@@ -15,9 +25,9 @@ def test_percent_returns_feedback_loop():
     sensor = Gain(1.0, name="sensor")
     loop = plant % sensor
     assert isinstance(loop, FeedbackLoop)
-    assert isinstance(loop, tuple)                     # still a namedtuple
+    assert isinstance(loop, tuple)  # still a namedtuple
     assert isinstance(loop.junction, Sum)
-    assert loop.junction.signs == ["+", "-"]           # negative feedback
+    assert loop.junction.signs == ["+", "-"]  # negative feedback
     assert loop.forward is plant and loop.backward is sensor
     # unpacks like a tuple
     inp, out, junc, fwd, bwd = loop
@@ -29,7 +39,7 @@ def test_percent_autodiscovers_junction():
     ref = sys.add(Constant(1.0, name="ref"))
     plant = Integrator(name="plant")
     sensor = Gain(1.0, name="sensor")
-    ref >> plant % sensor                              # only ref is add()-ed
+    ref >> plant % sensor  # only ref is add()-ed
     sys.compile()
     names = sorted(b.name for b in sys.blocks)
     # the auto-created summing junction and both loop blocks were discovered
@@ -116,7 +126,7 @@ def test_loop_output_chains_downstream():
     res = Simulator(sys).run(0.0, 5.0, dt_max=0.01)
     y = 1 - np.exp(-res.t)
     assert np.max(np.abs(res[plant] - y)) < 1e-6
-    assert np.max(np.abs(res[scope] - 10 * y)) < 1e-5   # scope = 10 * loop out
+    assert np.max(np.abs(res[scope] - 10 * y)) < 1e-5  # scope = 10 * loop out
 
 
 def test_loop_as_left_operand():
@@ -127,8 +137,8 @@ def test_loop_as_left_operand():
     sensor = Gain(1.0, name="sensor")
     scope = Gain(2.0, name="scope")
     loop = plant % sensor
-    ref >> loop            # feed the loop
-    loop >> scope          # loop.output -> scope
+    ref >> loop  # feed the loop
+    loop >> scope  # loop.output -> scope
     res = Simulator(sys).run(0.0, 4.0, dt_max=0.01)
     assert np.max(np.abs(res[scope] - 2 * (1 - np.exp(-res.t)))) < 1e-5
 
@@ -152,6 +162,6 @@ def test_percent_forward_needs_input_and_output():
 
 def test_percent_backward_needs_input_and_output():
     plant = Integrator(name="plant")
-    src = Constant(1.0, name="c")       # no input -> invalid feedback path
+    src = Constant(1.0, name="c")  # no input -> invalid feedback path
     with pytest.raises(WiringError):
         _ = plant % src

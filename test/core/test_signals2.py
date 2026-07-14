@@ -53,8 +53,12 @@ def signals_similar(
         True if the two signals are similar within tolerance.
     """
 
-    t1, y1 = _prepare_time_signal(t1, y1, axis=axis, duplicate=duplicate, time_tol=time_tol)
-    t2, y2 = _prepare_time_signal(t2, y2, axis=axis, duplicate=duplicate, time_tol=time_tol)
+    t1, y1 = _prepare_time_signal(
+        t1, y1, axis=axis, duplicate=duplicate, time_tol=time_tol
+    )
+    t2, y2 = _prepare_time_signal(
+        t2, y2, axis=axis, duplicate=duplicate, time_tol=time_tol
+    )
 
     if y1.shape[:-1] != y2.shape[:-1]:
         return False
@@ -90,8 +94,7 @@ def _prepare_time_signal(t, y, *, axis, duplicate, time_tol):
 
     if y.shape[axis] != len(t):
         raise ValueError(
-            f"time length {len(t)} does not match signal shape {y.shape} "
-            f"on axis {axis}"
+            f"time length {len(t)} does not match signal shape {y.shape} on axis {axis}"
         )
 
     if not np.all(np.isfinite(t)):
@@ -139,7 +142,9 @@ def _prepare_time_signal(t, y, *, axis, duplicate, time_tol):
     y = np.stack(y_new, axis=-1)
 
     if np.any(np.diff(t) <= 0):
-        raise ValueError("time array must be strictly increasing after duplicate handling")
+        raise ValueError(
+            "time array must be strictly increasing after duplicate handling"
+        )
 
     return t, y
 
@@ -153,20 +158,17 @@ def _interp_signal(t, y, grid):
 
     flat = y.reshape((-1, y.shape[-1]))
 
-    interpolated = np.vstack([
-        np.interp(grid, t, row)
-        for row in flat
-    ])
+    interpolated = np.vstack([np.interp(grid, t, row) for row in flat])
 
     return interpolated.reshape(y.shape[:-1] + (len(grid),))
-    
-    
+
+
 def test_signal_simulation():
     t_expected = np.linspace(0, 10, 1001)
     y_expected = np.sin(t_expected)
 
     t_sim = np.linspace(0, 10, 137)
-    y_sim = np.sin(t_sim) #+ 1e-7 * np.random.randn(len(t_sim))
+    y_sim = np.sin(t_sim)  # + 1e-7 * np.random.randn(len(t_sim))
 
     assert signals_similar(
         t_expected,

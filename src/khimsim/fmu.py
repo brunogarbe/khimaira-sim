@@ -11,6 +11,7 @@ FMUs come in two flavors, each wrapped by its own block:
   derivatives) and khimsim's solver integrates them like any other
   continuous block.
 """
+
 import os
 from ctypes import POINTER, c_double
 
@@ -18,12 +19,14 @@ import numpy as np
 from .core import Block, PeriodicClock, StopSimulation
 from ._logging import get_logger
 
-__all__ = ['FMUCoSimulation', 'FMUModelExchange']
+__all__ = ["FMUCoSimulation", "FMUModelExchange"]
 
 log = get_logger("fmu")
 
-_FMPY_HINT = ("this feature requires the optional 'fmpy' package "
-              "(pip install fmpy, or pip install khimsim[fmu])")
+_FMPY_HINT = (
+    "this feature requires the optional 'fmpy' package "
+    "(pip install fmpy, or pip install khimsim[fmu])"
+)
 
 #: FMI variable types mapped to khimsim's (float) signal ports
 _REAL_TYPES = {"Real", "Float64", "Float32"}
@@ -35,43 +38,42 @@ def _real_ptr(arr):
 
 
 class _FMURealAccess:
-        """Shared Real-variable plumbing for the FMU blocks (expects
-        self.md, self.fmu, self.name, self.start_values)."""
+    """Shared Real-variable plumbing for the FMU blocks (expects
+    self.md, self.fmu, self.name, self.start_values)."""
 
-        def _get_reals(self, refs):
-                if not refs:
-                        return []
-                if self.md.fmiVersion == "3.0":
-                        return self.fmu.getFloat64(refs)
-                return self.fmu.getReal(refs)
+    def _get_reals(self, refs):
+        if not refs:
+            return []
+        if self.md.fmiVersion == "3.0":
+            return self.fmu.getFloat64(refs)
+        return self.fmu.getReal(refs)
 
-        def _set_reals(self, refs, values):
-                if not refs:
-                        return
-                if self.md.fmiVersion == "3.0":
-                        self.fmu.setFloat64(refs, values)
-                else:
-                        self.fmu.setReal(refs, values)
+    def _set_reals(self, refs, values):
+        if not refs:
+            return
+        if self.md.fmiVersion == "3.0":
+            self.fmu.setFloat64(refs, values)
+        else:
+            self.fmu.setReal(refs, values)
 
-        def _apply_start_values(self):
-                if not self.start_values:
-                        return
-                by_name = {v.name: v for v in self.md.modelVariables}
-                refs, vals = [], []
-                for var_name, value in self.start_values.items():
-                        var = by_name.get(var_name)
-                        if var is None:
-                                raise KeyError(
-                                        f"{self.name}: FMU has no variable "
-                                        f"'{var_name}'")
-                        if var.type not in _REAL_TYPES:
-                                raise TypeError(
-                                        f"{self.name}: start value '{var_name}' has "
-                                        f"FMI type {var.type}; only Real variables "
-                                        f"are supported")
-                        refs.append(var.valueReference)
-                        vals.append(float(value))
-                self._set_reals(refs, vals)
+    def _apply_start_values(self):
+        if not self.start_values:
+            return
+        by_name = {v.name: v for v in self.md.modelVariables}
+        refs, vals = [], []
+        for var_name, value in self.start_values.items():
+            var = by_name.get(var_name)
+            if var is None:
+                raise KeyError(f"{self.name}: FMU has no variable '{var_name}'")
+            if var.type not in _REAL_TYPES:
+                raise TypeError(
+                    f"{self.name}: start value '{var_name}' has "
+                    f"FMI type {var.type}; only Real variables "
+                    f"are supported"
+                )
+            refs.append(var.valueReference)
+            vals.append(float(value))
+        self._set_reals(refs, vals)
 
 
 class FMUCoSimulation(_FMURealAccess, Block):
@@ -111,8 +113,9 @@ class FMUCoSimulation(_FMURealAccess, Block):
       mapped to ports and cannot be set via start_values.
     """
 
-    def __init__(self, path, period=0.1, clock=None, start_values=None,
-                 start_time=0.0, name=None):
+    def __init__(
+        self, path, period=0.1, clock=None, start_values=None, start_time=0.0, name=None
+    ):
         try:
             from fmpy import read_model_description, extract
         except ImportError as exc:
@@ -127,17 +130,24 @@ class FMUCoSimulation(_FMURealAccess, Block):
         if self.md.coSimulation is None:
             raise ValueError(
                 f"'{path}' does not implement Co-Simulation "
-                f"(Model Exchange FMUs are not supported yet)")
+                f"(Model Exchange FMUs are not supported yet)"
+            )
         if self.md.fmiVersion not in ("2.0", "3.0"):
             raise ValueError(
-                f"unsupported FMI version {self.md.fmiVersion!r} "
-                f"(supported: 2.0, 3.0)")
+                f"unsupported FMI version {self.md.fmiVersion!r} (supported: 2.0, 3.0)"
+            )
         self.unzip_dir = extract(path)
 
-        in_vars = [v for v in self.md.modelVariables
-                   if v.causality == "input" and v.type in _REAL_TYPES]
-        out_vars = [v for v in self.md.modelVariables
-                    if v.causality == "output" and v.type in _REAL_TYPES]
+        in_vars = [
+            v
+            for v in self.md.modelVariables
+            if v.causality == "input" and v.type in _REAL_TYPES
+        ]
+        out_vars = [
+            v
+            for v in self.md.modelVariables
+            if v.causality == "output" and v.type in _REAL_TYPES
+        ]
         self._in_refs = [v.valueReference for v in in_vars]
         self._out_refs = [v.valueReference for v in out_vars]
 
@@ -151,8 +161,9 @@ class FMUCoSimulation(_FMURealAccess, Block):
             outputs=[(v.name, v.unit) for v in out_vars],
         )
         if self.clock is None:
-            self.clock = PeriodicClock(period=self.period, start=start_time,
-                                       name=f"{self.name}_clock")
+            self.clock = PeriodicClock(
+                period=self.period, start=start_time, name=f"{self.name}_clock"
+            )
         self.clock.bind(self)
 
         self.fmu = None
@@ -163,13 +174,12 @@ class FMUCoSimulation(_FMURealAccess, Block):
         super().initialize()
         if self.fmu is None:
             from fmpy import instantiate_fmu
-            log.debug("%s: instantiate CS FMU (FMI %s)", self.name,
-                      self.md.fmiVersion)
-            self.fmu = instantiate_fmu(self.unzip_dir, self.md,
-                                       fmi_type="CoSimulation")
+
+            log.debug("%s: instantiate CS FMU (FMI %s)", self.name, self.md.fmiVersion)
+            self.fmu = instantiate_fmu(self.unzip_dir, self.md, fmi_type="CoSimulation")
         else:
             log.debug("%s: reset CS FMU", self.name)
-            self.fmu.reset()          # same System simulated again
+            self.fmu.reset()  # same System simulated again
         if self.md.fmiVersion == "3.0":
             self._apply_start_values()
             self.fmu.enterInitializationMode(startTime=self.start_time)
@@ -180,7 +190,7 @@ class FMUCoSimulation(_FMURealAccess, Block):
         self.fmu.exitInitializationMode()
         self.y_hold = np.array(self._get_reals(self._out_refs), dtype=float)
 
-    def output(self, t):              # no 'u': breaks feedthrough loops
+    def output(self, t):  # no 'u': breaks feedthrough loops
         return self.y_hold
 
     def update(self, t, u):
@@ -189,7 +199,7 @@ class FMUCoSimulation(_FMURealAccess, Block):
         self.y_hold = np.array(self._get_reals(self._out_refs), dtype=float)
         if self.num_inputs:
             self._set_reals(self._in_refs, [float(v) for v in u])
-        self.fmu.doStep(t, self.period)      # FMI3 returns a tuple; ignored
+        self.fmu.doStep(t, self.period)  # FMI3 returns a tuple; ignored
 
     def finish(self):
         super().finish()
@@ -197,7 +207,7 @@ class FMUCoSimulation(_FMURealAccess, Block):
             try:
                 self.fmu.terminate()
             except Exception:
-                pass                  # already terminated / FMU misbehaving
+                pass  # already terminated / FMU misbehaving
 
     def __del__(self):
         try:
@@ -262,21 +272,29 @@ class FMUModelExchange(_FMURealAccess, Block):
         if self.md.modelExchange is None:
             raise ValueError(
                 f"'{path}' does not implement Model Exchange "
-                f"(use FMUCoSimulation instead)")
+                f"(use FMUCoSimulation instead)"
+            )
         if self.md.fmiVersion != "2.0":
             raise ValueError(
-                f"FMUModelExchange supports FMI 2.0 only "
-                f"(got {self.md.fmiVersion!r})")
+                f"FMUModelExchange supports FMI 2.0 only (got {self.md.fmiVersion!r})"
+            )
         self.unzip_dir = extract(path)
 
         # only CONTINUOUS inputs can legally be set while the FMU is in
         # continuous-time mode (FMI 2.0); discrete-variability inputs would
         # need event mode, which arrives with event support
-        in_vars = [v for v in self.md.modelVariables
-                   if v.causality == "input" and v.type in _REAL_TYPES
-                   and v.variability == "continuous"]
-        out_vars = [v for v in self.md.modelVariables
-                    if v.causality == "output" and v.type in _REAL_TYPES]
+        in_vars = [
+            v
+            for v in self.md.modelVariables
+            if v.causality == "input"
+            and v.type in _REAL_TYPES
+            and v.variability == "continuous"
+        ]
+        out_vars = [
+            v
+            for v in self.md.modelVariables
+            if v.causality == "output" and v.type in _REAL_TYPES
+        ]
         self._in_refs = [v.valueReference for v in in_vars]
         self._out_refs = [v.valueReference for v in out_vars]
         self._nx = self.md.numberOfContinuousStates
@@ -299,12 +317,20 @@ class FMUModelExchange(_FMURealAccess, Block):
         # every FMI event indicator is a khimsim zero-crossing; all share
         # the one handler that runs the FMI event-mode protocol
         for k in range(self._nz):
-            self.add_event(self._make_indicator(k), self._handle_fmi_event,
-                           direction=0, name=f"fmi_indicator_{k}")
+            self.add_event(
+                self._make_indicator(k),
+                self._handle_fmi_event,
+                direction=0,
+                name=f"fmi_indicator_{k}",
+            )
         # time events: g(t) = t_next - t falls through zero at the
         # scheduled instant (constant +1 while none is scheduled)
-        self.add_event(self._time_event_guard, self._handle_fmi_event,
-                       direction=-1, name="fmi_time_event")
+        self.add_event(
+            self._time_event_guard,
+            self._handle_fmi_event,
+            direction=-1,
+            name="fmi_time_event",
+        )
 
     # ---- FMU lifecycle -------------------------------------------------------
     def _init_fmu(self):
@@ -314,10 +340,16 @@ class FMUModelExchange(_FMURealAccess, Block):
             return
         if self.fmu is None:
             from fmpy import instantiate_fmu
-            log.debug("%s: instantiate ME FMU (%d states, %d indicators)",
-                      self.name, self._nx, self._nz)
-            self.fmu = instantiate_fmu(self.unzip_dir, self.md,
-                                       fmi_type="ModelExchange")
+
+            log.debug(
+                "%s: instantiate ME FMU (%d states, %d indicators)",
+                self.name,
+                self._nx,
+                self._nz,
+            )
+            self.fmu = instantiate_fmu(
+                self.unzip_dir, self.md, fmi_type="ModelExchange"
+            )
         else:
             log.debug("%s: reset ME FMU", self.name)
             self.fmu.reset()
@@ -329,12 +361,18 @@ class FMUModelExchange(_FMURealAccess, Block):
 
         # initial event iteration (FMI 2.0 protocol)
         while True:
-            (needed, terminate, _nominals_changed, _values_changed,
-             next_event_defined, next_event_time) = self.fmu.newDiscreteStates()
+            (
+                needed,
+                terminate,
+                _nominals_changed,
+                _values_changed,
+                next_event_defined,
+                next_event_time,
+            ) = self.fmu.newDiscreteStates()
             if terminate:
                 raise RuntimeError(
-                        f"{self.name}: FMU requested termination during "
-                        f"initialization")
+                    f"{self.name}: FMU requested termination during initialization"
+                )
             if not needed:
                 break
         self._next_time_event = next_event_time if next_event_defined else None
@@ -349,17 +387,19 @@ class FMUModelExchange(_FMURealAccess, Block):
     # ---- FMI events ------------------------------------------------------------
     def _make_indicator(self, k):
         """Zero-crossing function for the k-th FMI event indicator."""
+
         def indicator(t, x, u):
             self._sync(t, x, u)
             z = np.zeros(self._nz)
             self.fmu.getEventIndicators(_real_ptr(z), self._nz)
             return z[k]
+
         indicator.__name__ = f"fmi_indicator_{k}"
         return indicator
 
     def _time_event_guard(self, t):
         if self._next_time_event is None:
-            return 1.0                    # nothing scheduled: constant sign
+            return 1.0  # nothing scheduled: constant sign
         return self._next_time_event - t
 
     def _run_event_iteration(self):
@@ -367,11 +407,17 @@ class FMUModelExchange(_FMURealAccess, Block):
         continuous states. Updates the scheduled time event."""
         values_changed = False
         while True:
-            (needed, terminate, _nominals_changed, changed,
-             next_event_defined, next_event_time) = self.fmu.newDiscreteStates()
+            (
+                needed,
+                terminate,
+                _nominals_changed,
+                changed,
+                next_event_defined,
+                next_event_time,
+            ) = self.fmu.newDiscreteStates()
             values_changed = values_changed or changed
             if terminate:
-                raise StopSimulation      # clean end-of-run, history kept
+                raise StopSimulation  # clean end-of-run, history kept
             if not needed:
                 break
         self._next_time_event = next_event_time if next_event_defined else None
@@ -437,7 +483,7 @@ class FMUModelExchange(_FMURealAccess, Block):
 
     def initialize(self):
         super().initialize()
-        self._init_fmu()          # covers zero-state FMUs (initial() not called)
+        self._init_fmu()  # covers zero-state FMUs (initial() not called)
 
     def derivative(self, t, x, u):
         self._sync(t, x, u)

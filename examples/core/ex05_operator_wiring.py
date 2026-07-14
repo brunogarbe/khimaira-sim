@@ -31,6 +31,7 @@ Example 20 -- Wiring with the '>>' operator (indices and named ports)
     trajectories are asserted identical to each other (same compiled
     structure => same solver steps => same floats).
 """
+
 import argparse
 from pathlib import Path
 import numpy as np
@@ -72,8 +73,8 @@ def build_named():
     err = sys.add(Sum(signs="+-", name="err"))
     g = sys.add(Gain(KP, name="g"))
     plant = sys.add(Integrator(name="plant"))
-    ref.y0 >> err.u0            # ports carry the auto-generated (or user)
-    plant.y0 >> err.u1          # names from the block metadata
+    ref.y0 >> err.u0  # ports carry the auto-generated (or user)
+    plant.y0 >> err.u1  # names from the block metadata
     err.y0 >> g.u0
     g.y0 >> plant.u0
     return sys, plant
@@ -81,15 +82,18 @@ def build_named():
 
 def create_system_and_simulate(show_plot=False):
     results = {}
-    for label, builder in [("classic connect()", build_classic),
-                           ("indexed  blk[i] >>", build_indexed),
-                           ("named    blk.y0 >>", build_named)]:
+    for label, builder in [
+        ("classic connect()", build_classic),
+        ("indexed  blk[i] >>", build_indexed),
+        ("named    blk.y0 >>", build_named),
+    ]:
         sys, plant = builder()
         res = Simulator(sys).run(0.0, 2.0, dt_max=0.01)
         y = res[plant]
-        
-        assert check_signal_similarity(res.t, y, res.t, 1.0 - np.exp(-KP * res.t), atol=1e-6), \
-                f"{label}: output deviates from analytical result"
+
+        assert check_signal_similarity(
+            res.t, y, res.t, 1.0 - np.exp(-KP * res.t), atol=1e-6
+        ), f"{label}: output deviates from analytical result"
         results[label] = (res.t, y)
 
     # all three builds are the SAME system: identical floats, not just close
@@ -113,6 +117,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(t, y, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -121,9 +126,10 @@ def _plot(t, y, show_plot=False):
     plt.figure()
     plt.plot(t, y, label="closed loop (any wiring style)")
     plt.plot(t, 1 - np.exp(-KP * t), "k--", lw=1, label="analytic")
-    plt.xlabel("t [s]"); plt.legend()
+    plt.xlabel("t [s]")
+    plt.legend()
     plt.title("connect() == blk[i] >> == blk.name >> (same system)")
-    
+
     if show_plot:
         plt.show()
     else:

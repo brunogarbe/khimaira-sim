@@ -19,8 +19,9 @@ MODULES = [
     "khimsim.comm",
     "khimsim.gemini",
     "khimsim.auxiliar",
-    "khimsim.analysis"
+    "khimsim.analysis",
 ]
+
 
 def test_all_modules_define_all():
     for mod_name in MODULES:
@@ -38,20 +39,24 @@ def test_no_export_collisions():
         for name in __all__:
             if name in exported_names:
                 other_mod = exported_names[name]
-                pytest.fail(f"Collision: Name '{name}' is exported by both '{mod_name}' and '{other_mod}'")
+                pytest.fail(
+                    f"Collision: Name '{name}' is exported by both '{mod_name}' and '{other_mod}'"
+                )
             exported_names[name] = mod_name
 
 
 def test_port_unit_mismatch_warning():
     from khimsim import Block, System
-    
+
     b1 = Block(num_outputs=1, outputs=[("y", "m/s")])
     b2 = Block(num_inputs=1, inputs=[("u", "rad/s")])
-    
+
     sys = System()
     sys.add(b1)
     sys.add(b2)
-    
-    with pytest.warns(UserWarning, match=r"Unit mismatch: connecting .* output 0 \('m/s'\) to .* input 0 \('rad/s'\)"):
-        sys.connect(b1, 0, b2, 0)
 
+    with pytest.warns(
+        UserWarning,
+        match=r"Unit mismatch: connecting .* output 0 \('m/s'\) to .* input 0 \('rad/s'\)",
+    ):
+        sys.connect(b1, 0, b2, 0)

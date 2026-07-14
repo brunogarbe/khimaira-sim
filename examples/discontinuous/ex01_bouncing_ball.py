@@ -37,6 +37,7 @@ Example 14 -- The ideal bouncing ball (the hybrid-systems "hello world")
 
     All three sequences are asserted against the simulation's event log.
 """
+
 import argparse
 from enum import Enum
 from pathlib import Path
@@ -53,10 +54,14 @@ class BouncingBall(Block):
     def __init__(self, h0=1.0, e=0.8, g=9.81, v_stop=0.02, name="ball"):
         self.fsm = self.FSM.MOVING
         self.e, self.g, self.v_stop = e, g, v_stop
-        super().__init__(num_outputs=2, num_states=2, name=name,
-                         states=[("height", "m"), ("velocity", "m/s")],
-                         outputs=[("height", "m"), ("velocity", "m/s")],
-                         events=[])
+        super().__init__(
+            num_outputs=2,
+            num_states=2,
+            name=name,
+            states=[("height", "m"), ("velocity", "m/s")],
+            outputs=[("height", "m"), ("velocity", "m/s")],
+            events=[],
+        )
         self.x0 = np.array([h0, 0.0])
         self.add_event(self.hit_ground, self.impact, direction=+1, name="impact")
 
@@ -76,11 +81,11 @@ class BouncingBall(Block):
         # mode-gated guard: a stopped ball sits AT h = 0 and must not re-fire
         if self.fsm == self.FSM.STOPPED:
             return -1.0
-        return -x[0]                     # rises through 0 as the ball falls
+        return -x[0]  # rises through 0 as the ball falls
 
     def impact(self, t, x):
         x = np.array(x, dtype=float)
-        if abs(x[1]) < self.v_stop:      # too slow: end the Zeno cascade
+        if abs(x[1]) < self.v_stop:  # too slow: end the Zeno cascade
             self.fsm = self.FSM.STOPPED
             return np.array([0.0, 0.0])
         return np.array([0.0, -self.e * x[1]])
@@ -88,7 +93,7 @@ class BouncingBall(Block):
 
 def create_system_and_simulate(show_plot=False):
     h0, e, g = 1.0, 0.8, 9.81
-    T_end = 3.5                          # safely before the Zeno time ~4.06 s
+    T_end = 3.5  # safely before the Zeno time ~4.06 s
 
     sys = System()
     ball = sys.add(BouncingBall(h0=h0, e=e, g=g))
@@ -112,21 +117,23 @@ def create_system_and_simulate(show_plot=False):
     print(f"{len(t_events)} impacts in {T_end} s (analytic: {len(t_impacts)})")
     assert len(t_events) == len(t_impacts), "impact count differs from analytic"
 
-    assert check_signal_similarity(t_events, t_events, t_impacts, t_impacts, atol=1e-6), \
-            "event location missed the analytic impact times"
+    assert check_signal_similarity(
+        t_events, t_events, t_impacts, t_impacts, atol=1e-6
+    ), "event location missed the analytic impact times"
 
     # ---- rebound velocities and peak heights -------------------------------
     for n, te in enumerate(t_events, start=1):
-        i = np.where(np.abs(t - te) < 1e-12)[0][-1]     # post-jump sample
-        assert abs(v[i] - e ** n * v1) < 1e-6, f"rebound speed wrong at impact {n}"
+        i = np.where(np.abs(t - te) < 1e-12)[0][-1]  # post-jump sample
+        assert abs(v[i] - e**n * v1) < 1e-6, f"rebound speed wrong at impact {n}"
 
         t_lo = te
         t_hi = t_events[n] if n < len(t_events) else T_end
         seg = (t > t_lo) & (t < t_hi)
         h_peak_theory = h0 * e ** (2 * n)
-        if np.any(seg) and t_hi - t_lo > 0.05:          # flight long enough to peak
-            assert abs(np.max(h[seg]) - h_peak_theory) < 1e-4, \
+        if np.any(seg) and t_hi - t_lo > 0.05:  # flight long enough to peak
+            assert abs(np.max(h[seg]) - h_peak_theory) < 1e-4, (
                 f"peak height wrong after impact {n}"
+            )
 
     # ball never (visibly) penetrates the floor
     assert np.min(h) > -1e-7, "ball penetrated the floor"
@@ -138,6 +145,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(sys, ball, t_events, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -149,7 +157,8 @@ def _plot(sys, ball, t_events, show_plot=False):
     for te in t_events:
         ax.axvline(te, color="0.85", lw=0.8, zorder=0)
     ax.axhline(0, color="k", lw=0.5)
-    ax.set_xlabel("t [s]"); ax.set_title("Ideal bouncing ball (e = 0.8)")
+    ax.set_xlabel("t [s]")
+    ax.set_title("Ideal bouncing ball (e = 0.8)")
     ax.legend()
 
     if show_plot:
