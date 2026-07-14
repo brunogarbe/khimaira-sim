@@ -13,12 +13,23 @@ from scipy.optimize import fsolve
 from collections import namedtuple
 
 import logging
-logger = logging.getLogger("khimsim")
-logger.addHandler(logging.NullHandler())
+from ._logging import get_logger
+
+# subsystem loggers -- toggle independently, e.g.
+#   khimsim.enable_logging("DEBUG", "simulator")
+log_system = get_logger("system")        # wiring / compile
+log_sim = get_logger("simulator")        # run() dispatch + region loop
+log_sched = get_logger("scheduler")      # clock ticks / region boundaries
+log_solver = get_logger("solver")        # ODE backend calls
+log_events = get_logger("events")        # zero-crossing detection / handlers
+
+# legacy module-level name kept so existing references keep working
+logger = get_logger("simulator")
 
 __all__ = [
     'AlgebraicGroup', 'AlgebraicLoopError', 'AlgebraicSolver', 'Block',
     'BlockData', 'BlockOrderError', 'BlockSpec', 'Clock', 'Connection',
+    'DynamicClock',
     'EventHandler', 'FeedbackLoop', 'FsolveAlgebraicSolver', 'ListClock',
     'NotImplementedFunctionError', 'PeriodicClock', 'Port', 'PortBundle',
     'PortRef', 'Region', 'Scheduler', 'SchedulerEvent', 'ScipySolver',
@@ -50,11 +61,43 @@ class EventHandler:
         self.name = name or getattr(handler, "__name__", "event")
 
 
-@dataclass
 class Region:
-    t_start: float
-    t_final: float
-    clock_handlers: list          # FIX: annotation was the literal `[]`
+    """One clock-bounded span of the timeline: integrate [t_start, t_final]
+    after applying clock_handlers (the clocks whose tick falls at t_start).
+
+    t_final is computed LAZILY and then frozen: the boundary is the earliest
+    next tick of any live clock, but a DynamicClock may be (re)scheduled by a
+    handler that runs at t_start *after* this Region is created. Deferring the
+    boundary to first access -- which the Simulator triggers only after
+    running the handlers -- lets such a reschedule move the boundary. Eager
+    callers (Scheduler.get_regions) read t_final before any handler runs, so
+    they still get the pre-handler snapshot, unchanged from before.
+
+    A plain t_final may also be passed explicitly (clocks=None), which simply
+    freezes that value -- used by any code constructing Regions directly.
+    """
+
+    def __init__(self, t_start, t_final=None, clock_handlers=None,
+                 clocks=None, t_end=None):
+        self.t_start = t_start
+        self.clock_handlers = clock_handlers if clock_handlers is not None else []
+        self._t_final = t_final
+        self._clocks = clocks
+        self._t_end = t_end
+
+    @property
+    def t_final(self):
+        if self._t_final is None:
+            t_list = [self._t_end]
+            for c in self._clocks:
+                if not c.end():
+                    t_list.append(c.actual_tick())
+            self._t_final = min(t_list)     # freeze on first access
+        return self._t_final
+
+    def __repr__(self):
+        return (f"Region(t_start={self.t_start}, t_final={self.t_final}, "
+                f"{len(self.clock_handlers)} handler clocks)")
 
 
 # --------------------------------------------------------------------------
@@ -233,6 +276,11 @@ class PortRef:
 
     # ---- wiring: src >> dst --------------------------------------------------
     def __rshift__(self, other):
+        if isinstance(other, FeedbackLoop):
+            # feed this signal into the loop's summing junction and hand back
+            # the loop output, so `ctrl >> plant % sensor >> ...` chains
+            self >> other.input
+            return other.output
         if isinstance(other, Block):
             other = PortRef(other,
                             out_index=0 if other.num_outputs > 0 else None,
@@ -587,6 +635,44 @@ class Block(ABC):
                         raise WiringError(f"{self.name} has no outputs to wire from")
                 return PortRef(self, out_index=0) >> other
 
+        def __mod__(self, backward):
+                """forward % backward -> a NEGATIVE feedback loop with `self` as
+                the forward path and `backward` in the feedback path. An error
+                summing junction (Sum '+-') is created automatically and the
+                three connections are recorded as deferred '>>' wires, so the
+                junction is discovered and registered at compile time like any
+                other lazy connection -- no System reference needed here.
+
+                Compose it with '>>' to close a loop around a reference:
+
+                    controller >> plant % sensor        # negative feedback
+                    ref[0] >> plant % sensor >> scope    # chains through it
+
+                ('%' binds tighter than '>>', so `a >> b % c` is `a >> (b % c)'.)
+                Returns a FeedbackLoop whose .input / .output are the junction
+                input and the forward output; for positive feedback or unity
+                feedback use System.feedback(..., sign=+1 / backward=None)."""
+                if not isinstance(backward, Block):
+                        return NotImplemented
+                if self.num_inputs == 0 or self.num_outputs == 0:
+                        raise WiringError(
+                                f"{self.name} needs both an input and an output to "
+                                f"be a feedback forward path")
+                if backward.num_inputs == 0 or backward.num_outputs == 0:
+                        raise WiringError(
+                                f"{backward.name} needs both an input and an output "
+                                f"to be a feedback path")
+                from .math import Sum
+                junction = Sum(signs="+-", name=f"{self.name}_fbsum")
+                # junction -> forward -> backward -> junction(-), all deferred
+                PortRef(junction, out_index=0) >> PortRef(self, in_index=0)
+                PortRef(self, out_index=0) >> PortRef(backward, in_index=0)
+                PortRef(backward, out_index=0) >> PortRef(junction, in_index=1)
+                return FeedbackLoop(input=PortRef(junction, in_index=0),
+                                    output=PortRef(self, out_index=0),
+                                    junction=junction, forward=self,
+                                    backward=backward)
+
         def __repr__(self):
                 return f"<{self.name}: {self.num_inputs}u/{self.num_outputs}y" \
                 f"/{self.num_states}x/{self.num_discrete}xd>"
@@ -615,6 +701,21 @@ class Block(ABC):
 # Clock: periodic ticks + explicit tick lists
 # --------------------------------------------------------------------------
 class Clock(ABC):
+        """
+        A source of discrete tick instants. Modelled as a peekable cursor:
+        actual_tick() peeks the next tick without consuming it, next_tick()
+        advances, end() reports exhaustion, restart() rewinds. The Scheduler
+        pulls ticks through this cursor lazily, so a clock whose upcoming
+        tick changes between ticks (a dynamic / self-rescheduling clock) is
+        honoured on the very next region -- see DynamicClock.
+
+        Clock is also an Iterable (not a one-shot Iterator): iterating it
+        rewinds first and yields a FRESH traversal of its tick times, so the
+        same clock -- and the System owning it -- can be run repeatedly.
+        Iterating an unbounded clock (e.g. PeriodicClock) never terminates;
+        wrap it in itertools.islice to inspect a prefix.
+        """
+
         def __init__(self):
                 self.blocks = []
 
@@ -645,6 +746,16 @@ class Clock(ABC):
                 repeatedly. Subclasses with different tick state override."""
                 if hasattr(self, "counter"):
                         self.counter = 0
+
+        def __iter__(self):
+                """Yield tick times from the start, lazily, to exhaustion.
+                Rewinds the cursor first (so it is repeatable) and leaves it
+                advanced -- the Scheduler restarts every clock before a run,
+                so this is safe to use for inspection between runs."""
+                self.restart()
+                while not self.end():
+                        yield self.actual_tick()
+                        self.next_tick()
 
 
 class PeriodicClock(Clock):
@@ -714,6 +825,54 @@ class ListClock(Clock):
                                 cb(t)
 
 
+class DynamicClock(Clock):
+        """
+        A clock whose next tick time is decided at RUNTIME, not fixed in
+        advance -- the capability the lazy Scheduler unlocks.
+
+        schedule(t) sets the next tick; once that tick fires the clock goes
+        dormant until schedule() is called again (typically from `handler`,
+        run at each tick, or from any block/event handler holding a
+        reference). Because the Scheduler re-peeks the next boundary from
+        the clocks' current state on every region, a tick scheduled from
+        inside a handler is picked up immediately -- an eager, precomputed
+        schedule cannot express this (it only ever sees the first tick).
+
+        first_tick : the initial tick time (restored on restart(), so re-runs
+                     work); None -> dormant until schedule() is called.
+        handler    : optional callable(t) run when a tick fires; a natural
+                     place to schedule the next tick (adaptive sampling,
+                     watchdog timers, state-dependent logging).
+        """
+
+        def __init__(self, first_tick=None, handler=None, name=None):
+                super().__init__()
+                self.name = name or f"DynamicClock_{id(self) % 10000}"
+                self._initial = first_tick
+                self._next = first_tick
+                self.handler = handler
+
+        def schedule(self, t: float):
+                """Set the next tick to absolute time t."""
+                self._next = float(t)
+
+        def next_tick(self):
+                self._next = None                  # consume; dormant until re-scheduled
+
+        def actual_tick(self) -> float:
+                return self._next if self._next is not None else float("inf")
+
+        def end(self) -> bool:
+                return self._next is None
+
+        def restart(self):
+                self._next = self._initial
+
+        def call_handlers(self, t):
+                if self.handler is not None:
+                        self.handler(t)
+
+
 @dataclass
 class SchedulerEvent:
         """One instant on the merged discrete timeline (kept for future use)."""
@@ -732,43 +891,58 @@ class Scheduler:
         def add_clock(self, clock):
                 self.clocks.append(clock)
 
-        def get_regions(self, t_start: float, t_end: float):
-                """Split [t_start, t_end] into Regions bounded by clock ticks.
-                Each Region carries the clocks whose tick falls at its START,
-                so the Simulator applies their updates before integrating."""
-                tolerance = 1e-8
-                t = t_start
+        def iter_regions(self, t_start: float, t_end: float):
+                """Lazily yield Regions bounded by clock ticks, pulling the
+                next boundary on demand rather than precomputing them all.
 
-                # rewind every clock: counters persist on the Clock objects,
+                Each Region carries the clocks whose tick falls at its START,
+                so the Simulator applies their updates before integrating.
+
+                The boundary of every region is recomputed from the clocks'
+                CURRENT state as it is produced, interleaved with the caller's
+                loop body. Two consequences:
+                  * a clock rescheduled by a handler between ticks (see
+                    DynamicClock) is honoured on the very next region -- an
+                    eager precomputed list cannot do this;
+                  * memory is O(1) in the number of regions, and a handler
+                    raising StopSimulation stops region PRODUCTION, not just
+                    consumption.
+                For all static clocks (Periodic/List/pulse) the emitted
+                sequence is identical to the former eager behaviour."""
+                tolerance = 1e-8
+
+                # rewind every clock: cursors persist on the Clock objects,
                 # so without this a SECOND run of the same System would find
                 # all ticks already "in the past" and never fire them
                 for c in self.clocks:
                         c.restart()
 
-                # FIX: instead of raising, advance clocks to the first tick
-                # at/after t_start (ticks in the past are simply skipped)
+                # skip ticks strictly before the window (in the past)
                 for c in self.clocks:
                         while not c.end() and c.actual_tick() < t_start - tolerance:
                                 c.next_tick()
 
-                regions = []
+                t = t_start
                 while t <= t_end - tolerance:
                         handlers = []
                         for c in self.clocks:
-                                if not c.end():
-                                        if abs(t - c.actual_tick()) < 1e-6:
-                                                handlers.append(c)
-                                                c.next_tick()
-                        t_list = [t_end]
-                        for c in self.clocks:
-                                if not c.end():
-                                        t_list.append(c.actual_tick())
-                        t_new = min(t_list)
-                        t_old = t
-                        t = t_new
-                        regions.append(Region(t_old, t_new, handlers))
+                                if not c.end() and abs(t - c.actual_tick()) < 1e-6:
+                                        handlers.append(c)
+                                        c.next_tick()
+                        # t_final is deferred: the Region computes it on first
+                        # access (after the caller runs `handlers`), so a
+                        # DynamicClock rescheduled by a handler moves the
+                        # boundary. Eager get_regions() reads it before any
+                        # handler runs -> unchanged pre-handler snapshot.
+                        region = Region(t, clock_handlers=handlers,
+                                        clocks=self.clocks, t_end=t_end)
+                        yield region
+                        t = region.t_final     # frozen value, consistent both ways
 
-                return regions
+        def get_regions(self, t_start: float, t_end: float):
+                """Eager list of iter_regions() -- kept for callers that want
+                the whole schedule up front (backward compatible)."""
+                return list(self.iter_regions(t_start, t_end))
 
 
 # --------------------------------------------------------------------------
@@ -800,10 +974,32 @@ class Connection:
                                 )
 
 
-#: returned by System.feedback / SubSystem.feedback -- .input and .output
-#: are PortRefs (wire the reference into .input, read the loop at .output)
-FeedbackLoop = namedtuple(
-        "FeedbackLoop", ["input", "output", "junction", "forward", "backward"])
+class FeedbackLoop(namedtuple(
+        "_FeedbackLoop", ["input", "output", "junction", "forward", "backward"])):
+        """Returned by the `%` operator and System/SubSystem.feedback().
+
+        .input / .output are PortRefs (wire the reference into .input, read the
+        loop at .output); .junction is the auto-created Sum. It is still a
+        plain namedtuple (unpacks, compares, is picklable), and additionally
+        supports '>>' so a loop threads into a larger diagram:
+
+            loop = plant % sensor
+            ref[0] >> loop >> scope       # feed the loop, then read its output
+        """
+        __slots__ = ()
+
+        def __rshift__(self, other):
+                # loop >> dst : the loop's output drives dst
+                return self.output >> other
+
+        def __rrshift__(self, other):
+                # src >> loop : feed src into the loop input, hand back output
+                if isinstance(other, Block):
+                        other = PortRef(other, out_index=0)
+                if not isinstance(other, PortRef):
+                        return NotImplemented
+                other >> self.input
+                return self.output
 
 
 @dataclass
@@ -950,6 +1146,9 @@ class System:
                 self._output_override = None
                 # block -> BlockData, filled by compile() (fast update lookups)
                 self._data_of = {}
+                # the SimulationResult of the most recent Simulator.run() on
+                # this System, so results can be plotted straight from it
+                self.last_result = None
 
         # ---- context manager: `with System() as sys:` auto-adds every block
         # instantiated inside the block (see Block.__init__) -------------------
@@ -960,6 +1159,45 @@ class System:
         def __exit__(self, exc_type, exc, tb):
                 _ACTIVE_SYSTEMS.remove(self)
                 return False
+
+        # ---- plotting straight from the System (after a run) -----------------
+        @property
+        def result(self) -> "SimulationResult":
+                """The most recent run's SimulationResult (None until run)."""
+                return self.last_result
+
+        def _require_result(self):
+                if self.last_result is None:
+                        raise RuntimeError(
+                                "no results yet -- run a Simulator on this System "
+                                "first (e.g. Simulator(sys).run(...))")
+                return self.last_result
+
+        def plot(self, *signals, ax=None, **kwargs):
+                """Plot recorded signals from the last run on a matplotlib Axes
+                (all channels when no signal is named). Accepts the same keys
+                as SimulationResult.plot -- blocks, ports (block[i]), name
+                strings, or channel indices:
+
+                    Simulator(sys).run(...)
+                    sys.plot()                 # every recorded signal
+                    sys.plot(plant, "ref")     # selected signals
+                    plt.show()
+                """
+                return self._require_result().plot(*signals, ax=ax, **kwargs)
+
+        def __getitem__(self, key):
+                """sys[key] -> a plottable handle for one recorded signal of the
+                last run. `key` may be a channel index, a block-name string, a
+                Block, or a port ref -- so `sys[0].plot()` plots output channel
+                0 and `sys["plant"].plot()` plots that block."""
+                res = self._require_result()
+                if isinstance(key, (int, np.integer)):
+                        n = len(res.channels)
+                        if not (0 <= key < n):
+                                raise IndexError(
+                                        f"channel {key} out of range (0..{n - 1})")
+                return _SignalHandle(res, key)
 
         def add(self, blk):
                 if blk in self.blocks_spec:
@@ -1244,6 +1482,17 @@ class System:
                 for blk in self.blocks:
                         for eh in blk._events_adapt:
                                 self.events_spec.append((blk, data_of[blk], eh))
+
+                # one summary line per compile (cold path) -- lazy formatting
+                if log_system.isEnabledFor(logging.DEBUG):
+                        n_loops = sum(1 for s in self.eval_plan
+                                      if isinstance(s, AlgebraicGroup))
+                        log_system.debug(
+                                "compiled: %d blocks, %d states, %d outputs, "
+                                "%d clocks, %d events, %d algebraic loop(s)",
+                                len(self.blocks), self.total_num_states,
+                                self.total_num_outputs, len(self.clocks),
+                                len(self.events_spec), n_loops)
 
                 return self
 
@@ -2087,6 +2336,14 @@ class SimulationResult:
                         return list(range(len(self.channels))), all_labels
                 rows, labels = [], []
                 for key in signals:
+                        if isinstance(key, (int, np.integer)):
+                                if not (0 <= key < len(self.channels)):
+                                        raise IndexError(
+                                                f"channel {key} out of range "
+                                                f"(0..{len(self.channels) - 1})")
+                                rows.append(int(key))
+                                labels.append(all_labels[int(key)])
+                                continue
                         if isinstance(key, str):
                                 key = self._block_by_name(key)
                         if isinstance(key, PortRef):
@@ -2226,6 +2483,41 @@ class SimulationResult:
 SimulatorResult = SimulationResult
 
 
+class _SignalHandle:
+        """A lightweight, plottable reference to ONE recorded signal of a
+        System's last run, returned by `sys[key]`. Exposes .data / .t and a
+        .plot() that forwards to the underlying SimulationResult, so a signal
+        can be plotted straight from the System:
+
+            sys["plant"].plot()
+            sys[0].plot()
+        """
+
+        __slots__ = ("_result", "_key")
+
+        def __init__(self, result, key):
+                self._result = result
+                self._key = key
+
+        @property
+        def t(self):
+                return self._result.t
+
+        @property
+        def data(self):
+                return self._result[self._key]
+
+        def __array__(self, dtype=None):
+                arr = self._result[self._key]
+                return arr if dtype is None else arr.astype(dtype)
+
+        def plot(self, ax=None, **kwargs):
+                return self._result.plot(self._key, ax=ax, **kwargs)
+
+        def __repr__(self):
+                return f"_SignalHandle({self._key!r})"
+
+
 class Simulator:
         """
         Parameters
@@ -2268,15 +2560,26 @@ class Simulator:
                 if not self.system.block_order:
                         self.system.compile()
                 channels, rows = self._resolve_record(record)
+                path = "nostates" if self.system.total_num_states == 0 else "scipy"
+                log_sim.info("run [%s] t=[%g, %g] dt_max=%g solver=%s",
+                             path, t_start, t_final, dt_max,
+                             type(self.solver).__name__)
                 if self.system.total_num_states == 0:
                         t, y = self.simulate_nostates(self.system, t_start,
                                                       t_final, dt_max, rows)
                 else:
                         t, y = self.simulate_scipy(self.system, t_start,
                                                    t_final, dt_max, rows)
-                return SimulationResult(t, y, self.system,
-                                        events=getattr(self, "events_log", []),
-                                        channels=channels)
+                log_sim.info("run done: %d samples, %d events",
+                             len(t), len(getattr(self, "events_log", [])))
+                result = SimulationResult(t, y, self.system,
+                                          events=getattr(self, "events_log", []),
+                                          channels=channels)
+                # remember on both the simulator and the system, so the user
+                # can plot straight from either: sim.result / system.plot()
+                self.result = result
+                self.system.last_result = result
+                return result
 
         def _resolve_record(self, record):
                 """Translate a run(record=...) spec into (channels, rows):
@@ -2332,7 +2635,6 @@ class Simulator:
 
                 scheduler = Scheduler()
                 scheduler.clocks = list(sys.clocks)
-                regions = scheduler.get_regions(t_start=t_start, t_end=t_final)
 
                 all_events = sys.get_events_list()
                 prev_vals = [None] * len(all_events)
@@ -2345,7 +2647,9 @@ class Simulator:
 
                 sys.initialize()
                 try:
-                        for region in regions:
+                        # regions are pulled lazily -- clock rescheduling from
+                        # handlers below is reflected in the next region
+                        for region in scheduler.iter_regions(t_start, t_final):
                                 for clk in region.clock_handlers:
                                         sys.update_blocks(clk.blocks,
                                                           region.t_start, X_null)
@@ -2393,46 +2697,56 @@ class Simulator:
 
                 rows : global output indices to STORE (None = all)."""
 
-                logger.debug("START simulate_scipy()")
+                log_sim.debug("START simulate_scipy()")
 
                 # history: chunk lists, concatenated once at the end (appending
-                # to numpy arrays would copy the whole history per segment)
+                # to numpy arrays would copy the whole history per segment).
+                # The full state trajectory is NOT accumulated -- only t and
+                # the recorded outputs are returned, so storing every state
+                # would be dead memory (a large fixed floor on wide systems).
                 n_store = len(rows) if rows is not None else sys.total_num_outputs
-                t_chunks, x_chunks, y_chunks = [], [], []
+                t_chunks, y_chunks = [], []
                 events_log = []
 
                 X_initial = sys.initial()
 
                 scheduler = Scheduler()
                 scheduler.clocks = list(sys.clocks)
-                regions = scheduler.get_regions(t_start=t_start, t_end=t_final)
 
                 # events in the solve_ivp format (terminal, with direction)
                 all_events = sys.get_events_list()
 
                 def append_solution(sol):
+                        # store an n_store-wide matrix directly: sys.output()
+                        # must compute the whole vector (the diagram needs it),
+                        # but only the recorded rows are KEPT -- so a wide system
+                        # recorded down to a few channels never materialises the
+                        # full-width history matrix
                         num_samples = sol.y.shape[1]
-                        y_sol = np.empty((sys.total_num_outputs, num_samples))
+                        y_sol = np.empty((n_store, num_samples))
                         for i in range(num_samples):
-                                y_sol[:, i] = sys.output(sol.t[i], sol.y[:, i])
-                        if rows is not None:
-                                y_sol = y_sol[rows]
+                                full = sys.output(sol.t[i], sol.y[:, i])
+                                y_sol[:, i] = full[rows] if rows is not None else full
                         t_chunks.append(sol.t)
-                        x_chunks.append(sol.y)
                         y_chunks.append(y_sol)
 
                 sys.initialize()
                 try:
-                        for region in regions:
-                                logger.debug("REGION %s %s", region.t_start, region.t_final)
+                        # regions pulled lazily: a clock rescheduled by a
+                        # handler below changes the next region's boundary
+                        for region in scheduler.iter_regions(t_start, t_final):
                                 # ---- clock updates at the START of the region ----
+                                # (must run BEFORE region.t_final is read: a
+                                # DynamicClock handler may move the boundary)
                                 for clk in region.clock_handlers:
-                                        logger.debug("UPDATE")
+                                        log_sched.debug("tick %s at t=%g",
+                                                        clk.name, region.t_start)
                                         sys.update_blocks(clk.blocks, region.t_start, X_initial)
                                         clk.call_handlers(region.t_start)
 
                                 # ---- integrate the region, re-entering after events
-                                logger.debug("SOLVE")
+                                log_sim.debug("region [%g, %g]",
+                                              region.t_start, region.t_final)
                                 t_cur = region.t_start
                                 stalled = 0          # zero-progress event guard
                                 while t_cur < region.t_final - self.TIME_TOL:
@@ -2449,7 +2763,10 @@ class Simulator:
                                                         f"integration failed at t={t_cur}: "
                                                         f"{sol.message}")
 
-                                        logger.debug("APPEND. status %s", sol.status)
+                                        log_solver.debug(
+                                                "integrate [%g, %g] -> status %s, "
+                                                "%d samples", t_before, sol.t[-1],
+                                                sol.status, sol.t.size)
                                         append_solution(sol)
                                         t_cur = sol.t[-1]
                                         X_initial = sol.y[:, -1].copy()
@@ -2479,7 +2796,7 @@ class Simulator:
                                                                 X_initial = ye[0].copy()
                                                 t_cur = float(t_event)
 
-                                                logger.debug("EVENT t_cur %s %s", t_cur, sol.t_events)
+                                                log_events.debug("event located at t=%g", t_cur)
 
                                                 # Iterate over ALL events and handle every
                                                 # one that is at zero now, since solve_ivp
@@ -2489,7 +2806,6 @@ class Simulator:
                                                 out = sys._compute_outputs(t_cur, X_initial)
                                                 for (blk, data, eh), ev_fn in zip(sys.events_spec, all_events):
                                                         # call the event function
-                                                        logger.debug("HANDLER %s %s", blk.name, ev_fn)
                                                         value = ev_fn(t_cur, X_initial)
                                                         if np.isclose(value, 0.0, atol=self.EVENT_TOL * 1e3) \
                                                            or abs(value) < 1e-6:
@@ -2501,27 +2817,27 @@ class Simulator:
                                                                 if ret is not None and data.model.has_states:
                                                                         X_initial[data.state_index] = ret
                                                                 events_log.append((t_cur, blk.name, eh.name))
+                                                                log_events.debug(
+                                                                        "handler %s.%s fired at t=%g",
+                                                                        blk.name, eh.name, t_cur)
 
                                                 # record the post-jump state
                                                 y_post = sys.output(t_cur, X_initial)
                                                 if rows is not None:
                                                         y_post = y_post[rows]
                                                 t_chunks.append(np.array([t_cur]))
-                                                x_chunks.append(X_initial.reshape(-1, 1).copy())
                                                 y_chunks.append(y_post.reshape(-1, 1))
                 except StopSimulation:
                         pass
                 sys.finish()
 
-                logger.debug("END simulate_scipy()")
+                log_sim.debug("END simulate_scipy(): %d events", len(events_log))
 
                 self.events_log = events_log
                 if t_chunks:
                         t_array = np.concatenate(t_chunks)
-                        x_array = np.hstack(x_chunks)
                         y_array = np.hstack(y_chunks)
                 else:
                         t_array = np.empty(0)
-                        x_array = np.empty((sys.total_num_states, 0))
                         y_array = np.empty((n_store, 0))
                 return t_array, y_array

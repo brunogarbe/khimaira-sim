@@ -16,8 +16,11 @@ from ctypes import POINTER, c_double
 
 import numpy as np
 from .core import Block, PeriodicClock, StopSimulation
+from ._logging import get_logger
 
 __all__ = ['FMUCoSimulation', 'FMUModelExchange']
+
+log = get_logger("fmu")
 
 _FMPY_HINT = ("this feature requires the optional 'fmpy' package "
               "(pip install fmpy, or pip install khimsim[fmu])")
@@ -160,9 +163,12 @@ class FMUCoSimulation(_FMURealAccess, Block):
         super().initialize()
         if self.fmu is None:
             from fmpy import instantiate_fmu
+            log.debug("%s: instantiate CS FMU (FMI %s)", self.name,
+                      self.md.fmiVersion)
             self.fmu = instantiate_fmu(self.unzip_dir, self.md,
                                        fmi_type="CoSimulation")
         else:
+            log.debug("%s: reset CS FMU", self.name)
             self.fmu.reset()          # same System simulated again
         if self.md.fmiVersion == "3.0":
             self._apply_start_values()
@@ -308,9 +314,12 @@ class FMUModelExchange(_FMURealAccess, Block):
             return
         if self.fmu is None:
             from fmpy import instantiate_fmu
+            log.debug("%s: instantiate ME FMU (%d states, %d indicators)",
+                      self.name, self._nx, self._nz)
             self.fmu = instantiate_fmu(self.unzip_dir, self.md,
                                        fmi_type="ModelExchange")
         else:
+            log.debug("%s: reset ME FMU", self.name)
             self.fmu.reset()
         self._next_time_event = None
         self.fmu.setupExperiment(startTime=self.start_time)
@@ -407,6 +416,7 @@ class FMUModelExchange(_FMURealAccess, Block):
         if changed and self._nx:
             x_new = np.zeros(self._nx)
             self.fmu.getContinuousStates(_real_ptr(x_new), self._nx)
+            log.debug("%s: FMI event at t=%g -> state jump", self.name, t)
             return x_new
         return None
 

@@ -86,11 +86,11 @@ def create_system_and_simulate(show_plot=False):
         delta_meas = np.log(pos[i1] / pos[i2])
         assert abs(delta_meas - delta_theory) < 1e-3
 
-        _plot(t, pos, pos_exact, env, show_plot)
+        _plot(sys, osc, t, pos_exact, env, show_plot)
         print("-- all assertions passed --")
 
 
-def _plot(t, pos, pos_exact, env, show_plot=False):
+def _plot(sys, osc, t, pos_exact, env, show_plot=False):
         try:
                 import matplotlib
                 if not show_plot:
@@ -100,19 +100,20 @@ def _plot(t, pos, pos_exact, env, show_plot=False):
         except ImportError:
                 return
 
-        plt.figure()
-        plt.plot(t, pos, label="simulated position")
-        plt.plot(t, pos_exact, "k--", lw=1, label="analytic")
-        plt.plot(t, env, "r:", lw=1, label="decay envelope")
-        plt.plot(t, -env, "r:", lw=1)
-        plt.xlabel("t [s]"); plt.legend(); plt.title("Damped harmonic oscillator")
+        # plot the simulated position straight from the System (output port 0),
+        # then overlay the analytic solution and decay envelope
+        ax = sys.plot(osc[0])
+        ax.plot(t, pos_exact, "k--", lw=1, label="analytic")
+        ax.plot(t, env, "r:", lw=1, label="decay envelope")
+        ax.plot(t, -env, "r:", lw=1)
+        ax.set_xlabel("t [s]"); ax.set_title("Damped harmonic oscillator")
+        ax.legend()
 
         if show_plot:
                 plt.show()
         else:
-                source_file = Path(__file__).resolve()
-                image_file = source_file.with_suffix(".png")
-                plt.savefig(image_file, dpi=110)
+                image_file = Path(__file__).resolve().with_suffix(".png")
+                ax.figure.savefig(image_file, dpi=110)
                 print(f"plot saved: {image_file}")
 
 

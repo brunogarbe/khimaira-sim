@@ -22,9 +22,12 @@ import numpy as np
 from typing import List, Tuple
 from scipy.optimize import least_squares
 from .core import System, Block, Simulator
+from ._logging import get_logger
 
 __all__ = ['trim', 'steady_state', 'linearize', 'sensitivity',
            'SensitivityResult']
+
+log = get_logger("analysis")
 
 
 def _with_override(system, inputs, u_val, fn):
@@ -95,6 +98,8 @@ def trim(
         return _with_override(system, inputs, u_val, evaluate)
 
     z0 = np.concatenate([x_guess, u_guess])
+    log.debug("trim: %d states, %d free inputs, %d target(s)",
+              n_x, n_u, len(y_targets) if y_targets else 0)
     res = least_squares(residual, z0, method="trf", xtol=1e-14, ftol=1e-14,
                         gtol=1e-14)
 
@@ -105,6 +110,8 @@ def trim(
             f"(> tol={tol:g}). The targets may be unreachable with the "
             f"given free inputs, or the guess is in the wrong basin.")
 
+    log.debug("trim converged in %d evals: max|residual|=%.2e",
+              res.nfev, np.max(r_final) if r_final.size else 0.0)
     return res.x[:n_x], res.x[n_x:]
 
 
@@ -267,6 +274,8 @@ def sensitivity(
         return np.vstack([np.interp(t_ref, res.t, res.y[i])
                           for i in range(res.y.shape[0])])
 
+    log.debug("sensitivity: %d parameter(s) x 2 runs each (%s)",
+              len(params), ", ".join(params))
     dy = {}
     for name, p0 in params.items():
         h = rel_step * max(abs(float(p0)), 1.0)
@@ -275,5 +284,6 @@ def sensitivity(
         y_p = on_ref_grid(run_once(vp))
         y_m = on_ref_grid(run_once(vm))
         dy[name] = (y_p - y_m) / (2.0 * h)
+        log.debug("sensitivity: d/d%s done (step %.2e)", name, h)
 
     return SensitivityResult(t_ref, labels, res0.y, dy, params)

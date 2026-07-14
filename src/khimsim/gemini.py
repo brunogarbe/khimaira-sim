@@ -1,10 +1,10 @@
 import numpy as np
-import logging
 from .core import SimulationResult, Scheduler, StopSimulation
+from ._logging import get_logger
 
 __all__ = ['GeminiAlgebraicSolver', 'GeminiSolverResult', 'SimulatorGemini', 'fsolve_gemini', 'integrate_gemini', 'rk45_step']
 
-logger = logging.getLogger("khimsim")
+logger = get_logger("gemini")
 
 def fsolve_gemini(func, x0, xtol=1e-10, maxfev=400, ftol=1e-8):
     """

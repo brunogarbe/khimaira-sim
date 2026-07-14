@@ -131,11 +131,11 @@ def create_system_and_simulate(show_plot=False):
     # ball never (visibly) penetrates the floor
     assert np.min(h) > -1e-7, "ball penetrated the floor"
 
-    _plot(t, h, v, t_events, show_plot)
+    _plot(sys, ball, t_events, show_plot)
     print("-- all assertions passed --")
 
 
-def _plot(t, h, v, t_events, show_plot=False):
+def _plot(sys, ball, t_events, show_plot=False):
     try:
         import matplotlib
         if not show_plot:
@@ -143,14 +143,15 @@ def _plot(t, h, v, t_events, show_plot=False):
         import matplotlib.pyplot as plt
     except ImportError:
         return
-    plt.figure(figsize=(9, 4))
-    plt.plot(t, h, label="height [m]")
-    plt.plot(t, v, lw=0.8, label="velocity [m/s]")
+    # both of the ball's outputs (height, velocity) straight from the System,
+    # then mark the located impact instants
+    ax = sys.plot(ball)
     for te in t_events:
-        plt.axvline(te, color="0.85", lw=0.8, zorder=0)
-    plt.axhline(0, color="k", lw=0.5)
-    plt.xlabel("t [s]"); plt.legend(); plt.title("Ideal bouncing ball (e = 0.8)")
-    
+        ax.axvline(te, color="0.85", lw=0.8, zorder=0)
+    ax.axhline(0, color="k", lw=0.5)
+    ax.set_xlabel("t [s]"); ax.set_title("Ideal bouncing ball (e = 0.8)")
+    ax.legend()
+
     if show_plot:
         plt.show()
     else:

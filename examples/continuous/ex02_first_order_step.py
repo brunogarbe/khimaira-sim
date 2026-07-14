@@ -78,11 +78,11 @@ def create_system_and_simulate(show_plot=False):
         idx = np.argmin(np.abs(t - (t0 + tau)))
         assert abs(y_sim[idx] - V * (1 - np.exp(-1))) < 1e-3
 
-        _plot(t, result[step], y_sim, y_exact, t0, tau, V, show_plot)
+        _plot(sys, step, plant, t, y_exact, t0, tau, V, show_plot)
         print("-- all assertions passed --")
 
 
-def _plot(t, u, y_sim, y_exact, t0, tau, V, show_plot=False):
+def _plot(sys, step, plant, t, y_exact, t0, tau, V, show_plot=False):
         try:
                 import matplotlib
                 if not show_plot:
@@ -92,20 +92,20 @@ def _plot(t, u, y_sim, y_exact, t0, tau, V, show_plot=False):
         except ImportError:
                 return
 
-        plt.figure()
-        plt.plot(t, u, label="step input")
-        plt.plot(t, y_sim, label="RC response")
-        plt.plot(t, y_exact, "k--", lw=1, label="analytic")
-        plt.axvline(t0 + tau, color="r", ls=":", lw=1, label="t0 + tau (63.2%)")
-        plt.axhline(V * (1 - np.exp(-1)), color="r", ls=":", lw=1)
-        plt.xlabel("t [s]"); plt.legend(); plt.title("First-order step response")
+        # plot the recorded signals straight from the System, then overlay the
+        # analytic reference and annotations on the returned Axes
+        ax = sys.plot(step, plant)
+        ax.plot(t, y_exact, "k--", lw=1, label="analytic")
+        ax.axvline(t0 + tau, color="r", ls=":", lw=1, label="t0 + tau (63.2%)")
+        ax.axhline(V * (1 - np.exp(-1)), color="r", ls=":", lw=1)
+        ax.set_xlabel("t [s]"); ax.set_title("First-order step response")
+        ax.legend()
 
         if show_plot:
                 plt.show()
         else:
-                source_file = Path(__file__).resolve()
-                image_file = source_file.with_suffix(".png")
-                plt.savefig(image_file, dpi=110)
+                image_file = Path(__file__).resolve().with_suffix(".png")
+                ax.figure.savefig(image_file, dpi=110)
                 print(f"plot saved: {image_file}")
 
 
