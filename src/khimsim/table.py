@@ -1,5 +1,7 @@
 import numpy as np
-from scipy.interpolate import RegularGridInterpolator
+
+# scipy.interpolate is imported in the constructor below, so merely
+# importing khimsim does not pull it in.
 from .core import Block
 
 __all__ = ["LookupTable1D", "LookupTable2D"]
@@ -91,6 +93,8 @@ class LookupTable2D(Block):
 
         # fill_value=None -> linear extrapolation outside the grid; the
         # 'clip' mode clamps the inputs before evaluating instead
+        from scipy.interpolate import RegularGridInterpolator
+
         self._interp = RegularGridInterpolator(
             (self.x_breakpoints, self.y_breakpoints),
             self.table,

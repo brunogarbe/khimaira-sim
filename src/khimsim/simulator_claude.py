@@ -33,6 +33,13 @@ import numpy as np
 
 from .core import AlgebraicSolver, AlgebraicLoopError, Simulator, Solver, SolverResult
 
+__all__ = [
+    "ClaudeAlgebraicSolver",
+    "ClaudeSolver",
+    "SimulatorClaude",
+    "brentq",
+]
+
 _EPS = float(np.finfo(float).eps)
 
 

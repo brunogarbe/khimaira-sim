@@ -7,10 +7,12 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional, Any  # FIX: Sequence was missing
 
 import numpy as np
-import networkx as nx
-from scipy.integrate import solve_ivp
-from scipy.optimize import fsolve
 from collections import namedtuple
+
+# networkx and scipy are imported where they are USED, not here: between
+# them they cost ~2 s of `import khimsim` and are needed only once a system
+# is compiled or run. See khimsim/__init__.py for the same idea applied to
+# the block libraries.
 
 import logging
 from ._logging import get_logger
@@ -1198,6 +1200,8 @@ class FsolveAlgebraicSolver(AlgebraicSolver):
         self.ftol = ftol
 
     def solve(self, residual, y0):
+        from scipy.optimize import fsolve
+
         y, _info, ier, msg = fsolve(
             residual, y0, xtol=self.xtol, maxfev=self.maxfev, full_output=True
         )
@@ -1521,6 +1525,8 @@ class System:
             json.dump(self.to_dict(), f, indent=4)
 
     def compile(self):
+        import networkx as nx
+
         # ---- 0. resolve deferred wiring --------------------------------
         # Convert '>>' wires into Connections, auto-registering blocks
         # reachable through them, and flatten SubSystems into their
@@ -2397,6 +2403,8 @@ class ScipySolver(Solver):
         self.atol = atol
 
     def integrate(self, fun, t_span, y0, events=None, max_step=np.inf) -> SolverResult:
+        from scipy.integrate import solve_ivp
+
         sol = solve_ivp(
             fun,
             t_span,

@@ -1,6 +1,26 @@
 # ruff: noqa: F401, F403
-# from .version import __version__
+"""
+khimsim -- hybrid dynamical system (block diagram) simulation.
 
+Importing this package is CHEAP: nothing but the logging helpers is loaded
+up front. Every block library is pulled in lazily, on first use of a name
+it exports (PEP 562 module __getattr__), so a script that only builds an
+ODE model never pays for scipy.signal, the FMU bridge or the F-16 model.
+
+    from khimsim import System, Simulator, Integrator   # loads core,
+                                                        # sources, math,
+                                                        # continuous only
+
+The names and the modules they come from are listed in
+`_SUBMODULE_EXPORTS` below. It is a static map on purpose -- discovering
+it at import time would mean importing everything, which is the cost this
+exists to avoid. `test/test_lazy_imports.py` regenerates it from each
+module's `__all__` and fails if the two have drifted apart, so adding a
+block means adding it to that module's `__all__` and here.
+"""
+
+import importlib
+from typing import TYPE_CHECKING
 
 from ._logging import (
     get_logger,
@@ -9,25 +29,281 @@ from ._logging import (
     set_log_level,
     SUBSYSTEMS,
 )
-from .core import *
-from .sources import *
-from .math import *
-from .continuous import *
-from .discrete import *
-from .discontinuities import *
-from .table import *
-from .fmu import *
-from .simulator_claude import *
-from .control import *
-from .robotics import *
-from .aerospace import *
-from .chemistry import *
-from .dsp import *
-from .radar import *
-from .comm import *
-from .gemini import *
-from .analysis import *
-from .distributed import *
+
+_SUBMODULE_EXPORTS = {
+    "core": (
+        "AlgebraicGroup",
+        "AlgebraicLoopError",
+        "AlgebraicSolver",
+        "Block",
+        "BlockData",
+        "BlockOrderError",
+        "BlockSpec",
+        "Clock",
+        "Connection",
+        "DynamicClock",
+        "EventHandler",
+        "FeedbackLoop",
+        "FsolveAlgebraicSolver",
+        "ListClock",
+        "NotImplementedFunctionError",
+        "PeriodicClock",
+        "Port",
+        "PortBundle",
+        "PortRef",
+        "Region",
+        "Scheduler",
+        "SchedulerEvent",
+        "ScipySolver",
+        "SimulationResult",
+        "Simulator",
+        "SimulatorResult",
+        "Solver",
+        "SolverResult",
+        "StopSimulation",
+        "SubSystem",
+        "System",
+        "WiringError",
+        "get_index",
+        "make_signals2",
+    ),
+    "sources": (
+        "BandLimitedWhiteNoise",
+        "Chirp",
+        "Constant",
+        "Equation",
+        "FromFile",
+        "Pulse",
+        "Ramp",
+        "Random",
+        "Repeating",
+        "RepeatingStair",
+        "Sawtooth",
+        "Sine",
+        "Square",
+        "Step",
+        "Triangular",
+    ),
+    "math": (
+        "Abs",
+        "Gain",
+        "MathFunction",
+        "Sign",
+        "Sum",
+    ),
+    "continuous": (
+        "Derivative",
+        "Integrator",
+        "IntegratorLimited",
+        "PIDController",
+        "SecondOrderIntegrator",
+        "SecondOrderIntegratorLimited",
+        "StateSpace",
+        "TransferFunction",
+        "TransportDelay",
+        "ZeroPole",
+    ),
+    "discrete": (
+        "Delay",
+        "Difference",
+        "DiscreteDerivative",
+        "DiscreteFIRFilter",
+        "DiscreteFilter",
+        "DiscretePIDController",
+        "DiscreteSpaceState",
+        "DiscreteTimeIntegrator",
+        "DiscreteTransferFunction",
+        "DiscreteZeroPole",
+        "TappedDelay",
+        "UnitDelay",
+        "VariableIntegerDelay",
+        "ZeroOrderHolder",
+    ),
+    "discontinuities": (
+        "CoulombAndViscousFriction",
+        "CoulombViscousFriction",
+        "DeadZone",
+        "PWM",
+        "Relay",
+        "Saturation",
+    ),
+    "table": (
+        "LookupTable1D",
+        "LookupTable2D",
+    ),
+    "fmu": (
+        "FMUCoSimulation",
+        "FMUModelExchange",
+    ),
+    "simulator_claude": (
+        "ClaudeAlgebraicSolver",
+        "ClaudeSolver",
+        "SimulatorClaude",
+        "brentq",
+    ),
+    "control": (
+        "KalmanFilter",
+        "SaturationDynamic",
+    ),
+    "robotics": (
+        "DCMotor",
+        "DifferentialDrive",
+        "PurePursuit",
+    ),
+    "aerospace": (
+        "RigidBody6DOF",
+        "StandardAtmosphere",
+    ),
+    "chemistry": (
+        "CSTR",
+        "ControlValve",
+    ),
+    "dsp": (
+        "FIRFilter",
+        "WhiteNoise",
+    ),
+    "radar": (
+        "ChirpGenerator",
+        "FreeSpaceLoss",
+    ),
+    "avionics": (
+        "ARINC429_HIGH_SPEED",
+        "ARINC429_LOW_SPEED",
+        "Arinc429Label",
+        "Arinc429Receiver",
+        "Arinc429Transmitter",
+        "Arinc429Word",
+        "MilStd1553Bus",
+        "MilStd1553BusController",
+        "MilStd1553Message",
+        "MilStd1553RemoteTerminal",
+        "decode_arinc429",
+        "encode_arinc429_bcd",
+        "encode_arinc429_bnr",
+        "wire_1553",
+        "wire_arinc429",
+    ),
+    "comm": (
+        "MultipathChannel",
+        "QAMDemodulator",
+        "QAMModulator",
+    ),
+    "gemini": (
+        "GeminiAlgebraicSolver",
+        "GeminiSolverResult",
+        "SimulatorGemini",
+        "fsolve_gemini",
+        "integrate_gemini",
+        "rk45_step",
+    ),
+    "analysis": (
+        "SensitivityResult",
+        "linearize",
+        "sensitivity",
+        "steady_state",
+        "trim",
+    ),
+    "distributed": (
+        "BoundaryInput",
+        "CouplingStrategy",
+        "DistributedResult",
+        "DistributedSimulator",
+        "DistributedSystem",
+        "GaussSeidelCoupling",
+        "JacobiCoupling",
+    ),
+    "mechanics": ("ConstrainedMechanism",),
+    "f16": (
+        "F16",
+        "atmosphere_imperial",
+    ),
+    "f16_hifi": ("F16Hifi",),
+    "vehicle": (
+        "FialaTire",
+        "FourWheelAssembly",
+        "LongitudinalDriver",
+        "SteeringManeuver",
+        "VehicleAssembly",
+        "VehicleBody3DOF",
+        "VehicleBody4Wheel",
+        "Wheel",
+        "four_wheel_vehicle",
+        "rear_wheel_drive_vehicle",
+    ),
+}
+
+#: submodules reachable as `khimsim.<name>` after a bare `import khimsim`.
+#: The last two are not star-imported into the top-level namespace (their
+#: names are deliberately kept behind `khimsim.symbolic` / `khimsim.auxiliar`).
+_SUBMODULES = frozenset(_SUBMODULE_EXPORTS) | {"symbolic", "auxiliar", "_logging"}
+
+#: name -> owning submodule, flattened once at import (pure dict work, no
+#: imports) so a lookup is O(1) rather than a scan over the libraries.
+_MODULE_OF_NAME = {
+    name: module for module, names in _SUBMODULE_EXPORTS.items() for name in names
+}
+
+_EAGER = [
+    "get_logger",
+    "enable_logging",
+    "disable_logging",
+    "set_log_level",
+    "SUBSYSTEMS",
+    "hello",
+]
+
+__all__ = sorted(_MODULE_OF_NAME) + _EAGER
+
+
+def __getattr__(name):
+    """Import the submodule that owns `name`, on first use (PEP 562).
+
+    The resolved object is written into this module's globals, so the
+    second and later lookups are ordinary global lookups and never reach
+    here again.
+    """
+    module = _MODULE_OF_NAME.get(name)
+    if module is not None:
+        value = getattr(importlib.import_module(f".{module}", __name__), name)
+        globals()[name] = value
+        return value
+    if name in _SUBMODULES:
+        value = importlib.import_module(f".{name}", __name__)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__():
+    """Everything importable from the package, loaded or not."""
+    return sorted(set(__all__) | _SUBMODULES)
+
+
+if TYPE_CHECKING:  # so type checkers and IDEs still see the real names
+    from .aerospace import *
+    from .analysis import *
+    from .avionics import *
+    from .chemistry import *
+    from .comm import *
+    from .continuous import *
+    from .control import *
+    from .core import *
+    from .discontinuities import *
+    from .discrete import *
+    from .distributed import *
+    from .dsp import *
+    from .f16 import *
+    from .f16_hifi import *
+    from .fmu import *
+    from .gemini import *
+    from .math import *
+    from .mechanics import *
+    from .radar import *
+    from .robotics import *
+    from .simulator_claude import *
+    from .sources import *
+    from .table import *
+    from .vehicle import *
 
 
 def hello() -> str:

@@ -21,7 +21,6 @@ trimmable input without rewiring.
 
 import numpy as np
 from typing import List, Tuple
-from scipy.optimize import least_squares
 from .core import System, Block, Simulator
 from ._logging import get_logger
 
@@ -105,6 +104,8 @@ def trim(
         n_u,
         len(y_targets) if y_targets else 0,
     )
+    from scipy.optimize import least_squares
+
     res = least_squares(residual, z0, method="trf", xtol=1e-14, ftol=1e-14, gtol=1e-14)
 
     r_final = np.abs(residual(res.x))

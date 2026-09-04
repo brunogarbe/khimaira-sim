@@ -1,5 +1,8 @@
 import numpy as np
-import scipy.signal
+
+# scipy is imported inside the constructors that use it: importing it
+# here would make every khimsim script that touches this module pay
+# ~0.9 s for scipy.signal, which only the tf/zpk conversions need.
 from .core import Block, PeriodicClock
 
 __all__ = [
@@ -81,7 +84,9 @@ class DiscreteTransferFunction(DiscreteSpaceState):
     """
 
     def __init__(self, num, den, period=0.1, clock=None, xd0=None, name=None):
-        Ad, Bd, Cd, Dd = scipy.signal.tf2ss(num, den)
+        from scipy.signal import tf2ss
+
+        Ad, Bd, Cd, Dd = tf2ss(num, den)
         super().__init__(Ad, Bd, Cd, Dd, period=period, clock=clock, xd0=xd0, name=name)
 
 
@@ -100,7 +105,9 @@ class DiscreteZeroPole(DiscreteSpaceState):
     """
 
     def __init__(self, zeros, poles, gain, period=0.1, clock=None, xd0=None, name=None):
-        Ad, Bd, Cd, Dd = scipy.signal.zpk2ss(zeros, poles, gain)
+        from scipy.signal import zpk2ss
+
+        Ad, Bd, Cd, Dd = zpk2ss(zeros, poles, gain)
         super().__init__(Ad, Bd, Cd, Dd, period=period, clock=clock, xd0=xd0, name=name)
 
 

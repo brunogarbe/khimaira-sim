@@ -276,13 +276,17 @@ def test_parity_with_scipy_simulator():
 # the integration path really avoids scipy
 # ==============================================================================
 def test_no_scipy_in_integration_path(monkeypatch):
-    import khimsim.core as core
+    # core imports these lazily, at the call site, so patching them on
+    # scipy itself catches ANY path that reaches them -- not just core's
+    # own binding, which no longer exists (see khimsim/__init__.py).
+    import scipy.integrate
+    import scipy.optimize
 
     def boom(*args, **kwargs):
         raise AssertionError("scipy routine called by SimulatorClaude path")
 
-    monkeypatch.setattr(core, "solve_ivp", boom)  # ScipySolver backend
-    monkeypatch.setattr(core, "fsolve", boom)  # FsolveAlgebraicSolver
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", boom)  # ScipySolver
+    monkeypatch.setattr(scipy.optimize, "fsolve", boom)  # FsolveAlgebraicSolver
 
     # hybrid run: continuous states + relay events + algebraic loop
     sys = System(algebraic_solver=ClaudeAlgebraicSolver())

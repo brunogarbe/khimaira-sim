@@ -16,6 +16,8 @@ MODULES = [
     "khimsim.chemistry",
     "khimsim.dsp",
     "khimsim.radar",
+    "khimsim.avionics",
+    "khimsim.vehicle",
     "khimsim.comm",
     "khimsim.gemini",
     "khimsim.auxiliar",
