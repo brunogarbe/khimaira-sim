@@ -208,6 +208,61 @@ _SUBMODULE_EXPORTS = {
         "CSTR",
         "ControlValve",
     ),
+    "astro": (
+        "AtmosphericDrag",
+        "EARTH_J2",
+        "EARTH_MU",
+        "EARTH_RADIUS",
+        "ExponentialAtmosphere",
+        "J2Gravity",
+        "ReactionWheel",
+        "SpacecraftAttitude",
+        "TwoBody",
+        "circular_speed",
+        "elements_to_state",
+        "kepler_equation",
+        "orbital_period",
+        "state_to_elements",
+        "vis_viva",
+    ),
+    "process": (
+        "DistillationColumn",
+        "Reactor",
+        "StreamMixer",
+        "StreamSplitter",
+        "Tank",
+        "Valve",
+        "relative_volatility_equilibrium",
+    ),
+    "structural": (
+        "BeamModes",
+        "FiniteElementBeam",
+        "LumpedChain",
+        "ModalBody",
+        "rayleigh_damping",
+    ),
+    "driveline": (
+        "Clutch",
+        "Differential",
+        "EngineMap",
+        "FinalDrive",
+        "Gear",
+        "RotationalInertia",
+        "TorqueConverter",
+        "TorsionalSpring",
+        "reflect_inertia",
+    ),
+    "thermal": (
+        "Advection",
+        "Conduction",
+        "Convection",
+        "HeatExchanger",
+        "Material",
+        "Radiation",
+        "ThermalMass",
+        "conductance_of_slab",
+        "exchanger_effectiveness",
+    ),
     "electrical": (
         "Battery",
         "Circuit",
@@ -398,8 +453,13 @@ if TYPE_CHECKING:  # so type checkers and IDEs still see the real names
     from .discrete import *
     from .distributed import *
     from .dsp import *
+    from .astro import *
+    from .driveline import *
     from .electrical import *
+    from .thermal import *
     from .hydraulics import *
+    from .process import *
+    from .structural import *
     from .f16 import *
     from .f16_hifi import *
     from .fmu import *
