@@ -116,10 +116,10 @@ class _StateCapturingSolver(Solver):
         self.inner = inner
         self.last_y = None
 
-    def prepare(self, system):
+    def prepare(self, system, t_span=None):
         # the partition's Simulator prepares this wrapper; the backend
         # that can actually use the diagram is the one inside
-        self.inner.prepare(system)
+        self.inner.prepare(system, t_span)
 
     def integrate(self, fun, t_span, y0, events=None, max_step=np.inf) -> SolverResult:
         res = self.inner.integrate(fun, t_span, y0, events=events, max_step=max_step)

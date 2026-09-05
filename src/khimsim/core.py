@@ -43,12 +43,14 @@ __all__ = [
     "FeedbackLoop",
     "FsolveAlgebraicSolver",
     "ListClock",
+    "MassMatrixError",
     "NotImplementedFunctionError",
     "PeriodicClock",
     "Port",
     "PortBundle",
     "PortRef",
     "Region",
+    "ScaledAlgebraicSolver",
     "Scheduler",
     "SchedulerEvent",
     "ScipySolver",
@@ -151,6 +153,12 @@ class BlockOrderError(RuntimeError):
     """Raised when a declared num_* disagrees with the metadata list length."""
 
 
+class MassMatrixError(RuntimeError):
+    """A block's mass matrix cannot be used to get dx/dt from its
+    right-hand side -- it is singular, ill-conditioned or the wrong
+    shape."""
+
+
 class NotImplementedFunctionError(RuntimeError):
     """Raised when a dynamics hook is called on a block that doesn't define it."""
 
@@ -163,6 +171,19 @@ class NotImplementedFunctionError(RuntimeError):
 # --------------------------------------------------------------------------
 
 _ALLOWED_PARAMS = ("t", "x", "xd", "u")
+
+#: (lu_factor, lu_solve), imported on first use so a model without mass
+#: matrices never pays for scipy.linalg
+_LU_FUNCS = None
+
+
+def _lu_funcs():
+    global _LU_FUNCS
+    if _LU_FUNCS is None:
+        from scipy.linalg import lu_factor, lu_solve
+
+        _LU_FUNCS = (lu_factor, lu_solve)
+    return _LU_FUNCS
 
 
 def _build_adapter(fn):
@@ -588,6 +609,13 @@ class Block(ABC):
         self._evaluate_derivative_adapt = _build_adapter(self.derivative)
         self._evaluate_update_adapt = _build_adapter(self.update)
 
+        # mass matrix: only blocks that actually override it pay anything
+        self.has_mass_matrix = type(self).mass_matrix is not Block.mass_matrix
+        self._evaluate_mass_adapt = (
+            _build_adapter(self.mass_matrix) if self.has_mass_matrix else None
+        )
+        self._mass_lu = None  # cached factorization, constant M only
+
         # events: raw EventHandlers for info(), adapted ones for the engine
         self.events = []
         self._events_adapt = []
@@ -655,6 +683,83 @@ class Block(ABC):
         raise NotImplementedFunctionError(
             f"{self.name} declares {self.num_states} states but no derivative()"
         )
+
+    def initial_output(self):
+        """Optional starting value for this block's own outputs, used to
+        warm-start an algebraic loop it sits in.
+
+        A loop is seeded from whatever the output vector already holds,
+        which on the first solve is zeros. For most blocks that is a
+        merely mediocre guess. For a block whose output map is singular
+        there -- a pressure ratio of zero, a division by a corrected
+        flow, anything that only makes sense away from the origin -- it
+        is not a guess at all, and the first Newton step has nowhere to
+        go from. Such a block returns `num_outputs` values here and
+        `System.compile()` plants them.
+
+        The default returns None: keep whatever the group already had.
+        """
+        return None
+
+    #: True when mass_matrix() returns the same matrix at every call, so
+    #: it can be factorized once and reused. Leave False for a matrix
+    #: that depends on t, x or u (a manipulator's inertia, say).
+    mass_matrix_is_constant = False
+
+    def mass_matrix(self, t, x, xd, u):
+        """Optional M in `M(t, x, u) dx/dt = derivative(...)`.
+
+        Override -- dropping the parameters you do not need, like every
+        other block method -- to write dynamics whose derivative is only
+        available implicitly: a mechanism's inertia matrix, a network's
+        capacitance matrix, anything where forming `M^-1` by hand inside
+        `derivative()` is the thing you would rather not do. Return a
+        (num_states, num_states) array; `derivative()` then returns the
+        right-hand side rather than dx/dt, and the engine does the solve.
+
+        M must be invertible. A singular M makes the system a genuine
+        DAE, which needs an implicit solver that scipy does not provide;
+        model the algebraic part as a feedthrough loop instead (see
+        `AlgebraicGroup` and the `Balance` blocks in `khimsim.propulsion`)
+        and keep the states differential.
+
+        The default returns None, meaning the identity: `derivative()`
+        already gives dx/dt.
+        """
+        return None
+
+    def solve_mass(self, t, x, u, rhs):
+        """dx/dt from `M(t, x, u) dx/dt = rhs`, factorization cached when
+        `mass_matrix_is_constant`. Called by System.derivative for blocks
+        whose `mass_matrix()` is overridden."""
+        rhs = np.atleast_1d(np.asarray(rhs, dtype=float))
+
+        if self.mass_matrix_is_constant and self._mass_lu is not None:
+            _, lu_solve = _lu_funcs()
+            return lu_solve(self._mass_lu, rhs)
+
+        M = np.atleast_2d(
+            np.asarray(self._evaluate_mass_adapt(t, x, None, u), dtype=float)
+        )
+        want = (self.num_states, self.num_states)
+        if M.shape != want:
+            raise MassMatrixError(
+                f"{self.name}.mass_matrix() returned shape {M.shape}, expected {want}"
+            )
+
+        try:
+            if self.mass_matrix_is_constant:
+                lu_factor, lu_solve = _lu_funcs()
+                self._mass_lu = lu_factor(M)
+                return lu_solve(self._mass_lu, rhs)
+            return np.linalg.solve(M, rhs)
+        except np.linalg.LinAlgError as exc:
+            raise MassMatrixError(
+                f"{self.name}.mass_matrix() is singular at t={t:g}; a "
+                f"singular mass matrix makes the model a DAE, which needs "
+                f"an implicit solver scipy does not provide. Model the "
+                f"algebraic equations as a feedthrough loop instead."
+            ) from exc
 
     # ---- discrete dynamics -------------------------------------------------
     def update(self, t, x, xd, u):
@@ -1287,6 +1392,169 @@ class FsolveAlgebraicSolver(AlgebraicSolver):
         return y
 
 
+class ScaledAlgebraicSolver(AlgebraicSolver):
+    """Algebraic-loop solver for loops that carry real physical units.
+
+    `FsolveAlgebraicSolver` is fine for a loop of a few well-scaled
+    signals. Most physical loops are neither. khimsim solves for *every*
+    output of every block in the strongly-connected component, so one
+    residual vector can hold pressures near 1e6 Pa, powers near 1e7 W
+    and dimensionless errors near 1e-3 at once -- and it starts from
+    zeros, where a physical model is often not merely badly guessed but
+    singular. Two fixes, in order:
+
+    1. **Propagate before solving.** khimsim's loop residual is always
+       `g(y) - y` (see `System._solve_group`), so adding it to `y` is a
+       Picard step. A few of those carry a seeded operating point one
+       block further along the chain per sweep, so a loop d blocks deep
+       is largely resolved in about d sweeps -- turning zeros into
+       something Newton can start from. The best sweep seen is kept, so
+       a sweep sequence that wanders does no harm.
+
+    2. **Solve in relative terms.** Each unknown is divided by its own
+       magnitude, so the Newton step sees a residual vector that is
+       uniformly O(1) rather than one dominated by whichever signal
+       happens to be measured in pascals.
+
+    A sweep costs one residual evaluation, against the n+1 that Newton
+    spends on each Jacobian, so on a loop that propagates the sweeps are
+    the cheap phase and there is no reason to skip them. The cost to
+    control is the other case: a loop that is not a contraction, where
+    every sweep is wasted. That is what `patience` bounds -- and what
+    `patient_above` decides how much of to spend.
+
+    Cold, a deep loop needs the full `patience`, because the sweeps get
+    *worse* before they get better: the half-propagated states of the
+    middle passes can be worse than the zeros they replaced, so stopping
+    at the first few non-improving sweeps abandons the run one pass
+    before it lands. Warm -- inside an integration, starting from the
+    last step's answer, below `patient_above` in scaled residual -- there
+    is nothing to propagate and a sweep that does not immediately help
+    never will, so the solver gives up on the first one and hands over
+    to Newton. A warm start that already meets `ftol` is returned
+    without solving at all.
+
+    `sweeps=0` disables phase 1 entirely, which is what you want if you
+    drive this solver with a residual that is not of khimsim's
+    fixed-point form.
+    """
+
+    def __init__(
+        self,
+        ftol: float = 1e-10,
+        xtol: float = 1e-12,
+        maxfev: int = 400,
+        sweeps: int = 20,
+        relax: float = 1.0,
+        patience: int = 8,
+        patient_above: float = 1e-3,
+        scale_floor: float = 1.0,
+    ):
+        self.ftol = float(ftol)
+        self.xtol = float(xtol)
+        self.maxfev = int(maxfev)
+        self.sweeps = int(sweeps)
+        self.relax = float(relax)
+        self.patience = int(patience)
+        self.patient_above = float(patient_above)
+        self.scale_floor = float(scale_floor)
+
+    # ---- scaling -----------------------------------------------------------
+    def scale(self, y):
+        """Per-unknown weight: relative for the large signals, absolute
+        for the small ones.
+
+        Dividing by |y| alone looks right and is not: the mismatch
+        signals a loop like this exists to zero *converge to zero*, so
+        their own magnitude is a weight that vanishes underneath them
+        and the normalised residual never settles. Flooring the weight
+        gives relative accuracy on pressures, powers and speeds -- all
+        far above one in SI -- and absolute accuracy on the errors,
+        efficiencies and ratios, which are O(1) already.
+        """
+        return np.maximum(np.abs(y), self.scale_floor)
+
+    def _norm(self, residual, y):
+        """(max scaled residual, residual) at y; inf if it is not finite."""
+        r = np.atleast_1d(np.asarray(residual(y), dtype=float))
+        if not np.all(np.isfinite(r)):
+            return np.inf, r
+        return float(np.max(np.abs(r) / self.scale(y))), r
+
+    # ---- the two phases ----------------------------------------------------
+    def _propagate(self, residual, y, norm, r, patience):
+        """Damped fixed-point sweeps, keeping the best point seen."""
+        best, best_norm = y.copy(), norm
+        stale = 0
+        for _ in range(self.sweeps):
+            if not np.all(np.isfinite(r)):
+                break
+            y = y + self.relax * r  # r = g(y) - y, so this is Picard
+            norm, r = self._norm(residual, y)
+            if norm < best_norm:
+                best, best_norm, stale = y.copy(), norm, 0
+                if norm <= self.ftol:
+                    break
+            else:
+                stale += 1
+                if stale >= patience:
+                    break  # past the best sweep; drifting off it
+        return best, best_norm
+
+    def _newton(self, residual, y):
+        """fsolve on the relative problem, then judge the answer by the
+        scaled residual rather than by fsolve's own flag -- `ier` is
+        overly conservative on well-conditioned systems and can report
+        no progress while already sitting on a root."""
+        from scipy.optimize import fsolve
+
+        weight = self.scale(y)
+
+        def scaled(z):
+            return residual(z * weight) / weight
+
+        z, _info, ier, msg = fsolve(
+            scaled,
+            y / weight,
+            xtol=self.xtol,
+            maxfev=self.maxfev,
+            full_output=True,
+        )
+        y_sol = np.atleast_1d(z) * weight
+        return y_sol, self._norm(residual, y_sol)[0], ier, msg
+
+    def failure_message(self, norm, ier, msg):
+        """The AlgebraicLoopError text. Overridden by domain solvers that
+        can say something useful about *why* their loop misses."""
+        return (
+            f"algebraic loop failed to converge (max scaled residual "
+            f"{norm:.3g} > {self.ftol:g}; ier={ier}): {msg.strip()}"
+        )
+
+    # ---- entry point -------------------------------------------------------
+    def solve(self, residual, y0):
+        y = np.atleast_1d(np.array(y0, dtype=float))
+        if y.size == 0:
+            return y
+
+        norm, r = self._norm(residual, y)
+        if norm <= self.ftol:
+            return y  # the warm start is already the answer
+
+        if self.sweeps:
+            # a warm start has nothing to propagate: one unhelpful sweep
+            # is enough to say so, where a cold one has to be waited out
+            patience = self.patience if norm > self.patient_above else 1
+            y, norm = self._propagate(residual, y, norm, r, patience)
+            if norm <= self.ftol:
+                return y
+
+        y_sol, norm, ier, msg = self._newton(residual, y)
+        if norm > self.ftol:
+            raise AlgebraicLoopError(self.failure_message(norm, ier, msg))
+        return y_sol
+
+
 class System:
     def __init__(self, algebraic_solver: Optional[AlgebraicSolver] = None):
         self.blocks = []
@@ -1302,7 +1570,7 @@ class System:
         self.clocks = []
         self.events_spec = []  # (block, BlockData, adapted EventHandler)
         self.graph = None
-        self.algebraic_solver = algebraic_solver or FsolveAlgebraicSolver()
+        self.algebraic_solver = algebraic_solver or ScaledAlgebraicSolver()
         # SubSystems flattened by compile(): {sub: (in_map, out_map)},
         # kept so connections/lookups naming the sub still resolve
         self._expanded = {}
@@ -1684,7 +1952,47 @@ class System:
                 n_loops,
             )
 
+        self.seed_algebraic_loops()
+
         return self
+
+    def seed_algebraic_loops(self):
+        """Plant every block's `initial_output()` into the warm-start
+        vector of the algebraic loop it belongs to, and return how many
+        blocks contributed.
+
+        Called at the end of `compile()`, which is the only place it can
+        matter: compile builds fresh `AlgebraicGroup` objects, so there
+        is never a converged `last_y` here to overwrite. Blocks that
+        return None keep whatever the group already had, so a partially
+        seeded loop is fine.
+        """
+        planted = 0
+        for step in self.eval_plan:
+            if not isinstance(step, AlgebraicGroup):
+                continue
+            width = sum(len(data.output_index) for data in step.blocks)
+            y0 = (
+                np.zeros(width)
+                if step.last_y is None
+                else np.asarray(step.last_y, dtype=float).copy()
+            )
+            pos = 0
+            for data in step.blocks:
+                n = len(data.output_index)
+                guess = data.model.initial_output()
+                if guess is not None:
+                    guess = np.atleast_1d(np.asarray(guess, dtype=float))
+                    if guess.size != n:
+                        raise WiringError(
+                            f"{data.model.name}.initial_output() returned "
+                            f"{guess.size} values, expected {n}"
+                        )
+                    y0[pos : pos + n] = guess
+                    planted += 1
+                pos += n
+            step.last_y = y0
+        return planted
 
     def initial(self):
         x0 = np.zeros(self.total_num_states)
@@ -1763,11 +2071,87 @@ class System:
         dx = np.zeros(self.total_num_states)
         for data in self.block_order:
             if data.model.has_states:
+                model = data.model
+                xb = x[data.state_index]
                 u = self._local_input(data, out)
-                dx[data.state_index] = data.model.evaluate_derivative(
-                    t, x[data.state_index], None, u
-                )
+                rhs = model.evaluate_derivative(t, xb, None, u)
+                # a block with a mass matrix returns the right-hand side
+                # of M dx/dt = rhs, not dx/dt itself
+                if model.has_mass_matrix:
+                    rhs = model.solve_mass(t, xb, u, rhs)
+                dx[data.state_index] = rhs
         return dx
+
+    def mass_matrix(self, t, x):
+        """The assembled M of `M dx/dt = rhs`, as a dense (n, n) array.
+
+        Blocks own disjoint slices of the state vector, so M is block
+        diagonal by construction and `derivative()` never assembles it
+        -- it solves each block's small system in place. This is here
+        for inspection, for analysis code that wants the matrix, and
+        for `validate_mass_matrices`.
+        """
+        n = self.total_num_states
+        M = np.eye(n)
+        out = None
+        for data in self.block_order:
+            model = data.model
+            if not (model.has_states and model.has_mass_matrix):
+                continue
+            if out is None:
+                out = self._compute_outputs(t, x)
+            block = np.atleast_2d(
+                np.asarray(
+                    model._evaluate_mass_adapt(
+                        t, x[data.state_index], None, self._local_input(data, out)
+                    ),
+                    dtype=float,
+                )
+            )
+            want = (model.num_states, model.num_states)
+            if block.shape != want:
+                raise MassMatrixError(
+                    f"{model.name}.mass_matrix() returned shape "
+                    f"{block.shape}, expected {want}"
+                )
+            M[np.ix_(data.state_index, data.state_index)] = block
+        return M
+
+    def validate_mass_matrices(self, t, x, cond_limit=1e12):
+        """Check every block's mass matrix at one point, so a singular
+        or badly scaled M is reported by name before the run instead of
+        as a LinAlgError somewhere inside the solver."""
+        out = None
+        for data in self.block_order:
+            model = data.model
+            if not (model.has_states and model.has_mass_matrix):
+                continue
+            if out is None:
+                out = self._compute_outputs(t, x)
+            block = np.atleast_2d(
+                np.asarray(
+                    model._evaluate_mass_adapt(
+                        t, x[data.state_index], None, self._local_input(data, out)
+                    ),
+                    dtype=float,
+                )
+            )
+            want = (model.num_states, model.num_states)
+            if block.shape != want:
+                raise MassMatrixError(
+                    f"{model.name}.mass_matrix() returned shape "
+                    f"{block.shape}, expected {want}"
+                )
+            cond = np.linalg.cond(block)
+            if not np.isfinite(cond) or cond > cond_limit:
+                raise MassMatrixError(
+                    f"{model.name}.mass_matrix() is singular or badly "
+                    f"conditioned at t={t:g} (cond = {cond:.3g}). A "
+                    f"singular mass matrix makes the model a DAE, which "
+                    f"needs an implicit solver scipy does not provide; "
+                    f"model the algebraic equations as a feedthrough loop "
+                    f"and keep the states differential."
+                )
 
     def jacobian_sparsity(self):
         """Boolean (n_states x n_states) structure of df/dx.
@@ -1872,11 +2256,26 @@ class System:
                     for idx in data.input_index:
                         if idx is not None:
                             acc |= dep[idx]
-                S[data.state_index] = acc
+                rows = np.broadcast_to(acc, (model.num_states, n))
             else:
-                S[data.state_index] = _rows_from_pattern(
+                rows = _rows_from_pattern(
                     pattern, data.state_index, data.input_index, dep, n
                 )
+
+            if model.has_mass_matrix:
+                # dx/dt = M^-1 rhs mixes every row of the block into
+                # every other, and M itself may depend on x and u
+                merged = rows.any(axis=0)
+                mass = model._evaluate_mass_adapt
+                if _declares(mass, "x"):
+                    merged[data.state_index] = True
+                if _declares(mass, "u"):
+                    for idx in data.input_index:
+                        if idx is not None:
+                            merged |= dep[idx]
+                rows = np.broadcast_to(merged, (model.num_states, n))
+
+            S[data.state_index] = rows
 
         return S
 
@@ -2575,15 +2974,21 @@ class Solver(ABC):
         and report it via t_events/y_events.
         """
 
-    def prepare(self, system):
+    def prepare(self, system, t_span=None):
         """Called once by Simulator.run(), on a compiled system, before
         any integration. A backend that can exploit the diagram's
-        structure builds it here instead of on every region. Default:
-        nothing."""
+        structure or the run's time span builds it here instead of on
+        every region. Default: nothing."""
 
 
 class ScipySolver(Solver):
     """Default Solver backend: wraps scipy.integrate.solve_ivp.
+
+    The default `method="auto"` looks at the model before the run and
+    picks between the explicit RK45 and the implicit BDF. A stiff model
+    integrated explicitly is not slightly slow, it is unusable, and
+    nothing about a block diagram tells you which one you built until
+    you look. Name a method explicitly to skip the probe.
 
     For the implicit methods it also passes the diagram's Jacobian
     sparsity pattern (see `System.jacobian_sparsity`), which lets scipy
@@ -2597,9 +3002,22 @@ class ScipySolver(Solver):
     #: takes bandwidths rather than a pattern, so none of them get it.
     SPARSE_METHODS = frozenset({"BDF", "Radau"})
 
+    #: `method="auto"` calls a model stiff when its fastest decaying mode
+    #: is at least this many times shorter than the interval being
+    #: integrated, i.e. when an explicit method would be held to a step
+    #: size by stability rather than by accuracy.
+    STIFFNESS_THRESHOLD = 1e3
+
+    #: above this many states the probe would cost more than it saves
+    #: (a dense finite-difference Jacobian plus an eigenvalue
+    #: decomposition), so `auto` takes the safe side and goes implicit.
+    #: Models that big normally come from discretizing something, which
+    #: is where stiffness lives.
+    AUTO_PROBE_LIMIT = 200
+
     def __init__(
         self,
-        method: str = "RK45",
+        method: str = "auto",
         rtol: float = 1e-8,
         atol: float = 1e-10,
         use_sparsity: bool = True,
@@ -2608,13 +3026,79 @@ class ScipySolver(Solver):
         self.rtol = rtol
         self.atol = atol
         self.use_sparsity = use_sparsity
+        #: what integrate() actually asks scipy for. prepare() resolves
+        #: "auto" into one of these; until then auto reads as RK45.
+        self.resolved_method = "RK45" if method == "auto" else method
         #: pattern handed to solve_ivp, or None to let it go dense
         self.jac_sparsity = None
 
-    def prepare(self, system):
-        """Build the Jacobian sparsity pattern, when it can pay off."""
+    # ---- stiffness probe ---------------------------------------------------
+    def choose_method(self, system, t_span):
+        """(method, reason) for `method="auto"`, from the linearization
+        at the initial point.
+
+        A model is stiff over an interval when it holds a mode far
+        faster than the interval itself: one that has died long before
+        the end, but whose time constant an explicit method is stuck
+        with for the whole run, for stability rather than for accuracy.
+        So linearize at t0, take the fastest decaying mode
+        `max(-Re lambda)`, and compare its rate against the span.
+
+        Oscillation is deliberately not counted. A lightly damped mode
+        has to be resolved for accuracy whichever method runs, and BDF
+        would only damp it.
+        """
+        x0 = np.asarray(system.initial(), dtype=float)
+        n = x0.size
+        if n == 0:
+            return "RK45", "no continuous states"
+        if t_span is None or not np.all(np.isfinite(np.asarray(t_span, float))):
+            return "RK45", "no time span to judge against"
+
+        span = abs(float(t_span[1]) - float(t_span[0]))
+        if span <= 0.0:
+            return "RK45", "empty time span"
+        if n > self.AUTO_PROBE_LIMIT:
+            return "BDF", f"{n} states, over the {self.AUTO_PROBE_LIMIT} probe limit"
+
+        t0 = float(t_span[0])
+        try:
+            f0 = np.asarray(system.derivative(t0, x0), dtype=float)
+            jac = np.empty((n, n))
+            for j in range(n):
+                step = 1e-7 * max(1.0, abs(x0[j]))
+                xp = x0.copy()
+                xp[j] += step
+                jac[:, j] = (
+                    np.asarray(system.derivative(t0, xp), dtype=float) - f0
+                ) / step
+        except Exception as exc:  # a model that cannot even be probed
+            return "BDF", f"could not linearize at t0 ({exc.__class__.__name__})"
+
+        if not np.all(np.isfinite(jac)):
+            return "BDF", "non-finite Jacobian at the initial point"
+
+        decay = -float(np.linalg.eigvals(jac).real.min())
+        score = decay * span
+        if score > self.STIFFNESS_THRESHOLD:
+            return (
+                "BDF",
+                f"stiffness score {score:.3g} over {self.STIFFNESS_THRESHOLD:g}",
+            )
+        return "RK45", f"stiffness score {score:.3g}, not stiff over this span"
+
+    def prepare(self, system, t_span=None):
+        """Resolve `auto`, then build the Jacobian sparsity pattern when
+        the chosen method can use it."""
         self.jac_sparsity = None
-        if not self.use_sparsity or self.method not in self.SPARSE_METHODS:
+
+        if self.method == "auto":
+            self.resolved_method, reason = self.choose_method(system, t_span)
+            log_solver.info("auto solver -> %s (%s)", self.resolved_method, reason)
+        else:
+            self.resolved_method = self.method
+
+        if not self.use_sparsity or self.resolved_method not in self.SPARSE_METHODS:
             return
 
         pattern = system.jacobian_sparsity()
@@ -2660,7 +3144,7 @@ class ScipySolver(Solver):
             t_span,
             y0,
             events=events,
-            method=self.method,
+            method=self.resolved_method,
             rtol=self.rtol,
             atol=self.atol,
             max_step=max_step,
@@ -2985,7 +3469,7 @@ class Simulator:
         self,
         system: System,
         solver: Optional[Solver] = None,
-        method: str = "RK45",
+        method: str = "auto",
         rtol: float = 1e-8,
         atol: float = 1e-10,
     ):
@@ -3005,11 +3489,15 @@ class Simulator:
         """
         if not self.system.block_order:
             self.system.compile()
+        # a singular mass matrix is a modelling error, not a solver
+        # failure -- say so by name, before anything integrates
+        if self.system.total_num_states:
+            self.system.validate_mass_matrices(t_start, self.system.initial())
         # let the backend look at the compiled diagram (ScipySolver
-        # builds its Jacobian sparsity pattern here)
+        # resolves "auto" and builds its Jacobian sparsity pattern here)
         prepare = getattr(self.solver, "prepare", None)
         if prepare is not None:
-            prepare(self.system)
+            prepare(self.system, (t_start, t_final))
         channels, rows = self._resolve_record(record)
         path = "nostates" if self.system.total_num_states == 0 else "scipy"
         log_sim.info(

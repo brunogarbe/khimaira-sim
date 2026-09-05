@@ -60,7 +60,7 @@ import math
 
 import numpy as np
 
-from .core import AlgebraicLoopError, AlgebraicSolver, Block
+from .core import Block, ScaledAlgebraicSolver
 from .table import MapTable
 from .thermo import (
     DRY_AIR,
@@ -180,8 +180,8 @@ class Balance(Block):
 
     guess : the starting value. It matters -- an engine balance has more
             than one mathematical root and only one physical one -- and it
-            reaches the solver through `seed_algebraic_loops(system)`,
-            which must be called after `compile()`.
+            reaches the solver through `Block.initial_output()`, which
+            `System.compile()` plants into the loop's warm start.
     gain  : residual scaling. The loop residual for this block is
             `gain * error`, so raise it for an error the solver is
             under-weighting and lower it for one that dominates.
@@ -202,156 +202,79 @@ class Balance(Block):
     def output(self, t, u):
         return np.array([u[0] + self.gain * u[1]])
 
+    def initial_output(self):
+        """The guess, planted into the loop's warm start by compile()."""
+        return np.array([self.guess])
+
 
 def seed_algebraic_loops(system):
-    """Warm-start every algebraic loop from its `Balance` blocks' guesses.
+    """Warm-start every algebraic loop from its blocks' initial guesses.
 
-    khimsim seeds a loop from whatever the output vector already holds,
-    which on the first solve is zeros. Zero flow and zero pressure ratio is
-    not merely a bad guess for an engine, it is a singular one, so this
-    walks the compiled plan and plants each `Balance`'s `guess` in its
-    group's warm-start vector. Call it after `system.compile()` and before
-    the first solve; it returns the number of guesses planted.
-
-    Blocks other than `Balance` keep whatever the group already had, so a
-    partially seeded loop is fine.
+    Kept for the explicit call in engine scripts; `System.compile()`
+    already does this, through the general `Block.initial_output()`
+    hook that `Balance` implements. Calling it again after compile is
+    harmless -- it re-plants the same values -- and it still returns
+    how many blocks contributed.
     """
-    from .core import AlgebraicGroup
-
-    planted = 0
-    for step in system.eval_plan:
-        if not isinstance(step, AlgebraicGroup):
-            continue
-        idx = [i for data in step.blocks for i in data.output_index]
-        y0 = step.last_y if step.last_y is not None else np.zeros(len(idx))
-        y0 = np.asarray(y0, dtype=float).copy()
-        pos = 0
-        for data in step.blocks:
-            n = len(data.output_index)
-            if isinstance(data.model, Balance):
-                y0[pos] = data.model.guess
-                planted += 1
-            pos += n
-        step.last_y = y0
-    return planted
+    return system.seed_algebraic_loops()
 
 
-class EngineLoopSolver(AlgebraicSolver):
-    """Algebraic-loop solver that survives an engine.
+class EngineLoopSolver(ScaledAlgebraicSolver):
+    """`ScaledAlgebraicSolver` tuned for an engine, plus engine advice.
 
-    The default `FsolveAlgebraicSolver` is fine for a loop of a few
-    well-scaled signals. An engine loop is neither. khimsim solves for
-    *every* output of every block in the strongly-connected component, so a
-    turbojet's loop carries pressures near 1e6 Pa, powers near 1e7 W, and
-    flow errors near 1e-3, all in one residual vector -- and it starts from
-    zeros, where an engine is not merely badly guessed but singular
-    (zero pressure, zero speed, division by zero corrected flow).
+    The numerics -- Picard propagation from the planted `Balance`
+    guesses, then a Newton solve in relative terms -- are the core
+    solver's; every physical loop needs them, and an engine is just
+    where they were first forced. What is engine-specific is the tuning
+    and what a failure means:
 
-    Two fixes, in order:
+    * `sweeps`/`patience` are large because a turbofan's flow path is
+      deep: each sweep carries the guessed operating point one component
+      further along, and the middle passes are *worse* than the zeros
+      they replaced, so a short patience abandons the run one pass
+      before it lands.
+    * `ftol` is a design-point tolerance rather than an inner-loop one.
+      1e-6 relative on a pressure near 1e6 Pa is a pascal.
+    * `patient_above` is zero, so the sweeps always get the full
+      patience. An engine started from a seeded-but-unpropagated vector
+      can look deceptively close in scaled terms while being nowhere
+      near a physical operating point.
 
-    1. **Propagate before solving.** A few damped fixed-point sweeps push
-       the `Balance` guesses through the flow path, so the pressures and
-       temperatures in the initial vector are the ones the guessed
-       operating point implies rather than zeros. The best sweep seen is
-       kept, so a sweep sequence that wanders does no harm.
-    2. **Solve in relative terms.** Each unknown is divided by its own
-       magnitude, so the Newton step sees a residual vector that is
-       uniformly O(1) instead of one dominated by whichever signal happens
-       to be measured in pascals.
-
-    The sweeps run undamped by default, because with the `Balance` guesses
-    already planted the sweep is mostly *propagation* -- each pass carries
-    the guessed operating point one component further down the flow path,
-    so a chain d components deep is resolved in about d sweeps. They are
-    stopped as soon as they stop improving: the loop is not a contraction,
-    and left running the sweeps reach their best point and then drift back
-    off it. `relax` below 1 damps them for a loop that oscillates instead.
-
-    `patience` has to exceed the flow path's depth, because the sweeps
-    get *worse* before they get better: the half-propagated states of
-    the middle passes are worse than the zeros they replaced, so
-    stopping at the first few non-improving sweeps abandons the run one
-    pass before it lands.
+    The sweeps run undamped by default, because with the `Balance`
+    guesses already planted the sweep is mostly *propagation*. `relax`
+    below 1 damps them for a loop that oscillates instead.
     """
 
     def __init__(
-        self, sweeps=60, relax=1.0, maxfev=4000, ftol=1e-6, xtol=1e-12, patience=15
+        self,
+        sweeps=60,
+        relax=1.0,
+        maxfev=4000,
+        ftol=1e-6,
+        xtol=1e-12,
+        patience=15,
+        patient_above=0.0,
+        scale_floor=1.0,
     ):
-        self.sweeps = int(sweeps)
-        self.relax = float(relax)
-        self.maxfev = int(maxfev)
-        self.ftol = float(ftol)
-        self.xtol = float(xtol)
-        self.patience = int(patience)
-
-    @staticmethod
-    def _scale(y):
-        """Per-unknown weight: relative for the large signals, absolute for
-        the small ones.
-
-        Dividing by |y| alone looks right and is not: the mismatch signals
-        this solver exists to zero *converge to zero*, so their own
-        magnitude is a weight that vanishes underneath them and the
-        normalised residual never settles. Flooring the weight at one gives
-        relative accuracy on pressures, powers and speeds -- all far above
-        one in SI -- and absolute accuracy on the errors, efficiencies and
-        ratios, which are O(1) already.
-        """
-        return np.maximum(np.abs(y), 1.0)
-
-    def _norm(self, residual, y):
-        r = residual(y)
-        if not np.all(np.isfinite(r)):
-            return np.inf, r
-        return float(np.max(np.abs(r) / self._scale(y))), r
-
-    def solve(self, residual, y0):
-        from scipy.optimize import fsolve
-
-        y = np.array(y0, dtype=float)
-        best, best_norm = y.copy(), self._norm(residual, y)[0]
-
-        stale = 0
-        for _ in range(self.sweeps):
-            norm, r = self._norm(residual, y)
-            if not np.all(np.isfinite(r)):
-                break
-            if norm < best_norm:
-                best, best_norm, stale = y.copy(), norm, 0
-            else:
-                stale += 1
-                if stale >= self.patience:
-                    break  # past the best sweep; drifting off it
-            if norm < self.ftol:
-                return y
-            y = y + self.relax * r  # r = g(y) - y, so this is Picard
-        y = best
-
-        scale = self._scale(y)
-
-        def scaled(z):
-            return residual(z * scale) / scale
-
-        z, _info, ier, msg = fsolve(
-            scaled,
-            y / scale,
-            xtol=self.xtol,
-            maxfev=self.maxfev,
-            full_output=True,
+        super().__init__(
+            ftol=ftol,
+            xtol=xtol,
+            maxfev=maxfev,
+            sweeps=sweeps,
+            relax=relax,
+            patience=patience,
+            patient_above=patient_above,
+            scale_floor=scale_floor,
         )
-        y_sol = np.atleast_1d(z) * scale
-        norm, _ = self._norm(residual, y_sol)
-        if norm > self.ftol:
-            if best_norm <= self.ftol:
-                return best
-            raise AlgebraicLoopError(
-                f"engine loop failed to converge (max relative residual "
-                f"{norm:.3g} > {self.ftol:g}; ier={ier}): {msg.strip()}. "
-                f"Check the Balance guesses -- an engine balance has "
-                f"non-physical roots and reaching one usually means the "
-                f"seed was on the wrong side of a choke or surge line."
-            )
-        return y_sol
+
+    def failure_message(self, norm, ier, msg):
+        return (
+            f"engine loop failed to converge (max relative residual "
+            f"{norm:.3g} > {self.ftol:g}; ier={ier}): {msg.strip()}. "
+            f"Check the Balance guesses -- an engine balance has "
+            f"non-physical roots and reaching one usually means the "
+            f"seed was on the wrong side of a choke or surge line."
+        )
 
 
 # ==============================================================================
