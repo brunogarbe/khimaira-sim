@@ -208,6 +208,31 @@ _SUBMODULE_EXPORTS = {
         "CSTR",
         "ControlValve",
     ),
+    "electrical": (
+        "Battery",
+        "Circuit",
+        "ClarkePark",
+        "DCMachine",
+        "InductionMachine",
+        "InverseClarkePark",
+        "Netlist",
+        "PMSM",
+        "SingularCircuitError",
+    ),
+    "hydraulics": (
+        "Accumulator",
+        "Cylinder",
+        "DirectionalValve",
+        "Fluid",
+        "HydraulicMotor",
+        "Line",
+        "Orifice",
+        "Pump",
+        "ReliefValve",
+        "Volume",
+        "cavitation_gate",
+        "orifice_flow",
+    ),
     "dsp": (
         "FIRFilter",
         "WhiteNoise",
@@ -373,6 +398,8 @@ if TYPE_CHECKING:  # so type checkers and IDEs still see the real names
     from .discrete import *
     from .distributed import *
     from .dsp import *
+    from .electrical import *
+    from .hydraulics import *
     from .f16 import *
     from .f16_hifi import *
     from .fmu import *
