@@ -33,4 +33,6 @@ dev = [
     "mypy>=2.1.0",
     "pytest>=9.1.1",
     "ruff>=0.15.20",
+    # so the symbolic and fusion tests actually run instead of skipping
+    "sympy>=1.14.0",
 ]

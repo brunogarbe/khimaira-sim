@@ -789,6 +789,28 @@ class Block(ABC):
     # declares `x` is assumed to couple all of its states to all of its
     # derivatives. A block that knows better says so here.
 
+    def symbolic_output(self, t, x, u):
+        """This block's outputs as sympy expressions, or None.
+
+        Implemented by a block that wants to take part in
+        `System.fuse()`. `t` is a symbol, `x` the block's own state
+        symbols, and `u` its input *expressions* -- already substituted
+        from upstream, which is what makes the fusion a single pass.
+        Return `num_outputs` expressions.
+
+        The built-in blocks are covered by a registry in
+        `khimsim.fusion`, which keeps sympy (an optional dependency) out
+        of the numeric block libraries. This hook takes precedence over
+        it, so overriding here is also how you correct the equations of
+        a block you subclassed.
+        """
+        return None
+
+    def symbolic_derivative(self, t, x, u):
+        """This block's dx/dt as sympy expressions, or None. See
+        `symbolic_output` -- same arguments, `num_states` expressions."""
+        return None
+
     def derivative_pattern(self):
         """Structure of this block's dynamics, or None to let the
         system infer it.
@@ -1571,6 +1593,8 @@ class System:
         self.events_spec = []  # (block, BlockData, adapted EventHandler)
         self.graph = None
         self.algebraic_solver = algebraic_solver or ScaledAlgebraicSolver()
+        #: set by fuse(); Simulator integrates on it when present
+        self._fused = None
         # SubSystems flattened by compile(): {sub: (in_map, out_map)},
         # kept so connections/lookups naming the sub still resolve
         self._expanded = {}
@@ -1953,6 +1977,8 @@ class System:
             )
 
         self.seed_algebraic_loops()
+        # the plan just changed, so any fused form is out of date
+        self._fused = None
 
         return self
 
@@ -2152,6 +2178,23 @@ class System:
                     f"model the algebraic equations as a feedthrough loop "
                     f"and keep the states differential."
                 )
+
+    def fuse(self, cse=True):
+        """Collapse the whole diagram into one expression per state and
+        per output, compiled to numpy (see `khimsim.fusion`).
+
+        A step then costs one call rather than one per block, and the
+        expressions differentiate, so the implicit solvers get an exact
+        Jacobian instead of a finite-differenced one. The result is
+        remembered on the system: `Simulator` uses it from then on.
+
+        Raises `FusionError`, naming the block or the feature, when the
+        diagram cannot be written down -- an algebraic loop, a clock, an
+        event, a table lookup.
+        """
+        from .fusion import fuse
+
+        return fuse(self, cse=cse)
 
     def jacobian_sparsity(self):
         """Boolean (n_states x n_states) structure of df/dx.
@@ -3026,6 +3069,8 @@ class ScipySolver(Solver):
         self.rtol = rtol
         self.atol = atol
         self.use_sparsity = use_sparsity
+        #: exact df/dx from a fused system, when there is one
+        self.jacobian = None
         #: what integrate() actually asks scipy for. prepare() resolves
         #: "auto" into one of these; until then auto reads as RK45.
         self.resolved_method = "RK45" if method == "auto" else method
@@ -3098,7 +3143,20 @@ class ScipySolver(Solver):
         else:
             self.resolved_method = self.method
 
-        if not self.use_sparsity or self.resolved_method not in self.SPARSE_METHODS:
+        self.jacobian = None
+        if self.resolved_method not in self.SPARSE_METHODS:
+            return
+
+        # a fused system carries the real derivative of its own
+        # expressions; a sparsity pattern only says where the nonzeros
+        # would be, so there is nothing left for it to improve
+        fused = getattr(system, "_fused", None)
+        if fused is not None and fused.n_states:
+            self.jacobian = fused.jacobian
+            log_solver.debug("using the fused system's analytic Jacobian")
+            return
+
+        if not self.use_sparsity:
             return
 
         pattern = system.jacobian_sparsity()
@@ -3136,7 +3194,9 @@ class ScipySolver(Solver):
         from scipy.integrate import solve_ivp
 
         extra = {}
-        if self.jac_sparsity is not None:
+        if self.jacobian is not None:
+            extra["jac"] = self.jacobian
+        elif self.jac_sparsity is not None:
             extra["jac_sparsity"] = self.jac_sparsity
 
         sol = solve_ivp(
@@ -3643,6 +3703,14 @@ class Simulator:
 
         log_sim.debug("START simulate_scipy()")
 
+        # A fused system evaluates the whole diagram in one call; events,
+        # clock updates and output recording keep going through the
+        # blocks, which is why only the integrand changes here.
+        fused = getattr(sys, "_fused", None)
+        rhs = sys.derivative if fused is None else fused.derivative
+        if fused is not None:
+            log_sim.debug("integrating on the fused right-hand side")
+
         # history: chunk lists, concatenated once at the end (appending
         # to numpy arrays would copy the whole history per segment).
         # The full state trajectory is NOT accumulated -- only t and
@@ -3694,7 +3762,7 @@ class Simulator:
                 while t_cur < region.t_final - self.TIME_TOL:
                     t_before = t_cur
                     sol = self.solver.integrate(
-                        sys.derivative,
+                        rhs,
                         (t_cur, region.t_final),
                         X_initial,
                         events=all_events or None,

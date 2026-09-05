@@ -175,6 +175,12 @@ _SUBMODULE_EXPORTS = {
         "total_from_ph",
         "total_from_static_mach",
     ),
+    "fusion": (
+        "FusedSystem",
+        "FusionError",
+        "fuse",
+        "symbolic_registry",
+    ),
     "fmu": (
         "FMUCoSimulation",
         "FMUModelExchange",
@@ -241,11 +247,32 @@ _SUBMODULE_EXPORTS = {
         "rk45_step",
     ),
     "analysis": (
+        "LinearModel",
+        "Margins",
         "SensitivityResult",
+        "StepInfo",
+        "balanced_reduction",
+        "bode",
+        "controllability_matrix",
+        "damp",
+        "dcgain",
+        "frequency_response",
+        "gramians",
+        "hankel_singular_values",
+        "is_controllable",
+        "is_observable",
         "linearize",
+        "lqe",
+        "lqr",
+        "margins",
+        "observability_matrix",
+        "poles",
         "sensitivity",
         "steady_state",
+        "step_info",
+        "step_response",
         "trim",
+        "zeros",
     ),
     "distributed": (
         "BoundaryInput",
@@ -349,6 +376,7 @@ if TYPE_CHECKING:  # so type checkers and IDEs still see the real names
     from .f16 import *
     from .f16_hifi import *
     from .fmu import *
+    from .fusion import *
     from .gemini import *
     from .manipulator import *
     from .math import *
