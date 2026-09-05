@@ -127,9 +127,51 @@ _SUBMODULE_EXPORTS = {
         "Relay",
         "Saturation",
     ),
+    "propulsion": (
+        "Balance",
+        "Burner",
+        "Compressor",
+        "Duct",
+        "EngineLoopSolver",
+        "FlightCondition",
+        "Inlet",
+        "Nozzle",
+        "STATION",
+        "STATION_UNITS",
+        "Shaft",
+        "Splitter",
+        "Turbine",
+        "compressor_map",
+        "seed_algebraic_loops",
+        "station_ports",
+        "turbine_map",
+    ),
     "table": (
         "LookupTable1D",
         "LookupTable2D",
+        "MapTable",
+    ),
+    "thermo": (
+        "DRY_AIR",
+        "FlowRegime",
+        "GasModel",
+        "P_REF",
+        "PerfectGas",
+        "StaticState",
+        "T_REF",
+        "TotalState",
+        "WalshFletcherGas",
+        "corrected_flow",
+        "corrected_speed",
+        "delta_ratio",
+        "isentropic_total",
+        "static_from_area",
+        "static_from_mach",
+        "static_from_ps",
+        "theta_ratio",
+        "total_from_pT",
+        "total_from_ph",
+        "total_from_static_mach",
     ),
     "fmu": (
         "FMUCoSimulation",
@@ -218,6 +260,16 @@ _SUBMODULE_EXPORTS = {
         "atmosphere_imperial",
     ),
     "f16_hifi": ("F16Hifi",),
+    "manipulator": (
+        "GRAVITY_EARTH",
+        "Joint",
+        "JointTrajectory",
+        "Link",
+        "Manipulator",
+        "RigidBodyTree",
+        "load_urdf",
+        "rpy_to_matrix",
+    ),
     "vehicle": (
         "FialaTire",
         "FourWheelAssembly",
@@ -296,13 +348,16 @@ if TYPE_CHECKING:  # so type checkers and IDEs still see the real names
     from .f16_hifi import *
     from .fmu import *
     from .gemini import *
+    from .manipulator import *
     from .math import *
     from .mechanics import *
     from .radar import *
     from .robotics import *
     from .simulator_claude import *
     from .sources import *
+    from .propulsion import *
     from .table import *
+    from .thermo import *
     from .vehicle import *
 
 

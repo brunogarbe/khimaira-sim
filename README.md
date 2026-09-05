@@ -11,6 +11,7 @@
 - **Discrete-Time Simulation**: Clock-bound execution (via `PeriodicClock` and `ListClock`) with Zero-Order Hold (ZOH) semantics.
 - **Event-Driven Transitions**: High-precision zero-crossing locator that stops integration to apply discrete updates (e.g., bouncing ball, relays) and handles state jumps.
 - **Algebraic Loop Solver**: Detects strongly-connected cycles of direct-feedthrough blocks and solves them simultaneously at runtime using `scipy.optimize.fsolve`.
+- **Sparse Jacobians**: For the implicit solvers (`BDF`, `Radau`) the wiring itself gives the structure of `df/dx`, so scipy finite-differences the Jacobian in a handful of grouped columns instead of one per state, and factors it sparsely. Blocks that know their own structure (`StateSpace`, `Integrator`) sharpen it further; `ScipySolver(use_sparsity=False)` turns it off.
 - **Pythonic & Flexible Block API**: Leverages method signature inspection so blocks only request the parameters they need (`t`, `x`, `xd`, `u`).
 - **Comprehensive Blocks Library**:
   - **Continuous**: Integrator, Filtered Derivative, PID, State-Space, Transfer Function, Zero-Pole, Transport Delay.

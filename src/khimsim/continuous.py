@@ -72,6 +72,17 @@ class Integrator(Block):
     def output(self, t, x):
         return x
 
+    # channel i integrates input i and nothing else -- without this the
+    # sparsity pass would read `x` in the derivative signature and
+    # couple every channel to every other
+    def derivative_pattern(self):
+        n = self.num_states
+        return np.zeros((n, n), dtype=bool), np.eye(n, dtype=bool)
+
+    def output_pattern(self):
+        n = self.num_states
+        return np.eye(n, dtype=bool), np.zeros((n, n), dtype=bool)
+
 
 class IntegratorLimited(Block):
     """
@@ -277,6 +288,14 @@ class StateSpace(Block):
 
     def output(self, t, x, u):
         return self.C @ x + self.D @ u
+
+    # the four matrices are the structure -- a companion-form
+    # TransferFunction, say, has a nearly empty A
+    def derivative_pattern(self):
+        return self.A != 0, self.B != 0
+
+    def output_pattern(self):
+        return self.C != 0, self.D != 0
 
     @property
     def has_direct_feedthrough(self) -> bool:

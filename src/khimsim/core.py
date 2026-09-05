@@ -187,6 +187,51 @@ def _build_adapter(fn):
     return wrapper
 
 
+def _declares(adapter, param):
+    """True when an adapted block method takes `param`.
+
+    Conservative: an adapter without the introspection tag (a hand-built
+    replacement, say) is assumed to want everything, so callers that use
+    this to prune dependencies only ever over-estimate.
+    """
+    names = getattr(adapter, "param_names", None)
+    return True if names is None else param in names
+
+
+def _check_pattern(model, pattern, n_rows, where):
+    """Validate a block's optional structure hook. None passes through
+    (the caller falls back to signature inspection); anything else must
+    be a (rows x num_states, rows x num_inputs) pair."""
+    if pattern is None:
+        return None
+    dx, du = (np.asarray(p, dtype=bool) for p in pattern)
+    want = ((n_rows, model.num_states), (n_rows, model.num_inputs))
+    if (dx.shape, du.shape) != want:
+        raise WiringError(
+            f"{model.name}.{where}() returned shapes "
+            f"{dx.shape}, {du.shape}; expected {want[0]}, {want[1]}"
+        )
+    return dx, du
+
+
+def _rows_from_pattern(pattern, state_index, input_index, dep, n):
+    """Expand one block's local (dx, du) structure into global
+    state-dependency rows: local states map through `state_index`, and
+    each used input contributes whatever its driving output depends on.
+    """
+    dx, du = pattern
+    rows = np.zeros((dx.shape[0], n), dtype=bool)
+    states = np.asarray(state_index, dtype=int)
+    for k in range(dx.shape[0]):
+        if states.size:
+            rows[k, states[dx[k]]] = True
+        for i in np.flatnonzero(du[k]):
+            idx = input_index[i]
+            if idx is not None:
+                rows[k] |= dep[idx]
+    return rows
+
+
 # --------------------------------------------------------------------------
 # Port: optional per-port / per-state metadata (name + physical unit)
 # --------------------------------------------------------------------------
@@ -632,6 +677,32 @@ class Block(ABC):
 
     def evaluate_update(self, t, x, xd, u):
         return self._evaluate_update_adapt(t, x, xd, u)
+
+    # ---- optional structure hooks, used by jacobian_sparsity ---------------
+    # Default None means "infer from the declared parameters of
+    # derivative()/output()", which is correct but coarse: a block that
+    # declares `x` is assumed to couple all of its states to all of its
+    # derivatives. A block that knows better says so here.
+
+    def derivative_pattern(self):
+        """Structure of this block's dynamics, or None to let the
+        system infer it.
+
+        Returns (dfdx, dfdu): boolean arrays of shape
+        (num_states, num_states) and (num_states, num_inputs), True
+        wherever the entry can be nonzero.
+        """
+        return None
+
+    def output_pattern(self):
+        """Structure of this block's output map, or None to let the
+        system infer it.
+
+        Returns (dgdx, dgdu): boolean arrays of shape
+        (num_outputs, num_states) and (num_outputs, num_inputs), True
+        wherever the entry can be nonzero.
+        """
+        return None
 
     # ---- feedthrough flag, used by the loop checker -------------------------
     @property
@@ -1698,6 +1769,117 @@ class System:
                 )
         return dx
 
+    def jacobian_sparsity(self):
+        """Boolean (n_states x n_states) structure of df/dx.
+
+        `S[i, j]` is True when `dx[i]` may depend on `x[j]`. Read off
+        the wiring rather than measured: a block's output depends on
+        its own states (when `output()` declares `x`) and, if the block
+        has direct feedthrough, on everything its inputs depend on; a
+        block's derivative depends on its own states (when
+        `derivative()` declares `x`) and on its inputs' dependencies
+        (when it declares `u`). One pass over the compiled evaluation
+        order propagates all of it, so this costs a single walk of the
+        diagram, on a working set of n_outputs x n_states bits (a few
+        MB at a couple of thousand states, milliseconds to fill).
+
+        The pattern is deliberately a *superset* of the true structure.
+        Granularity is the block: if one of a block's outputs needs a
+        state, all of them are marked as needing it. An implicit solver
+        needs the error in that direction -- an extra entry only wastes
+        a little work, a missing one would silently corrupt the
+        Jacobian.
+
+        ScipySolver hands this to `solve_ivp` for the implicit methods
+        (BDF, Radau), where it turns an n-column finite-difference
+        Jacobian into a few grouped columns plus a sparse LU. The
+        explicit methods never form a Jacobian and ignore it.
+
+        The one assumption is that blocks obey the framework contract
+        and reach the continuous state only through the declared `x`
+        parameter. A block that smuggles state in some other way -- a
+        value cached on `self` between calls -- is invisible here; pass
+        `ScipySolver(use_sparsity=False)` if you have one.
+        """
+        if not self.block_order:
+            self.compile()
+
+        n = self.total_num_states
+        S = np.zeros((n, n), dtype=bool)
+        if n == 0:
+            return S
+
+        # dep[o] -- the states global output channel o can depend on.
+        # Filled in evaluation order, so every input's row is already
+        # final by the time a block reads it.
+        dep = np.zeros((self.total_num_outputs, n), dtype=bool)
+
+        for step in self.eval_plan:
+            if isinstance(step, AlgebraicGroup):
+                # A loop is solved as one simultaneous system, so all of
+                # its outputs share one dependency set: the states of
+                # the member blocks, plus whatever enters from outside.
+                inner = {i for data in step.blocks for i in data.output_index}
+                acc = np.zeros(n, dtype=bool)
+                for data in step.blocks:
+                    if data.model.has_states:
+                        acc[data.state_index] = True
+                    for idx in data.input_index:
+                        if idx is not None and idx not in inner:
+                            acc |= dep[idx]
+                for data in step.blocks:
+                    dep[data.output_index] = acc
+                continue
+
+            data = step
+            model = data.model
+            if not model.has_outputs:
+                continue
+
+            pattern = _check_pattern(
+                model, model.output_pattern(), model.num_outputs, "output_pattern"
+            )
+            if pattern is None:
+                acc = np.zeros(n, dtype=bool)
+                if model.has_states and _declares(model._evaluate_output_adapt, "x"):
+                    acc[data.state_index] = True
+                if model.has_direct_feedthrough:
+                    for idx in data.input_index:
+                        if idx is not None:
+                            acc |= dep[idx]
+                dep[data.output_index] = acc
+            else:
+                dep[data.output_index] = _rows_from_pattern(
+                    pattern, data.state_index, data.input_index, dep, n
+                )
+
+        for data in self.block_order:
+            model = data.model
+            if not model.has_states:
+                continue
+
+            pattern = _check_pattern(
+                model,
+                model.derivative_pattern(),
+                model.num_states,
+                "derivative_pattern",
+            )
+            if pattern is None:
+                acc = np.zeros(n, dtype=bool)
+                if _declares(model._evaluate_derivative_adapt, "x"):
+                    acc[data.state_index] = True
+                if _declares(model._evaluate_derivative_adapt, "u"):
+                    for idx in data.input_index:
+                        if idx is not None:
+                            acc |= dep[idx]
+                S[data.state_index] = acc
+            else:
+                S[data.state_index] = _rows_from_pattern(
+                    pattern, data.state_index, data.input_index, dep, n
+                )
+
+        return S
+
     def update_blocks(self, blks, t, x):
         # through the adapter, so update() may declare any of (t, x, xd, u)
         out = self._compute_outputs(t, x)
@@ -2393,17 +2575,85 @@ class Solver(ABC):
         and report it via t_events/y_events.
         """
 
+    def prepare(self, system):
+        """Called once by Simulator.run(), on a compiled system, before
+        any integration. A backend that can exploit the diagram's
+        structure builds it here instead of on every region. Default:
+        nothing."""
+
 
 class ScipySolver(Solver):
-    """Default Solver backend: wraps scipy.integrate.solve_ivp."""
+    """Default Solver backend: wraps scipy.integrate.solve_ivp.
 
-    def __init__(self, method: str = "RK45", rtol: float = 1e-8, atol: float = 1e-10):
+    For the implicit methods it also passes the diagram's Jacobian
+    sparsity pattern (see `System.jacobian_sparsity`), which lets scipy
+    finite-difference the Jacobian in a few grouped columns instead of
+    one per state, and factor it sparsely. Set `use_sparsity=False` to
+    go back to the dense Jacobian.
+    """
+
+    #: solve_ivp methods that form a Jacobian and accept `jac_sparsity`.
+    #: The explicit ones warn about arguments they cannot use, and LSODA
+    #: takes bandwidths rather than a pattern, so none of them get it.
+    SPARSE_METHODS = frozenset({"BDF", "Radau"})
+
+    def __init__(
+        self,
+        method: str = "RK45",
+        rtol: float = 1e-8,
+        atol: float = 1e-10,
+        use_sparsity: bool = True,
+    ):
         self.method = method
         self.rtol = rtol
         self.atol = atol
+        self.use_sparsity = use_sparsity
+        #: pattern handed to solve_ivp, or None to let it go dense
+        self.jac_sparsity = None
+
+    def prepare(self, system):
+        """Build the Jacobian sparsity pattern, when it can pay off."""
+        self.jac_sparsity = None
+        if not self.use_sparsity or self.method not in self.SPARSE_METHODS:
+            return
+
+        pattern = system.jacobian_sparsity()
+        n = pattern.shape[0]
+        if n < 2:
+            return
+
+        # scipy groups columns that share no row, and perturbs one group
+        # per function evaluation. A row touching every state conflicts
+        # with everything, forcing one group per column -- that is the
+        # dense Jacobian again, plus the grouping and sparse-LU
+        # overhead. Only pay when the structure can actually win.
+        widest = int(pattern.sum(axis=1).max())
+        if widest >= n:
+            log_solver.debug(
+                "jacobian sparsity skipped: %d states, densest row touches %d",
+                n,
+                widest,
+            )
+            return
+
+        from scipy.sparse import csr_matrix
+
+        self.jac_sparsity = csr_matrix(pattern)
+        log_solver.debug(
+            "jacobian sparsity: %d/%d entries (%.1f%%), densest row %d of %d",
+            int(pattern.sum()),
+            n * n,
+            100.0 * pattern.sum() / (n * n),
+            widest,
+            n,
+        )
 
     def integrate(self, fun, t_span, y0, events=None, max_step=np.inf) -> SolverResult:
         from scipy.integrate import solve_ivp
+
+        extra = {}
+        if self.jac_sparsity is not None:
+            extra["jac_sparsity"] = self.jac_sparsity
 
         sol = solve_ivp(
             fun,
@@ -2414,6 +2664,7 @@ class ScipySolver(Solver):
             rtol=self.rtol,
             atol=self.atol,
             max_step=max_step,
+            **extra,
         )
 
         return SolverResult(
@@ -2754,6 +3005,11 @@ class Simulator:
         """
         if not self.system.block_order:
             self.system.compile()
+        # let the backend look at the compiled diagram (ScipySolver
+        # builds its Jacobian sparsity pattern here)
+        prepare = getattr(self.solver, "prepare", None)
+        if prepare is not None:
+            prepare(self.system)
         channels, rows = self._resolve_record(record)
         path = "nostates" if self.system.total_num_states == 0 else "scipy"
         log_sim.info(
