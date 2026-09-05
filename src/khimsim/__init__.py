@@ -369,6 +369,19 @@ _SUBMODULE_EXPORTS = {
         "atmosphere_imperial",
     ),
     "f16_hifi": ("F16Hifi",),
+    "jsbsim": (
+        "JSBSimAerodynamics",
+        "JSBSimAircraft",
+        "JSBSimModel",
+        "UnsupportedElement",
+        "aero_properties",
+        "body_to_inertial",
+        "euler_from_quaternion",
+        "jsbsim_root",
+        "list_aircraft",
+        "load_jsbsim",
+        "quaternion_from_euler",
+    ),
     "manipulator": (
         "GRAVITY_EARTH",
         "Joint",
@@ -458,6 +471,7 @@ if TYPE_CHECKING:  # so type checkers and IDEs still see the real names
     from .electrical import *
     from .thermal import *
     from .hydraulics import *
+    from .jsbsim import *
     from .process import *
     from .structural import *
     from .f16 import *

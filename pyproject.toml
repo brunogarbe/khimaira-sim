@@ -35,4 +35,7 @@ dev = [
     "ruff>=0.15.20",
     # so the symbolic and fusion tests actually run instead of skipping
     "sympy>=1.14.0",
+    # the JSBSim importer is cross-validated against the real thing, and
+    # the aircraft it ships are the test fixtures
+    "jsbsim>=1.3.1",
 ]
