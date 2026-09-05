@@ -16,18 +16,20 @@ import numpy as np
 import pytest
 
 from khimsim import Constant, Simulator, System
+from khimsim.rotation import (
+    body_to_inertial,
+    euler_from_quaternion,
+    quaternion_from_euler,
+)
 from khimsim.jsbsim import (
     JSBSimAerodynamics,
     JSBSimAircraft,
     UnsupportedElement,
     _wind_to_body,
     aero_properties,
-    body_to_inertial,
-    euler_from_quaternion,
     jsbsim_root,
     list_aircraft,
     load_jsbsim,
-    quaternion_from_euler,
 )
 
 # a spread: airliners, fighters, a glider, a rocket plane, a helicopter,

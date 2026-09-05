@@ -196,17 +196,12 @@ _SUBMODULE_EXPORTS = {
         "SaturationDynamic",
     ),
     "robotics": (
-        "DCMotor",
         "DifferentialDrive",
         "PurePursuit",
     ),
     "aerospace": (
         "RigidBody6DOF",
         "StandardAtmosphere",
-    ),
-    "chemistry": (
-        "CSTR",
-        "ControlValve",
     ),
     "astro": (
         "AtmosphericDrag",
@@ -288,13 +283,18 @@ _SUBMODULE_EXPORTS = {
         "cavitation_gate",
         "orifice_flow",
     ),
-    "dsp": (
-        "FIRFilter",
-        "WhiteNoise",
-    ),
     "radar": (
         "ChirpGenerator",
         "FreeSpaceLoss",
+    ),
+    "atmosphere": (
+        "GAMMA_AIR",
+        "P_SEA_LEVEL",
+        "R_AIR",
+        "T_SEA_LEVEL",
+        "density_slug_ft3",
+        "standard_atmosphere",
+        "standard_atmosphere_imperial",
     ),
     "avionics": (
         "ARINC429_HIGH_SPEED",
@@ -375,12 +375,17 @@ _SUBMODULE_EXPORTS = {
         "JSBSimModel",
         "UnsupportedElement",
         "aero_properties",
-        "body_to_inertial",
-        "euler_from_quaternion",
         "jsbsim_root",
         "list_aircraft",
         "load_jsbsim",
+    ),
+    "rotation": (
+        "body_to_inertial",
+        "euler_from_quaternion",
+        "inertia_and_inverse",
+        "normalize_quaternion",
         "quaternion_from_euler",
+        "quaternion_rate",
     ),
     "manipulator": (
         "GRAVITY_EARTH",
@@ -455,9 +460,9 @@ def __dir__():
 
 if TYPE_CHECKING:  # so type checkers and IDEs still see the real names
     from .aerospace import *
+    from .atmosphere import *
     from .analysis import *
     from .avionics import *
-    from .chemistry import *
     from .comm import *
     from .continuous import *
     from .control import *
@@ -465,13 +470,13 @@ if TYPE_CHECKING:  # so type checkers and IDEs still see the real names
     from .discontinuities import *
     from .discrete import *
     from .distributed import *
-    from .dsp import *
     from .astro import *
     from .driveline import *
     from .electrical import *
     from .thermal import *
     from .hydraulics import *
     from .jsbsim import *
+    from .rotation import *
     from .process import *
     from .structural import *
     from .f16 import *

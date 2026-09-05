@@ -60,6 +60,7 @@ import math
 
 import numpy as np
 
+from .atmosphere import standard_atmosphere
 from .core import Block, ScaledAlgebraicSolver
 from .table import MapTable
 from .thermo import (
@@ -321,22 +322,15 @@ class FlightCondition(Block):
         )
 
     def isa(self, alt):
-        """Standard-day static pressure and temperature at `alt`, before the
-        temperature offset is applied."""
-        alt = min(max(float(alt), 0.0), 47000.0)
-        p = P_REF
-        for i, (h_b, T_b, lapse) in enumerate(self._LAYERS):
-            h_top = self._LAYERS[i + 1][0] if i + 1 < len(self._LAYERS) else 47000.0
-            dh = min(alt, h_top) - h_b
-            if dh > 0.0:
-                if lapse == 0.0:
-                    p *= math.exp(-self._G * dh / (self._R * T_b))
-                else:
-                    p *= (1.0 + lapse * dh / T_b) ** (-self._G / (lapse * self._R))
-            if alt <= h_top:
-                T = T_b + lapse * max(min(alt, h_top) - h_b, 0.0)
-                return p, T
-        return p, self._LAYERS[-1][1]
+        """Standard-day static pressure and temperature at `alt`, before
+        the temperature offset is applied.
+
+        The layered column lives in `khimsim.atmosphere` now -- it was
+        the best of the three the library had grown, so it became the
+        one. Same numbers, one place.
+        """
+        temperature, pressure, _, _ = standard_atmosphere(alt)
+        return pressure, temperature
 
     def output(self, t, u):
         ps, Ts_std = self.isa(u[0])

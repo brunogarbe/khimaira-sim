@@ -30,6 +30,11 @@ metres, m/s, radians, kilograms. Quaternions are scalar-first
 import numpy as np
 
 from .core import Block
+from .rotation import (
+    body_to_inertial,
+    inertia_and_inverse,
+    quaternion_rate,
+)
 
 __all__ = [
     "AtmosphericDrag",
@@ -441,20 +446,6 @@ class AtmosphericDrag(Block):
 # ==============================================================================
 # attitude
 # ==============================================================================
-def _quaternion_rate(q, omega):
-    """dq/dt for a scalar-first quaternion rotating body to inertial."""
-    q0, q1, q2, q3 = q
-    p, r, s = omega
-    return 0.5 * np.array(
-        [
-            -q1 * p - q2 * r - q3 * s,
-            q0 * p + q2 * s - q3 * r,
-            q0 * r - q1 * s + q3 * p,
-            q0 * s + q1 * r - q2 * p,
-        ]
-    )
-
-
 class SpacecraftAttitude(Block):
     """Rigid-body attitude: Euler's equations plus a quaternion.
 
@@ -484,18 +475,9 @@ class SpacecraftAttitude(Block):
     def __init__(
         self, inertia=None, wheel_momentum=None, q0=None, omega0=None, name=None
     ):
-        self.inertia = (
-            np.eye(3)
-            if inertia is None
-            else np.atleast_2d(np.asarray(inertia, dtype=float))
+        self.inertia, self.inertia_inv = inertia_and_inverse(
+            np.eye(3) if inertia is None else inertia
         )
-        if self.inertia.shape != (3, 3):
-            raise ValueError(f"inertia must be 3x3, got {self.inertia.shape}")
-        if not np.allclose(self.inertia, self.inertia.T):
-            raise ValueError("the inertia tensor must be symmetric")
-        if np.min(np.linalg.eigvalsh(self.inertia)) <= 0.0:
-            raise ValueError("the inertia tensor must be positive definite")
-        self.inertia_inv = np.linalg.inv(self.inertia)
         self.wheel_momentum = (
             np.zeros(3)
             if wheel_momentum is None
@@ -553,7 +535,7 @@ class SpacecraftAttitude(Block):
         reaction = np.asarray(u[3:], dtype=float)
         momentum = self.inertia @ omega + self.wheel_momentum
         rate = self.inertia_inv @ (torque + reaction - np.cross(omega, momentum))
-        return np.concatenate([_quaternion_rate(q, omega), rate])
+        return np.concatenate([quaternion_rate(q, omega), rate])
 
     def output(self, t, x):
         q, omega = x[:4], x[4:]
@@ -569,27 +551,12 @@ class SpacecraftAttitude(Block):
         )
 
     def rotation_matrix(self, q):
-        """Body to inertial, from a (possibly unnormalized) quaternion."""
-        q0, q1, q2, q3 = np.asarray(q, dtype=float) / np.linalg.norm(q)
-        return np.array(
-            [
-                [
-                    1 - 2 * (q2**2 + q3**2),
-                    2 * (q1 * q2 - q0 * q3),
-                    2 * (q1 * q3 + q0 * q2),
-                ],
-                [
-                    2 * (q1 * q2 + q0 * q3),
-                    1 - 2 * (q1**2 + q3**2),
-                    2 * (q2 * q3 - q0 * q1),
-                ],
-                [
-                    2 * (q1 * q3 - q0 * q2),
-                    2 * (q2 * q3 + q0 * q1),
-                    1 - 2 * (q1**2 + q2**2),
-                ],
-            ]
-        )
+        """Body to inertial, from a (possibly unnormalized) quaternion.
+
+        Kept as a method because a spacecraft is the natural place to
+        ask; the maths lives in `khimsim.rotation`.
+        """
+        return body_to_inertial(q)
 
 
 class ReactionWheel(Block):

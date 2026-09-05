@@ -1,54 +1,13 @@
 import numpy as np
 from .core import Block
 
-__all__ = ["DCMotor", "DifferentialDrive", "PurePursuit"]
+__all__ = ["DifferentialDrive", "PurePursuit"]
 
-
-class DCMotor(Block):
-    """
-    Continuous-time Brushed DC Motor model.
-    States:
-      [0]: i_a (armature current, A)
-      [1]: omega (rotor speed, rad/s)
-    Inputs:
-      [0]: V (applied voltage, V)
-      [1]: tau_L (load torque, Nm)
-    Outputs:
-      [0]: omega (rotor speed, rad/s)
-      [1]: tau (electromagnetic torque, Nm)
-    """
-
-    def __init__(self, R=1.0, L=0.01, J=0.01, b=0.1, Kb=0.01, Kt=0.01, name=None):
-        self.R = float(R)
-        self.L = float(L)
-        self.J = float(J)
-        self.b = float(b)
-        self.Kb = float(Kb)
-        self.Kt = float(Kt)
-
-        super().__init__(
-            num_inputs=2,
-            num_outputs=2,
-            num_states=2,
-            name=name,
-            inputs=[("V", None), ("tau_L", None)],
-            outputs=[("omega", "rad/s"), ("tau", "Nm")],
-            states=[("i_a", "A"), ("omega_rotor", "rad/s")],
-        )
-        self.x0 = np.zeros(2, dtype=float)
-
-    def derivative(self, t, x, u):
-        i_a, omega = x[0], x[1]
-        V, tau_L = u[0], u[1]
-
-        di_a = (V - self.R * i_a - self.Kb * omega) / self.L
-        domega = (self.Kt * i_a - self.b * omega - tau_L) / self.J
-        return np.array([di_a, domega])
-
-    def output(self, t, x):
-        i_a, omega = x[0], x[1]
-        tau = self.Kt * i_a
-        return np.array([omega, tau])
+# `DCMotor` used to live here. It was a permanent-magnet DC machine, and
+# `khimsim.electrical.DCMachine` is the same model with the field made
+# explicit -- hold its field current at one and set `Laf` to the torque
+# constant and the two are identical. Two blocks for one machine is one
+# too many, so this one went.
 
 
 class DifferentialDrive(Block):

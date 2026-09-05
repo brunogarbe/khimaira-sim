@@ -15,8 +15,6 @@ MODULES = [
     "khimsim.control",
     "khimsim.robotics",
     "khimsim.aerospace",
-    "khimsim.chemistry",
-    "khimsim.dsp",
     "khimsim.radar",
     "khimsim.avionics",
     "khimsim.manipulator",

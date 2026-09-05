@@ -5,15 +5,10 @@ from khimsim import (
     StateSpace,
     SaturationDynamic,
     KalmanFilter,
-    DCMotor,
     DifferentialDrive,
     PurePursuit,
     StandardAtmosphere,
     RigidBody6DOF,
-    CSTR,
-    ControlValve,
-    FIRFilter,
-    WhiteNoise,
     ChirpGenerator,
     FreeSpaceLoss,
     QAMModulator,
@@ -73,24 +68,6 @@ def test_kalman_filter():
     assert np.isclose(x_est[0], 1.1833, atol=1e-3)
 
 
-def test_dc_motor():
-    motor = DCMotor(R=1.0, L=0.1, J=0.1, b=0.1, Kb=0.01, Kt=0.01)
-    # dx = f(t, x, u)
-    # x = [i_a, omega]
-    # u = [V, tau_L]
-    x = np.array([0.0, 0.0])
-    u = np.array([10.0, 0.0])
-    dx = motor.derivative(0, x, u)
-    # di_a = (10 - 0 - 0)/0.1 = 100
-    # domega = (0 - 0 - 0)/0.1 = 0
-    assert np.allclose(dx, [100.0, 0.0])
-
-    # Output: [omega, tau = Kt * i_a]
-    x_active = np.array([2.0, 50.0])
-    out = motor.output(0, x_active)
-    assert np.allclose(out, [50.0, 0.02])
-
-
 def test_differential_drive():
     robot = DifferentialDrive(radius=0.1, width=0.5)
     # right wheel=10 rad/s, left wheel=10 rad/s (straight line)
@@ -137,45 +114,6 @@ def test_rigid_body_6dof():
     # dv_body = F/m = [4.0, 0.0, 0.0] / 2.0 = [2.0, 0.0, 0.0]
     # dpos = R @ v_body = 0 (since v_body is currently 0)
     assert np.allclose(dx[3:6], [2.0, 0.0, 0.0])
-
-
-def test_cstr():
-    cstr = CSTR(V=100.0, Ca0=0.5, T0=350.0)
-    x = np.array([0.5, 350.0])
-    u = np.array([1.0, 350.0, 300.0, 10.0])  # Ca_in, T_in, T_c, F
-    dx = cstr.derivative(0, x, u)
-    assert len(dx) == 2
-
-
-def test_control_valve():
-    valve = ControlValve(Cv=2.0, characteristic="linear", SG=1.0)
-    # fully open, pressure drop = 4.0
-    # q = 2.0 * 1.0 * sqrt(4.0) = 4.0
-    out = valve.output(np.array([1.0, 4.0]))
-    assert np.allclose(out, [4.0])
-
-
-def test_fir_filter():
-    b = [0.5, 0.5]
-    clock = PeriodicClock(period=0.1)
-    fir = FIRFilter(b, clock)
-    fir.initialize()
-
-    # Step 1: u[0]=2.0. State xd has delay history.
-    # Output: y = b[0]*u + b[1]*xd = 0.5*2.0 + 0.5*0.0 = 1.0
-    y = fir.output(0.0, np.array([0.0]), np.array([2.0]))
-    assert np.isclose(y[0], 1.0)
-
-    # State update shifts in u: [2.0]
-    xd_new = fir.update(0.0, np.array([0.0]), np.array([2.0]))
-    assert np.allclose(xd_new, [2.0])
-
-
-def test_white_noise():
-    # Stateless test
-    noise = WhiteNoise(mean=1.0, std=0.0)  # zero variance
-    out = noise.output(0.0, None, None, None)
-    assert np.isclose(out[0], 1.0)
 
 
 def test_chirp_generator():

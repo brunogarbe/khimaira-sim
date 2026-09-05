@@ -60,7 +60,15 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .atmosphere import standard_atmosphere_imperial
 from .core import Block
+from .rotation import (
+    body_to_inertial,
+    euler_from_quaternion,
+    inertia_and_inverse,
+    quaternion_from_euler,
+    quaternion_rate,
+)
 from .table import LookupTable1D, LookupTable2D
 
 __all__ = [
@@ -69,12 +77,9 @@ __all__ = [
     "JSBSimModel",
     "UnsupportedElement",
     "aero_properties",
-    "body_to_inertial",
-    "euler_from_quaternion",
     "jsbsim_root",
     "list_aircraft",
     "load_jsbsim",
-    "quaternion_from_euler",
 ]
 
 INCH_TO_FT = 1.0 / 12.0
@@ -853,71 +858,6 @@ GRAVITY_FPS2 = 32.174049
 RHO_SEA_LEVEL = 0.0023769
 
 
-def _quaternion_rate(q, omega):
-    q0, q1, q2, q3 = q
-    p, r, s = omega
-    return 0.5 * np.array(
-        [
-            -q1 * p - q2 * r - q3 * s,
-            q0 * p + q2 * s - q3 * r,
-            q0 * r - q1 * s + q3 * p,
-            q0 * s + q1 * r - q2 * p,
-        ]
-    )
-
-
-def body_to_inertial(q):
-    """Rotation matrix from a scalar-first quaternion, body to inertial."""
-    q0, q1, q2, q3 = np.asarray(q, dtype=float) / np.linalg.norm(q)
-    return np.array(
-        [
-            [
-                1 - 2 * (q2**2 + q3**2),
-                2 * (q1 * q2 - q0 * q3),
-                2 * (q1 * q3 + q0 * q2),
-            ],
-            [
-                2 * (q1 * q2 + q0 * q3),
-                1 - 2 * (q1**2 + q3**2),
-                2 * (q2 * q3 - q0 * q1),
-            ],
-            [
-                2 * (q1 * q3 - q0 * q2),
-                2 * (q2 * q3 + q0 * q1),
-                1 - 2 * (q1**2 + q2**2),
-            ],
-        ]
-    )
-
-
-def euler_from_quaternion(q):
-    """(roll, pitch, yaw) in radians, the 3-2-1 sequence."""
-    q0, q1, q2, q3 = np.asarray(q, dtype=float) / np.linalg.norm(q)
-    sin_pitch = np.clip(2.0 * (q0 * q2 - q3 * q1), -1.0, 1.0)
-    return np.array(
-        [
-            np.arctan2(2.0 * (q0 * q1 + q2 * q3), 1.0 - 2.0 * (q1**2 + q2**2)),
-            np.arcsin(sin_pitch),
-            np.arctan2(2.0 * (q0 * q3 + q1 * q2), 1.0 - 2.0 * (q2**2 + q3**2)),
-        ]
-    )
-
-
-def quaternion_from_euler(roll, pitch, yaw):
-    """The inverse of `euler_from_quaternion`."""
-    cr, sr = np.cos(roll / 2), np.sin(roll / 2)
-    cp, sp = np.cos(pitch / 2), np.sin(pitch / 2)
-    cy, sy = np.cos(yaw / 2), np.sin(yaw / 2)
-    return np.array(
-        [
-            cr * cp * cy + sr * sp * sy,
-            sr * cp * cy - cr * sp * sy,
-            cr * sp * cy + sr * cp * sy,
-            cr * cp * sy - sr * sp * cy,
-        ]
-    )
-
-
 class JSBSimAircraft(Block):
     """A JSBSim aerodynamic deck flying on the library's equations of motion.
 
@@ -1012,17 +952,10 @@ class JSBSimAircraft(Block):
                 f"pass weight_lbs=... explicitly"
             )
         self.mass_slugs = self.weight_lbs / GRAVITY_FPS2
-        self.inertia = (
-            np.asarray(model.inertia, dtype=float)
-            if inertia is None
-            else np.atleast_2d(np.asarray(inertia, dtype=float))
+        self.inertia, self.inertia_inv = inertia_and_inverse(
+            model.inertia if inertia is None else inertia,
+            f"{model.name}: the inertia tensor",
         )
-        if np.min(np.linalg.eigvalsh(self.inertia)) <= 0.0:
-            raise ValueError(
-                f"{model.name}: the inertia tensor from the file is not "
-                f"positive definite. Pass inertia=... explicitly."
-            )
-        self.inertia_inv = np.linalg.inv(self.inertia)
         self.ground_elevation_ft = float(ground_elevation_ft)
 
         #: the deck properties this block cannot supply: the controls
@@ -1089,15 +1022,19 @@ class JSBSimAircraft(Block):
 
     # ---- flight condition --------------------------------------------------
     def condition(self, x):
-        """(vt, alpha, beta, mach, qbar, rho) from the state."""
-        from .f16 import atmosphere_imperial
+        """(vt, alpha, beta, mach, qbar, rho) from the state.
 
+        On the shared standard atmosphere, not the F-16's own fit. That
+        fit is part of a reference model and reproduces its published
+        numbers; it is not the atmosphere a 737 flies in, and above the
+        tropopause the two differ by enough to matter.
+        """
         u, v, w = float(x[0]), float(x[1]), float(x[2])
         vt = float(np.sqrt(u * u + v * v + w * w))
         alpha = float(np.arctan2(w, u)) if abs(u) > 1e-9 or abs(w) > 1e-9 else 0.0
         beta = float(np.arcsin(np.clip(v / vt, -1.0, 1.0))) if vt > 1e-9 else 0.0
-        mach, qbar, rho = atmosphere_imperial(vt, float(x[12]))
-        return vt, alpha, beta, mach, qbar, rho
+        _, _, rho, speed_of_sound = standard_atmosphere_imperial(float(x[12]))
+        return vt, alpha, beta, vt / speed_of_sound, 0.5 * rho * vt * vt, rho
 
     def properties(self, x, controls=None):
         """The full property mapping the deck sees at this state."""
@@ -1169,7 +1106,7 @@ class JSBSimAircraft(Block):
         return np.concatenate(
             [
                 acceleration,
-                _quaternion_rate(x[3:7], omega),
+                quaternion_rate(x[3:7], omega),
                 angular,
                 inertial_velocity[:2],
                 [-inertial_velocity[2]],  # z runs down, altitude runs up
