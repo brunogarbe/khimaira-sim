@@ -382,12 +382,13 @@ def test_an_engine_gearbox_halfshaft_wheel_chain_has_no_algebraic_loop():
     sys.connect(drag, 0, wheel, 1)
     sys.compile()
 
-    # A damped shaft reached through a gear is a real simultaneous
-    # relation -- the damper needs the current speeds and the gear hands
-    # speed back the other way -- so khimsim finds one small linear loop
-    # and solves it. Undamped, there is none: see the test below.
+    # No loop, damper and all. This used to find one: the compiler
+    # knew only that a gear "has feedthrough", so it assumed the torque
+    # path and the speed path were joined and closed a cycle through a
+    # transformer that closes nothing. `Gear.output_pattern()` says
+    # otherwise now, and the chain plans in one pass.
     loops = [s for s in sys.eval_plan if isinstance(s, AlgebraicGroup)]
-    assert len(loops) == 1
+    assert loops == [], f"unexpected algebraic loop: {loops}"
 
     res = run(sys, 6.0, method="BDF", rtol=1e-8, atol=1e-10)
     wheel_speed = channel(sys, wheel, 0, res)
@@ -396,10 +397,18 @@ def test_an_engine_gearbox_halfshaft_wheel_chain_has_no_algebraic_loop():
 
 
 def test_an_undamped_compliance_is_not_direct_feedthrough():
-    """Which is what keeps a geared chain loop-free: `k phi` is a
-    function of the state alone."""
+    """`k phi` is a function of the state alone."""
     assert not TorsionalSpring(stiffness=1e4, damping=0.0).has_direct_feedthrough
     assert TorsionalSpring(stiffness=1e4, damping=5.0).has_direct_feedthrough
+
+
+def test_a_gear_is_a_transformer_and_says_so():
+    """Torque one way, speed the other, and neither output touching the
+    other input -- which is what stops a geared chain looking like a
+    loop."""
+    import numpy as np
+
+    assert np.array_equal(Gear(ratio=3.0).feedthrough_pattern(), np.eye(2, dtype=bool))
 
 
 def test_the_same_chain_with_an_undamped_shaft_has_no_loop_at_all():

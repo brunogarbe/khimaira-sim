@@ -1,29 +1,20 @@
-import pytest
 import importlib
+import pathlib
 
-MODULES = [
-    "khimsim.core",
-    "khimsim.sources",
-    "khimsim.math",
-    "khimsim.continuous",
-    "khimsim.discrete",
-    "khimsim.discontinuities",
-    "khimsim.table",
-    "khimsim.propulsion",
-    "khimsim.thermo",
-    "khimsim.fmu",
-    "khimsim.control",
-    "khimsim.robotics",
-    "khimsim.aerospace",
-    "khimsim.radar",
-    "khimsim.avionics",
-    "khimsim.manipulator",
-    "khimsim.vehicle",
-    "khimsim.comm",
-    "khimsim.gemini",
-    "khimsim.auxiliar",
-    "khimsim.analysis",
-]
+import pytest
+
+import khimsim
+
+# Every public module in the package, found rather than listed. A
+# hand-written list is a list that goes stale: this file exists to catch a
+# name exported by two modules, and it missed one for exactly as long as
+# the module holding that name was not written down here.
+_HERE = pathlib.Path(khimsim.__file__).parent
+MODULES = sorted(
+    f"khimsim.{path.stem}"
+    for path in _HERE.glob("*.py")
+    if not path.stem.startswith("_")
+)
 
 
 def test_all_modules_define_all():

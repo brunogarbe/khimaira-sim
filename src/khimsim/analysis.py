@@ -25,6 +25,9 @@ takes the (A, B, C, D) tuple `linearize()` returns, unchanged:
 * balanced_reduction          -- truncate to the states the input/output
                                  map actually depends on
 * lqr/lqe                     -- state feedback and the dual estimator
+* series/parallel/append/feedback -- build one model out of several,
+                                 with `static_gain` and `loop_gain`
+                                 for the two everyone needs anyway
 
 Free inputs for trim/linearize are injected through
 System._output_override: the named block output ports are forced to the
@@ -43,23 +46,30 @@ __all__ = [
     "Margins",
     "SensitivityResult",
     "StepInfo",
+    "append",
     "balanced_reduction",
     "bode",
     "controllability_matrix",
     "damp",
     "dcgain",
+    "feedback",
     "frequency_response",
     "gramians",
     "hankel_singular_values",
     "is_controllable",
     "is_observable",
     "linearize",
+    "loop_gain",
     "lqe",
     "lqr",
     "margins",
+    "negate",
     "observability_matrix",
+    "parallel",
     "poles",
     "sensitivity",
+    "series",
+    "static_gain",
     "steady_state",
     "step_info",
     "step_response",
@@ -886,3 +896,218 @@ def lqe(model, Qn, Rn):
     P = solve_continuous_are(m.A.T, m.C.T, Qn, Rn)
     L = np.linalg.solve(Rn, m.C @ P).T
     return L, P, np.linalg.eigvals(m.A - L @ m.C)
+
+
+# ==============================================================================
+# Interconnection: building one model out of several
+# ==============================================================================
+# Everything above analyses a model that came from somewhere. These build
+# one. The frequency response is the check that keeps them honest --
+# `series` must satisfy `G(jw) = G2(jw) G1(jw)` at every frequency, and
+# the test file says so rather than trusting the block algebra.
+
+
+def static_gain(K):
+    """A `LinearModel` with no states: `y = K u`.
+
+    A gain is a perfectly good system, and the interconnection functions
+    take it like any other -- which is how a constant enters a loop
+    without a special case.
+    """
+    K = np.atleast_2d(np.asarray(K, dtype=float))
+    outputs, inputs = K.shape
+    return LinearModel(
+        np.zeros((0, 0)), np.zeros((0, inputs)), np.zeros((outputs, 0)), K
+    )
+
+
+def _stack(first, second, top_right, bottom_left):
+    """[[A1, top_right], [bottom_left, A2]] -- the shape every one of
+    these interconnections has, differing only in the corners."""
+    return np.block([[first, top_right], [bottom_left, second]])
+
+
+def series(*models):
+    """`models[-1] @ ... @ models[0]`: each one feeding the next.
+
+    Note the order. `series(g, h)` is h *after* g, which is how a signal
+    flows through a diagram left to right -- and the opposite of how the
+    matrix product reads. Getting that backwards is the classic way to
+    build a loop that analyses beautifully and describes nothing.
+    """
+    if not models:
+        raise ValueError("series needs at least one model")
+    result = _model(models[0])
+    for nxt in models[1:]:
+        result = _series_pair(result, _model(nxt))
+    return result
+
+
+def _series_pair(first, second):
+    if first.n_outputs != second.n_inputs:
+        raise ValueError(
+            f"cannot put a {second.n_inputs}-input model after a "
+            f"{first.n_outputs}-output one"
+        )
+    A = _stack(
+        first.A,
+        second.A,
+        np.zeros((first.n_states, second.n_states)),
+        second.B @ first.C,
+    )
+    B = np.vstack([first.B, second.B @ first.D])
+    C = np.hstack([second.D @ first.C, second.C])
+    return LinearModel(A, B, C, second.D @ first.D)
+
+
+def parallel(*models):
+    """The same input into each, their outputs summed."""
+    if not models:
+        raise ValueError("parallel needs at least one model")
+    result = _model(models[0])
+    for nxt in models[1:]:
+        result = _parallel_pair(result, _model(nxt))
+    return result
+
+
+def _parallel_pair(first, second):
+    if (first.n_inputs, first.n_outputs) != (second.n_inputs, second.n_outputs):
+        raise ValueError(
+            f"parallel needs matching shapes, got "
+            f"{first.n_outputs}x{first.n_inputs} and "
+            f"{second.n_outputs}x{second.n_inputs}"
+        )
+    A = _stack(
+        first.A,
+        second.A,
+        np.zeros((first.n_states, second.n_states)),
+        np.zeros((second.n_states, first.n_states)),
+    )
+    return LinearModel(
+        A,
+        np.vstack([first.B, second.B]),
+        np.hstack([first.C, second.C]),
+        first.D + second.D,
+    )
+
+
+def append(*models):
+    """Side by side: inputs and outputs stacked, nothing shared.
+
+    The plant of a multivariable problem, assembled from the loops that
+    were designed one at a time.
+    """
+    if not models:
+        raise ValueError("append needs at least one model")
+    result = _model(models[0])
+    for nxt in models[1:]:
+        result = _append_pair(result, _model(nxt))
+    return result
+
+
+def _append_pair(first, second):
+    A = _stack(
+        first.A,
+        second.A,
+        np.zeros((first.n_states, second.n_states)),
+        np.zeros((second.n_states, first.n_states)),
+    )
+    B = _stack(
+        first.B,
+        second.B,
+        np.zeros((first.n_states, second.n_inputs)),
+        np.zeros((second.n_states, first.n_inputs)),
+    )
+    C = _stack(
+        first.C,
+        second.C,
+        np.zeros((first.n_outputs, second.n_states)),
+        np.zeros((second.n_outputs, first.n_states)),
+    )
+    D = _stack(
+        first.D,
+        second.D,
+        np.zeros((first.n_outputs, second.n_inputs)),
+        np.zeros((second.n_outputs, first.n_inputs)),
+    )
+    return LinearModel(A, B, C, D)
+
+
+def negate(model):
+    """`-G`, for building a summing junction out of `parallel`."""
+    m = _model(model)
+    return LinearModel(m.A, m.B, -m.C, -m.D)
+
+
+def feedback(forward, backward=None, sign=-1):
+    """Close a loop: `e = u + sign * H y`, `y = G e`.
+
+    `backward=None` is unity feedback, the usual case. `sign=-1` is
+    negative feedback, also the usual case -- so `feedback(g)` is the
+    closed loop everyone means.
+
+    The one thing that can fail is `I - sign * Dg * Dh` being singular,
+    and it is worth knowing what that means rather than reading it as a
+    numerical accident: it is an algebraic loop with no solution. Two
+    direct-feedthrough blocks in a ring whose gains multiply to exactly
+    one have no consistent signal, and no amount of conditioning
+    produces one. `khimsim.core` refuses the same thing at runtime, from
+    the other end.
+    """
+    forward = _model(forward)
+    backward = (
+        static_gain(np.eye(forward.n_outputs)) if backward is None else _model(backward)
+    )
+    if forward.n_outputs != backward.n_inputs:
+        raise ValueError(
+            f"the loop does not close: the forward path gives "
+            f"{forward.n_outputs} signals, the return path takes "
+            f"{backward.n_inputs}"
+        )
+    if backward.n_outputs != forward.n_inputs:
+        raise ValueError(
+            f"the loop does not close: the return path gives "
+            f"{backward.n_outputs} signals, the forward path takes "
+            f"{forward.n_inputs}"
+        )
+    sign = float(sign)
+
+    coupling = np.eye(forward.n_outputs) - sign * forward.D @ backward.D
+    if np.linalg.matrix_rank(coupling) < coupling.shape[0]:
+        raise ValueError(
+            "the loop is algebraically singular: with these feedthrough "
+            "terms there is no consistent signal at all. A ring of direct "
+            "feedthrough whose gains multiply to one does this."
+        )
+    solved = np.linalg.inv(coupling)
+
+    # y  = solved (Cg x1 + sign Dg Ch x2 + Dg u)
+    # e  = sign Dh solved Cg x1 + (sign Ch + Dh solved Dg Ch) x2
+    #      + (I + sign Dh solved Dg) u
+    y_x1 = solved @ forward.C
+    y_x2 = sign * solved @ forward.D @ backward.C
+    y_u = solved @ forward.D
+
+    e_x1 = sign * backward.D @ y_x1
+    e_x2 = sign * backward.C + sign * backward.D @ y_x2
+    e_u = np.eye(forward.n_inputs) + sign * backward.D @ y_u
+
+    A = _stack(
+        forward.A + forward.B @ e_x1,
+        backward.A + backward.B @ y_x2,
+        forward.B @ e_x2,
+        backward.B @ y_x1,
+    )
+    B = np.vstack([forward.B @ e_u, backward.B @ y_u])
+    C = np.hstack([y_x1, y_x2])
+    return LinearModel(A, B, C, y_u)
+
+
+def loop_gain(plant, controller):
+    """`L = P C`, the open loop a margin is measured on.
+
+    A one-line function that exists because the order is the thing
+    people get wrong, and `margins(loop_gain(p, c))` reads correctly
+    while `margins(series(p, c))` reads as its opposite.
+    """
+    return series(_model(controller), _model(plant))

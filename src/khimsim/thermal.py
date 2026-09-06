@@ -352,6 +352,23 @@ class HeatExchanger(Block):
             ],
         )
 
+    def output_pattern(self):
+        """Effectiveness and NTU come from the capacity rates, which is
+        to say from the two mass flows -- the temperatures set how much
+        heat that effectiveness moves, not the effectiveness itself."""
+        return (
+            np.zeros((5, 0), dtype=bool),
+            np.array(
+                [
+                    [True, True, True, True],  # Q
+                    [True, True, True, True],  # T hot out
+                    [True, True, True, True],  # T cold out
+                    [True, False, True, False],  # effectiveness
+                    [True, False, True, False],  # NTU
+                ]
+            ),
+        )
+
     def output(self, t, u):
         mdot_h, t_h, mdot_c, t_c = (float(v) for v in u)
         c_hot = abs(mdot_h) * self.cp_hot

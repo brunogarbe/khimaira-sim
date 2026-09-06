@@ -16,6 +16,7 @@ import pytest
 from scipy.optimize import brentq
 
 from khimsim import (
+    AlgebraicGroup,
     Balance,
     Block,
     Burner,
@@ -26,6 +27,8 @@ from khimsim import (
     FlightCondition,
     Inlet,
     Nozzle,
+    Plenum,
+    PowerOfftake,
     Shaft,
     Simulator,
     Splitter,
@@ -538,3 +541,385 @@ def test_turbojet_produces_plausible_thrust(turbojet):
 def test_turbojet_nozzle_is_choked(turbojet):
     _, blocks, _, out = turbojet
     assert read(blocks, out, "noz", 5) == pytest.approx(1.0, rel=1e-9)
+
+
+# ==============================================================================
+# secondary air: compressor bleed
+# ==============================================================================
+DESIGN_IN = [100.0, 288.15, 101325.0, 0.0, 8000.0, 3.0]
+
+
+def bled_compressor(bleeds):
+    c = Compressor(compressor_map(), bleeds=bleeds, name="c")
+    c.scale_to_design((1.0, 3.0), wc_des=100.0, nc_des=8000.0, eff_des=0.86, pr_des=5.0)
+    return c
+
+
+def test_a_compressor_with_no_bleeds_has_the_ports_it_always_had():
+    assert design_compressor().num_outputs == 8
+    assert bled_compressor([(0.05, 1.0)]).num_outputs == 12
+    assert bled_compressor([0.05, (0.02, 0.4)]).num_outputs == 16
+
+
+def test_a_bleed_of_nothing_changes_nothing():
+    """The zero-fraction path has to be exactly the unbled answer, or
+    every cycle grows a small error the moment a port is declared."""
+    plain = design_compressor().output(0.0, DESIGN_IN)
+    bled = bled_compressor([(0.0, 0.5)]).output(0.0, DESIGN_IN)
+    assert np.allclose(bled[:8], plain, rtol=0.0, atol=0.0)
+
+
+def test_a_bleed_takes_its_flow_out_of_the_exit():
+    out = bled_compressor([0.05, (0.02, 0.4)]).output(0.0, DESIGN_IN)
+    assert out[8] == pytest.approx(5.0)
+    assert out[12] == pytest.approx(2.0)
+    assert out[0] + out[8] + out[12] == pytest.approx(100.0, rel=1e-14)
+
+
+def test_an_exit_bleed_leaves_at_the_exit_conditions():
+    out = bled_compressor([(0.05, 1.0)]).output(0.0, DESIGN_IN)
+    assert out[9] == pytest.approx(out[1], rel=1e-12)  # Tt
+    assert out[10] == pytest.approx(out[2], rel=1e-12)  # pt
+
+
+def test_an_inlet_bleed_leaves_at_the_inlet_conditions():
+    out = bled_compressor([(0.05, 0.0)]).output(0.0, DESIGN_IN)
+    assert out[9] == pytest.approx(288.15, rel=1e-9)
+    assert out[10] == pytest.approx(101325.0, rel=1e-12)
+
+
+def test_an_interstage_bleed_lies_between_the_two():
+    out = bled_compressor([(0.05, 0.5)]).output(0.0, DESIGN_IN)
+    assert 288.15 < out[9] < out[1]
+    assert 101325.0 < out[10] < out[2]
+
+
+def test_the_bleed_energy_balance_closes_across_every_port():
+    """Flow in times enthalpy in, plus the work put in, equals what
+    leaves through the exit and through every bleed. Written this way the
+    linear interpolation of `work_frac` is not an approximation of the
+    balance -- it is exact in it."""
+    c = bled_compressor([(0.05, 0.35), (0.02, 0.8)])
+    out = c.output(0.0, DESIGN_IN)
+    in_state = total_from_pT(101325.0, 288.15, w=100.0)
+
+    leaving = out[0] * float(GAS.h(out[1], out[3]))
+    for base in (8, 12):
+        leaving += out[base] * float(GAS.h(out[base + 1], out[base + 3]))
+    assert in_state.w * in_state.ht + out[4] == pytest.approx(leaving, rel=1e-12)
+
+
+def test_air_taken_further_along_costs_more_work():
+    """A port at the inlet is free; one at the exit is charged the whole
+    rise. This is the only reason to model where a bleed is tapped."""
+    powers = [
+        bled_compressor([(0.05, f)]).output(0.0, DESIGN_IN)[4]
+        for f in (0.0, 0.25, 0.5, 0.75, 1.0)
+    ]
+    assert all(b > a for a, b in zip(powers, powers[1:]))
+    assert powers[-1] == pytest.approx(design_compressor().output(0.0, DESIGN_IN)[4])
+
+
+def test_a_bled_compressor_still_matches_on_what_enters_it():
+    """The map is drawn against inlet corrected flow, and bleed happens
+    behind it -- so the matching condition must not move."""
+    plain = design_compressor().output(0.0, DESIGN_IN)
+    bled = bled_compressor([(0.08, 0.5)]).output(0.0, DESIGN_IN)
+    assert bled[5] == pytest.approx(plain[5], rel=1e-14)
+    assert bled[6] == pytest.approx(plain[6], rel=1e-14)
+
+
+def test_a_bare_fraction_means_a_port_at_the_exit():
+    assert bled_compressor([0.05]).bleeds == ((0.05, 1.0),)
+
+
+def test_bleeds_that_take_the_whole_flow_are_refused():
+    with pytest.raises(ValueError, match="leaving nothing"):
+        Compressor(compressor_map(), bleeds=[0.6, 0.5])
+
+
+def test_a_bleed_port_outside_the_machine_is_refused():
+    with pytest.raises(ValueError, match="between 0"):
+        Compressor(compressor_map(), bleeds=[(0.05, 1.5)])
+    with pytest.raises(ValueError, match="not be negative"):
+        Compressor(compressor_map(), bleeds=[(-0.05, 0.5)])
+
+
+# ==============================================================================
+# secondary air: turbine cooling
+# ==============================================================================
+COOLANT = total_from_pT(25e5, 700.0, w=2.0)
+
+
+def cooled_turbine(cooling):
+    t = Turbine(turbine_map(), cooling=cooling, name="t")
+    st = total_from_pT(20e5, 1500.0, far=0.025, w=30.0)
+    t.scale_to_design(
+        (2.5, 1.0),
+        wc_des=corrected_flow(st.w, st.Tt, st.pt),
+        nc_des=8000.0 / math.sqrt(st.Tt / 288.15),
+        eff_des=0.90,
+    )
+    return t, st
+
+
+def turbine_input(st, *coolants):
+    u = [st.w, st.Tt, st.pt, st.far, 8000.0, 2.5]
+    for c in coolants:
+        u += [c.w, c.Tt, c.pt, c.far]
+    return u
+
+
+def test_a_turbine_grows_a_station_of_inputs_per_coolant_stream():
+    assert cooled_turbine(())[0].num_inputs == 6
+    assert cooled_turbine([0.0])[0].num_inputs == 10
+    assert cooled_turbine([0.0, 1.0])[0].num_inputs == 14
+
+
+def test_an_integer_means_that_many_streams_doing_no_work():
+    assert cooled_turbine(2)[0].cooling == (0.0, 0.0)
+
+
+def test_coolant_leaves_with_the_flow():
+    t, st = cooled_turbine([0.0])
+    assert t.output(0.0, turbine_input(st, COOLANT))[0] == pytest.approx(32.0)
+
+
+def test_coolant_that_does_no_work_adds_no_power():
+    """Air dumped behind the last rotor is carried out and nothing more.
+    Its power contribution has to be exactly zero, not nearly."""
+    plain, st = cooled_turbine(())
+    cooled, _ = cooled_turbine([0.0])
+    assert cooled.output(0.0, turbine_input(st, COOLANT))[4] == pytest.approx(
+        plain.output(0.0, turbine_input(st))[4], rel=1e-14
+    )
+
+
+def test_coolant_that_expands_through_the_machine_adds_power():
+    _, st = cooled_turbine(())
+    powers = [
+        cooled_turbine([f])[0].output(0.0, turbine_input(st, COOLANT))[4]
+        for f in (0.0, 0.5, 1.0)
+    ]
+    assert powers[0] < powers[1] < powers[2]
+
+
+def test_the_cooling_energy_balance_closes():
+    t, st = cooled_turbine([0.0, 1.0])
+    out = t.output(0.0, turbine_input(st, COOLANT, COOLANT))
+    arriving = st.w * st.ht + 2.0 * COOLANT.w * COOLANT.ht
+    leaving = out[0] * float(GAS.h(out[1], out[3])) + out[4]
+    assert arriving == pytest.approx(leaving, rel=1e-12)
+
+
+def test_coolant_cools_the_exit_and_dilutes_the_fuel_air_ratio():
+    plain, st = cooled_turbine(())
+    cooled, _ = cooled_turbine([0.0])
+    hot = plain.output(0.0, turbine_input(st))
+    mixed = cooled.output(0.0, turbine_input(st, COOLANT))
+    assert mixed[1] < hot[1]
+    assert mixed[3] < hot[3] == pytest.approx(0.025)
+    # fuel is conserved: the same fuel, spread over more air
+    assert mixed[0] * mixed[3] / (1.0 + mixed[3]) == pytest.approx(
+        hot[0] * hot[3] / (1.0 + hot[3]), rel=1e-12
+    )
+
+
+def test_a_cooled_turbine_still_matches_on_the_main_flow():
+    plain, st = cooled_turbine(())
+    cooled, _ = cooled_turbine([0.5])
+    assert cooled.output(0.0, turbine_input(st, COOLANT))[5] == pytest.approx(
+        plain.output(0.0, turbine_input(st))[5], rel=1e-14
+    )
+
+
+def test_an_unconnected_coolant_port_is_no_coolant():
+    """Cooling wired but not yet driven must not perturb the cycle: the
+    all-zero station is an unconnected wire, and reads as one."""
+    plain, st = cooled_turbine(())
+    cooled, _ = cooled_turbine([1.0])
+    dry = total_from_pT(1.0, 288.15, w=0.0)
+    assert np.allclose(
+        cooled.output(0.0, turbine_input(st, dry)),
+        plain.output(0.0, turbine_input(st)),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_a_cooling_work_fraction_outside_the_expansion_is_refused():
+    with pytest.raises(ValueError, match="between 0"):
+        Turbine(turbine_map(), cooling=[1.2])
+
+
+# ==============================================================================
+# shaft power extraction
+# ==============================================================================
+def test_an_offtake_gives_the_shaft_a_negative_power():
+    """So it wires into a `Shaft` port the same way a turbine does."""
+    assert PowerOfftake().output(0.0, [8000.0, 100e3])[0] == pytest.approx(-100e3)
+
+
+def test_the_gearbox_costs_the_shaft_what_it_loses():
+    off = PowerOfftake(efficiency=0.9)
+    assert off.output(0.0, [8000.0, 90e3])[0] == pytest.approx(-100e3)
+
+
+def test_the_constant_load_and_the_demanded_one_add():
+    off = PowerOfftake(power=50e3)
+    assert off.output(0.0, [8000.0, 30e3])[0] == pytest.approx(-80e3)
+
+
+def test_offtake_torque_is_the_power_over_the_speed():
+    off = PowerOfftake()
+    power, torque = off.output(0.0, [8000.0, 100e3])
+    assert torque == pytest.approx(power / (8000.0 * 2.0 * math.pi / 60.0))
+
+
+def test_an_offtake_reads_the_speed_only_for_the_torque():
+    """The load is a load whatever the spool is doing, and saying so is
+    what keeps an offtake out of a loop through the shaft speed."""
+    assert np.array_equal(
+        PowerOfftake().feedthrough_pattern(),
+        np.array([[False, True], [True, True]]),
+    )
+
+
+def test_an_impossible_gearbox_is_refused():
+    for bad in (0.0, -0.5, 1.5):
+        with pytest.raises(ValueError, match="efficiency"):
+            PowerOfftake(efficiency=bad)
+
+
+def test_an_offtake_slows_a_balanced_spool():
+    """A spool whose turbine exactly feeds its compressor holds speed;
+    hang a generator on it and it comes down."""
+    shaft = Shaft(inertia=50.0, N0=8000.0, n_powers=3, signs=[1.0, -1.0, 1.0])
+    assert shaft.derivative(0.0, [8000.0], [4e6, 4e6, 0.0])[0] == pytest.approx(0.0)
+    drawn = PowerOfftake(power=200e3).output(0.0, [8000.0, 0.0])[0]
+    assert shaft.derivative(0.0, [8000.0], [4e6, 4e6, drawn])[0] < 0.0
+
+
+# ==============================================================================
+# the other way to close an engine: intercomponent volumes
+# ==============================================================================
+def plenum_and_nozzle(volume=0.05, w_in=30.0, Tt_in=900.0, area=0.05):
+    """Flow into a plenum, out through a choked nozzle, and nothing to
+    make the two agree except the volume between them filling up."""
+    system = System()
+    supply = system.add(Constant([w_in, Tt_in, 5e5, 0.0], name="supply"))
+    plenum = system.add(Plenum(volume, 4e5, Tt_in, name="V"))
+    nozzle = system.add(Nozzle(area=area, cfg=1.0, name="noz"))
+    ambient = system.add(Constant(101325.0, name="pamb"))
+    heat = system.add(Constant(0.0, name="Q"))
+
+    for port in range(4):
+        system.connect(supply, port, plenum, port)
+        system.connect(plenum, port, nozzle, port)
+    system.connect(nozzle, 6, plenum, 4)  # W_pass back as the flow leaving
+    system.connect(heat, 0, plenum, 5)
+    system.connect(ambient, 0, nozzle, 4)
+    return system.compile(), plenum, nozzle
+
+
+def test_a_plenum_starts_where_it_was_put():
+    p = Plenum(0.05, 4e5, 900.0)
+    W, Tt, pt, far = p.output(0.0, p.x0, [0.0, 0.0, 0.0, 0.0, 7.0, 0.0])
+    assert (Tt, pt, far) == pytest.approx((900.0, 4e5, 0.0))
+    assert W == 7.0  # whatever downstream is taking, passed through
+
+
+def test_a_plenum_fills_when_more_arrives_than_leaves():
+    p = Plenum(0.05, 4e5, 900.0)
+    filling = p.derivative(0.0, p.x0, [40.0, 900.0, 5e5, 0.0, 30.0, 0.0])
+    assert filling[0] == pytest.approx(10.0)
+    emptying = p.derivative(0.0, p.x0, [20.0, 900.0, 5e5, 0.0, 30.0, 0.0])
+    assert emptying[0] == pytest.approx(-10.0)
+
+
+def test_a_plenum_reports_only_the_flow_as_feedthrough():
+    """The whole point: the pressure and temperature it hands downstream
+    are states, so nothing downstream can be simultaneous with it."""
+    pattern = Plenum(0.05, 4e5, 900.0).feedthrough_pattern()
+    assert pattern[0, 4] and pattern.sum() == 1
+
+
+def test_a_plenum_and_a_nozzle_close_without_an_algebraic_loop():
+    """The same continuity that needs a `Balance` and a Newton solve in
+    the constant-mass-flow cycle, closed here by a state -- and it only
+    opens because both blocks declare feedthrough per port."""
+    system, _, _ = plenum_and_nozzle()
+    assert [s for s in system.eval_plan if isinstance(s, AlgebraicGroup)] == []
+
+
+def test_a_settled_plenum_passes_exactly_what_it_is_given():
+    """Continuity, arrived at rather than imposed. And the temperature
+    settles at the inlet total temperature, which is the adiabatic
+    steady state of the energy equation."""
+    system, plenum, _ = plenum_and_nozzle()
+    result = Simulator(system, method="BDF", rtol=1e-10, atol=1e-10).run(0.0, 5.0)
+    index = system.blocks_spec[plenum].output_index
+    assert result.y[index[0], -1] == pytest.approx(30.0, rel=1e-7)
+    assert result.y[index[1], -1] == pytest.approx(900.0, rel=1e-7)
+
+
+def test_the_settled_pressure_is_the_one_that_passes_that_flow():
+    """Checked against the nozzle equation solved directly, which is a
+    different computation from integrating to it."""
+    system, plenum, nozzle = plenum_and_nozzle()
+    result = Simulator(system, method="BDF", rtol=1e-10, atol=1e-10).run(0.0, 5.0)
+    settled = result.y[system.blocks_spec[plenum].output_index[2], -1]
+
+    def passes(pt):
+        state = total_from_pT(pt, 900.0, w=30.0)
+        exit_state, _ = nozzle.exit_state(state, 101325.0)
+        return exit_state.rho * exit_state.v * nozzle.area - 30.0
+
+    assert settled == pytest.approx(brentq(passes, 1.2e5, 50e5, xtol=1e-9), rel=1e-6)
+
+
+def test_a_bigger_plenum_takes_longer_to_fill():
+    """Which is the cost of the method: the volume is a real time
+    constant, and a small one is a stiff state."""
+    times = []
+    for volume in (0.02, 0.2):
+        system, plenum, _ = plenum_and_nozzle(volume=volume)
+        result = Simulator(system, method="BDF", rtol=1e-9, atol=1e-9).run(0.0, 5.0)
+        index = system.blocks_spec[plenum].output_index[2]
+        final = result.y[index, -1]
+        start = result.y[index, 0]
+        reached = np.argmax(
+            np.abs(result.y[index, :] - start) > 0.9 * abs(final - start)
+        )
+        times.append(result.t[reached])
+    assert times[1] > 3.0 * times[0]
+
+
+def test_heating_a_sealed_plenum_raises_its_temperature():
+    """With no flow the energy equation is just `m cv dT/dt = Q`, and
+    `cv` is the real one at that temperature, not a constant."""
+    p = Plenum(0.05, 4e5, 900.0)
+    rate = p.derivative(0.0, p.x0, [0.0, 0.0, 0.0, 0.0, 0.0, 1e5])
+    mass = p.x0[0]
+    assert rate[0] == 0.0
+    assert rate[1] == pytest.approx(1e5 / (mass * float(GAS.cv(900.0, 0.0))), rel=1e-12)
+
+
+def test_a_plenum_tracks_the_fuel_air_ratio_of_what_fills_it():
+    """Fuel and air are carried separately, so a clean plenum filled with
+    burnt gas takes on its composition rather than jumping to it."""
+    p = Plenum(0.05, 4e5, 900.0)
+    rate = p.derivative(0.0, p.x0, [1.0, 900.0, 5e5, 0.02, 1.0, 0.0])
+    assert rate[2] == pytest.approx(0.02 / 1.02, rel=1e-12)
+
+    # once it is at that ratio, in and out cancel and it stops moving
+    at_ratio = np.array([p.x0[0], 900.0, p.x0[0] * 0.02 / 1.02])
+    assert p.derivative(0.0, at_ratio, [1.0, 900.0, 5e5, 0.02, 1.0, 0.0])[2] == (
+        pytest.approx(0.0, abs=1e-15)
+    )
+
+
+def test_a_plenum_refuses_a_size_of_nothing():
+    for bad in (0.0, -1.0):
+        with pytest.raises(ValueError, match="volume must be positive"):
+            Plenum(bad, 4e5, 900.0)

@@ -30,11 +30,20 @@ What can be fused
 Every block in the diagram has to be able to write itself down. Blocks
 that cannot -- a table lookup, a file source, the F-16's aerodynamic
 buildup -- make the whole diagram unfusible, and `fuse()` says which
-block and why rather than silently falling back. So do algebraic loops
-(there is no closed form to substitute), discrete states, event
-handlers, clocked updates and mass matrices. A clock by itself is fine:
-`Step` keeps one only so the solver lands on its discontinuity, which
-changes no equations.
+block and why rather than silently falling back. So do discrete states,
+event handlers, clocked updates and mass matrices. A clock by itself is
+fine: `Step` keeps one only so the solver lands on its discontinuity,
+which changes no equations.
+
+Algebraic loops
+---------------
+A loop that is **linear in its own outputs** is solved in closed form and
+substituted, so the Newton iteration the numeric engine would run at
+every derivative evaluation disappears entirely -- which is the largest
+single saving fusion can make, and the reason to fuse a controlled plant
+at all. Nonlinear loops are refused by name; sympy can sometimes solve
+those, but only sometimes, and would hand back several branches with no
+way to know which one the run is on. The numeric solver keeps them.
 
 Two ways to make a block fusible. Built-in blocks are handled by the
 registry at the bottom of this module, which keeps sympy out of the
@@ -48,11 +57,14 @@ Requires sympy: ``pip install khimsim[symbolic]``.
 import numpy as np
 
 from ._logging import get_logger
-from .core import AlgebraicGroup, Block
+from .core import AlgebraicGroup, Block, PartialOutputs
 
 __all__ = ["FusedSystem", "FusionError", "fuse", "symbolic_registry"]
 
 log = get_logger("analysis")
+
+#: past this many unknowns, a closed-form loop solution is worth a warning
+_LOOP_WARN = 12
 
 
 class FusionError(RuntimeError):
@@ -197,15 +209,6 @@ def fuse(system, cse=True):
 def _refuse_unfusible(system):
     """Everything that makes a diagram impossible to write down, checked
     up front so the error names the cause rather than the symptom."""
-    for step in system.eval_plan:
-        if isinstance(step, AlgebraicGroup):
-            names = ", ".join(data.model.name for data in step.blocks)
-            raise FusionError(
-                f"the algebraic loop [{names}] has no closed form to "
-                f"substitute; fusion needs a diagram that evaluates in one "
-                f"pass"
-            )
-
     if system.total_num_discrete:
         raise FusionError(
             f"{system.total_num_discrete} discrete state(s): fusion covers "
@@ -303,16 +306,102 @@ def _fuse_outputs(system, t, x, sympy):
     """Substitute along the evaluation order until every global output
     channel is an expression in t and x alone."""
     out_exprs = [None] * system.total_num_outputs
-    for data in system.eval_plan:
+    for step in system.eval_plan:
+        if isinstance(step, AlgebraicGroup):
+            _fuse_loop(step, out_exprs, t, x, sympy)
+            continue
+        data = step.data if isinstance(step, PartialOutputs) else step
         model = data.model
         if not model.has_outputs:
             continue
         xb = [x[i] for i in data.state_index]
         u = _inputs_of(data, out_exprs, sympy)
         exprs = _demand(model, "output", t, xb, u, model.num_outputs)
-        for slot, expr in zip(data.output_index, exprs):
-            out_exprs[slot] = sympy.sympify(expr)
+        # a block split across two plan steps contributes each half
+        # where it appears, exactly as the numeric pass does
+        written = (
+            step.ports if isinstance(step, PartialOutputs) else range(model.num_outputs)
+        )
+        for port in written:
+            out_exprs[data.output_index[port]] = sympy.sympify(exprs[port])
     return [sympy.Integer(0) if e is None else e for e in out_exprs]
+
+
+def _fuse_loop(group, out_exprs, t, x, sympy):
+    """Solve one algebraic loop in closed form and substitute the answer.
+
+    The numeric engine treats a loop as a root-find: guess every output
+    of every block in it, evaluate the blocks, drive `g(y) - y` to zero
+    by Newton. Written symbolically that is a set of equations in the
+    same unknowns -- and when the blocks in the loop are linear in them,
+    which is the common case (a summing junction, a gain, a static
+    controller closed on a plant), the set has a closed form and there is
+    nothing to iterate.
+
+    So: one symbol per output channel in the group, each block written
+    down against those symbols, `linear_eq_to_matrix` to sort them into
+    `A y = b`, and one LU solve. What was a Newton iteration at every
+    derivative evaluation becomes an expression, computed once here.
+
+    Nonlinear loops are refused. sympy can sometimes solve those too, but
+    only sometimes, and a general nonlinear solve is slow, may return
+    several branches with no way to tell which one the simulation is on,
+    and may silently return none. Refusing is the honest answer -- the
+    numeric solver handles them, and this is an optimisation, not a
+    capability.
+    """
+    from sympy.matrices.exceptions import NonInvertibleMatrixError
+    from sympy.solvers.solveset import NonlinearError
+
+    names = ", ".join(data.model.name for data in group.blocks)
+    slots, unknowns = [], []
+    for data in group.blocks:
+        for port in range(data.model.num_outputs):
+            slots.append(data.output_index[port])
+            unknowns.append(sympy.Symbol(f"_loop_{data.output_index[port]}"))
+    if len(unknowns) > _LOOP_WARN:
+        log.warning(
+            "fusing an algebraic loop of %d unknowns [%s]; the closed form "
+            "of a loop this wide can be a very large expression",
+            len(unknowns),
+            names,
+        )
+
+    # standing in for the outputs while the loop writes itself down
+    for slot, symbol in zip(slots, unknowns):
+        out_exprs[slot] = symbol
+
+    equations = []
+    for data in group.blocks:
+        model = data.model
+        xb = [x[i] for i in data.state_index]
+        u = _inputs_of(data, out_exprs, sympy)
+        exprs = _demand(model, "output", t, xb, u, model.num_outputs)
+        for port in range(model.num_outputs):
+            equations.append(
+                sympy.sympify(exprs[port]) - out_exprs[data.output_index[port]]
+            )
+
+    try:
+        matrix, rhs = sympy.linear_eq_to_matrix(equations, unknowns)
+    except NonlinearError as exc:
+        raise FusionError(
+            f"the algebraic loop [{names}] is nonlinear in its own outputs, "
+            f"so it has no closed form to substitute ({exc}). Leave this "
+            f"diagram unfused and the numeric solver will iterate it."
+        ) from exc
+
+    try:
+        solution = matrix.LUsolve(rhs)
+    except NonInvertibleMatrixError as exc:
+        raise FusionError(
+            f"the algebraic loop [{names}] is singular: with these gains "
+            f"there is no consistent set of signals at all, and no solver "
+            f"numeric or symbolic will find one"
+        ) from exc
+
+    for slot, expr in zip(slots, solution):
+        out_exprs[slot] = sympy.cancel(expr)
 
 
 def _fuse_derivatives(system, t, x, out_exprs, sympy):

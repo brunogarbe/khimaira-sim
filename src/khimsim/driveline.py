@@ -23,13 +23,15 @@ finding a loop; either put a `TorsionalSpring` between them, or lump
 them into one inertia with the gear ratio squared folded in, which is
 what `reflect_inertia` is for.
 
-One case does still close a loop, and it is worth knowing why: a
-*damped* `TorsionalSpring` reached through a `Gear`. The damper makes
-the shaft's torque depend on the current speeds, the gear passes speed
-back the other way, and the two together are a genuine simultaneous
-relation. khimsim solves it -- it is a small linear loop -- but if you
-would rather not have one, put the damping on the inertias instead of in
-the shaft, which is where a real driveline's losses mostly are anyway.
+This used to say that a *damped* `TorsionalSpring` reached through a
+`Gear` still closed a loop -- the damper needs the current speeds, the
+gear passes speed back the other way. That was wrong, and the way it was
+wrong is worth keeping. The compiler was asking each block one question:
+"do you have direct feedthrough?" A gear answers yes, and from one bit
+it has to assume every output needs every input -- so the torque path
+and the speed path looked joined, and a cycle appeared that does not
+exist. `Gear.output_pattern()` now says which output needs which input,
+and the loop is gone.
 
 Angles are radians, speeds rad/s, torques N m, inertias kg m^2.
 """
@@ -155,6 +157,14 @@ class TorsionalSpring(Block):
         """
         return self.damping != 0.0
 
+    def output_pattern(self):
+        """The torque needs both speeds, through the damper; the wind-up
+        angle is the state and needs neither."""
+        return (
+            np.array([[True], [True]]),
+            np.array([[True, True], [False, False]]),
+        )
+
     def natural_frequency(self, inertia_a, inertia_b):
         """The free-free torsional mode of two inertias on this shaft."""
         reduced = inertia_a * inertia_b / (inertia_a + inertia_b)
@@ -197,6 +207,19 @@ class Gear(Block):
             name=name,
             inputs=[("tau_in", "N*m"), ("omega_out", "rad/s")],
             outputs=[("tau_out", "N*m"), ("omega_in", "rad/s")],
+        )
+
+    def output_pattern(self):
+        """The identity, and that is the whole point of a transformer.
+
+        Torque crosses one way, speed the other, and neither output
+        touches the other input. Without this the compiler assumes both
+        outputs need both inputs and finds an algebraic loop through a
+        gear that closes nothing.
+        """
+        return (
+            np.zeros((2, 0), dtype=bool),
+            np.eye(2, dtype=bool),
         )
 
     def output(self, t, u):
@@ -246,6 +269,24 @@ class Differential(Block):
                 ("omega_in", "rad/s"),
                 ("delta_omega", "rad/s"),
             ],
+        )
+
+    def output_pattern(self):
+        """Input speed and the speed difference come from the wheels
+        alone -- no torque reaches them. The side torques need the input
+        torque, and the wheel speeds too only once the differential is
+        limited-slip."""
+        biased = self.bias > 1.0
+        return (
+            np.zeros((4, 0), dtype=bool),
+            np.array(
+                [
+                    [True, biased, biased],
+                    [True, biased, biased],
+                    [False, True, True],
+                    [False, True, True],
+                ]
+            ),
         )
 
     def output(self, t, u):
@@ -302,6 +343,20 @@ class Clutch(Block):
                 ("omega_out", "rad/s"),
             ],
             outputs=[("torque", "N*m"), ("slip", "rad/s"), ("locked", None)],
+        )
+
+    def output_pattern(self):
+        """Slip and the lock flag are about the two speeds; only the
+        transmitted torque cares whether the clutch is engaged."""
+        return (
+            np.zeros((3, 0), dtype=bool),
+            np.array(
+                [
+                    [True, True, True],
+                    [False, True, True],
+                    [False, True, True],
+                ]
+            ),
         )
 
     def output(self, t, u):

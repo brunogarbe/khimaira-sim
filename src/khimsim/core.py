@@ -45,6 +45,7 @@ __all__ = [
     "ListClock",
     "MassMatrixError",
     "NotImplementedFunctionError",
+    "PartialOutputs",
     "PeriodicClock",
     "Port",
     "PortBundle",
@@ -831,6 +832,29 @@ class Block(ABC):
         """
         return None
 
+    def feedthrough_pattern(self):
+        """Which outputs really need which inputs: a boolean
+        (num_outputs, num_inputs) array.
+
+        `has_direct_feedthrough` answers the same question with one bit
+        for the whole block, and that bit is too coarse to plan with. A
+        gear is the clean example: its torque out depends on the torque
+        in, its speed in depends on the speed out, and neither crosses.
+        Told only that the block "has feedthrough", the compiler assumes
+        every output needs every input and finds an algebraic loop
+        through a gear that has none.
+
+        Derived from `output_pattern()` when a block supplies one --
+        that hook already carries exactly this -- and otherwise from the
+        single bit, which is the conservative answer.
+        """
+        if not self.has_direct_feedthrough or self.num_inputs == 0:
+            return np.zeros((self.num_outputs, self.num_inputs), dtype=bool)
+        pattern = self.output_pattern()
+        if pattern is None:
+            return np.ones((self.num_outputs, self.num_inputs), dtype=bool)
+        return np.atleast_2d(np.asarray(pattern[1], dtype=bool))
+
     # ---- feedthrough flag, used by the loop checker -------------------------
     @property
     def has_direct_feedthrough(self) -> bool:
@@ -1299,6 +1323,21 @@ class BlockSpec:
     state_index: list[int]
     discrete_index: list[int]
     output_index: list[int]
+
+
+@dataclass
+class PartialOutputs:
+    """Evaluate one block, but keep only some of its output ports.
+
+    A block computes all its outputs in one call, so filling half of
+    them means calling it twice. That is only ever done to break a loop
+    the block does not actually close: the ports written here provably
+    do not depend on the inputs that are still unknown, so the zeros
+    `_local_input` hands over for those cannot reach the values kept.
+    """
+
+    data: object  # BlockData
+    ports: tuple  # local output indices to write back
 
 
 @dataclass
@@ -1943,6 +1982,13 @@ class System:
         condensation = nx.condensation(self.graph)
         self.eval_plan = []
         self.block_order = []
+        seen = set()
+
+        def remember(data):
+            if data.model not in seen:
+                seen.add(data.model)
+                self.block_order.append(data)
+
         for node in nx.topological_sort(condensation):
             members = condensation.nodes[node]["members"]
             if len(members) == 1 and not self.graph.has_edge(
@@ -1950,11 +1996,27 @@ class System:
             ):
                 (blk,) = members
                 self.eval_plan.append(data_of[blk])
-                self.block_order.append(data_of[blk])
-            else:
+                remember(data_of[blk])
+                continue
+
+            # A candidate loop. The block graph says these blocks depend
+            # on each other, but it cannot see *which* output needs
+            # which input -- so ask at port level before believing it.
+            order = self._port_order(members)
+            if order is None:
                 group_blocks = [data_of[blk] for blk in members]
                 self.eval_plan.append(AlgebraicGroup(group_blocks))
-                self.block_order.extend(group_blocks)
+                for data in group_blocks:
+                    remember(data)
+            else:
+                for blk, ports in order:
+                    data = data_of[blk]
+                    self.eval_plan.append(
+                        data
+                        if len(ports) == blk.num_outputs
+                        else PartialOutputs(data, tuple(ports))
+                    )
+                    remember(data)
 
         # ---- 4. collect events (adapted) with their block's indices ----
         self.events_spec = []
@@ -2020,6 +2082,55 @@ class System:
             step.last_y = y0
         return planted
 
+    def _port_order(self, members):
+        """An evaluation order for a candidate loop, or None if it is real.
+
+        Builds the dependency graph of the group's *output ports* --
+        node `(block, port)`, edge when one port feeds an input another
+        port actually needs -- and topologically sorts it. A cycle there
+        is a genuine algebraic loop and this returns None, leaving the
+        group exactly as it was. No cycle means the block graph was too
+        coarse, and the order it returns evaluates the same blocks one
+        port group at a time instead of solving them simultaneously.
+
+        Only connections *inside* the group are considered: anything
+        arriving from outside is already resolved before the group runs
+        and cannot be part of a cycle within it.
+        """
+        import networkx as nx
+
+        inside = set(members)
+        patterns = {blk: blk.feedthrough_pattern() for blk in inside}
+
+        graph = nx.DiGraph()
+        for blk in inside:
+            for port in range(blk.num_outputs):
+                graph.add_node((blk, port))
+        for conn in self.connections:
+            src, dst = conn.output_block, conn.input_block
+            if src not in inside or dst not in inside:
+                continue
+            for out_port in range(dst.num_outputs):
+                if patterns[dst][out_port, conn.input_index]:
+                    graph.add_edge((src, conn.output_index), (dst, out_port))
+
+        if not nx.is_directed_acyclic_graph(graph):
+            return None
+
+        # merge runs of ports belonging to the same block, so a block
+        # whose outputs happen to sort together is still evaluated once
+        order = []
+        for blk, port in nx.topological_sort(graph):
+            if order and order[-1][0] is blk:
+                order[-1][1].append(port)
+            else:
+                order.append((blk, [port]))
+        log_system.debug(
+            "port-level order broke a spurious loop over %s",
+            ", ".join(blk.name for blk in inside),
+        )
+        return order
+
     def initial(self):
         x0 = np.zeros(self.total_num_states)
         for data in self.block_order:
@@ -2047,13 +2158,20 @@ class System:
         for step in self.eval_plan:
             if isinstance(step, AlgebraicGroup):
                 self._solve_group(step, t, x, out)
+                continue
+
+            data = step.data if isinstance(step, PartialOutputs) else step
+            if not data.model.has_outputs:
+                continue
+            u = self._local_input(data, out)
+            xb = x[data.state_index] if data.model.has_states else None
+            values = np.atleast_1d(data.model.evaluate_output(t, xb, None, u))
+            if isinstance(step, PartialOutputs):
+                for port in step.ports:
+                    out[data.output_index[port]] = values[port]
             else:
-                data = step
-                if data.model.has_outputs:
-                    u = self._local_input(data, out)
-                    xb = x[data.state_index] if data.model.has_states else None
-                    out[data.output_index] = data.model.evaluate_output(t, xb, None, u)
-                    self._apply_override(data, out)
+                out[data.output_index] = values
+            self._apply_override(data, out)
         return out
 
     def _apply_override(self, data, out):
@@ -2258,10 +2376,17 @@ class System:
                     dep[data.output_index] = acc
                 continue
 
-            data = step
+            data = step.data if isinstance(step, PartialOutputs) else step
             model = data.model
             if not model.has_outputs:
                 continue
+            # a block split across two steps fills each half where it
+            # appears, so the rows written here are only its own ports
+            written = (
+                step.ports
+                if isinstance(step, PartialOutputs)
+                else range(model.num_outputs)
+            )
 
             pattern = _check_pattern(
                 model, model.output_pattern(), model.num_outputs, "output_pattern"
@@ -2274,11 +2399,13 @@ class System:
                     for idx in data.input_index:
                         if idx is not None:
                             acc |= dep[idx]
-                dep[data.output_index] = acc
+                rows = np.broadcast_to(acc, (model.num_outputs, n))
             else:
-                dep[data.output_index] = _rows_from_pattern(
+                rows = _rows_from_pattern(
                     pattern, data.state_index, data.input_index, dep, n
                 )
+            for port in written:
+                dep[data.output_index[port]] = rows[port]
 
         for data in self.block_order:
             model = data.model

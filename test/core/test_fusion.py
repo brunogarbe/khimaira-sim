@@ -14,6 +14,7 @@ import pytest
 
 from khimsim import (
     Abs,
+    AlgebraicGroup,
     Block,
     Constant,
     DeadZone,
@@ -219,22 +220,182 @@ def test_a_step_jumps_at_exactly_its_step_time():
 
 
 # --------------------------------------------------------------------------
-# what it refuses, and why
+# algebraic loops, solved rather than iterated
 # --------------------------------------------------------------------------
-def test_an_algebraic_loop_cannot_be_substituted():
+def unity_loop(gain=2.0, command=1.0):
+    """`y = G(c - y)`, the smallest real algebraic loop there is."""
+    sys = System()
+    src = sys.add(Constant(command, name="c"))
+    err = sys.add(Sum(signs="+-", name="e"))
+    blk = sys.add(Gain(K=gain, name="G"))
+    sys.connect(src, 0, err, 0)
+    sys.connect(blk, 0, err, 1)
+    sys.connect(err, 0, blk, 0)
+    sys.compile()
+    return sys, blk
+
+
+def test_a_linear_loop_is_solved_in_closed_form():
+    """`y = G(c - y)` has the answer `Gc/(1+G)`, and fusion writes that
+    down instead of iterating to it."""
+    sys, blk = unity_loop(gain=2.0)
+    fused = sys.fuse()
+    index = sys.blocks_spec[blk].output_index[0]
+    assert fused.output(0.0, np.zeros(0))[index] == pytest.approx(2.0 / 3.0)
+
+
+def test_the_closed_form_agrees_with_what_the_solver_iterates_to():
+    """The load-bearing property: a fused loop is the same model, not a
+    second one that happens to look similar.
+
+    The tolerance here is the *iterated* answer's, not the closed form's.
+    `Gc/(1+G)` is exact to the last bit; Newton stops when its residual
+    is small enough, a few parts in 1e12 out. Fusing a loop is one of
+    the rare optimisations that makes the answer better rather than
+    only faster.
+    """
+    for gain in (0.25, 2.0, 50.0):
+        sys, blk = unity_loop(gain=gain)
+        fused = sys.fuse()
+        index = sys.blocks_spec[blk].output_index[0]
+        assert fused.output(0.0, np.zeros(0))[index] == pytest.approx(
+            sys.output(0.0, np.zeros(0))[index], rel=1e-8
+        )
+        assert fused.output(0.0, np.zeros(0))[index] == pytest.approx(
+            gain / (1.0 + gain), rel=1e-15
+        )
+
+
+def closed_plant():
+    """A plant with direct feedthrough, closed on itself.
+
+    An integrator in the forward path would break the loop -- that is
+    what integrators are for -- so the plant here has a `D` term, which
+    is what makes the ring genuinely simultaneous while still carrying a
+    state through it.
+
+        x' = -x + u,  y = -x + 2u,  u = 1 - y
+    """
+    sys = System()
+    cmd = sys.add(Constant(1.0, name="c"))
+    err = sys.add(Sum(signs="+-", name="e"))
+    plant = sys.add(StateSpace([[-1.0]], [[1.0]], [[-1.0]], D=[[2.0]], name="P"))
+    sys.connect(cmd, 0, err, 0)
+    sys.connect(plant, 0, err, 1)
+    sys.connect(err, 0, plant, 0)
+    sys.compile()
+    assert any(isinstance(s, AlgebraicGroup) for s in sys.eval_plan)
+    return sys, plant
+
+
+def test_a_loop_around_a_state_still_carries_the_state():
+    """The loop solution depends on x, so it has to survive into the
+    derivative and into the Jacobian rather than being frozen."""
+    sys, plant = closed_plant()
+    fused = sys.fuse()
+    state_error, output_error = fused.verify(samples=8)
+    assert state_error < 1e-9 and output_error < 1e-9
+
+    # solving the ring by hand: y = (2c - x)/3, so x' = -2x/3 + c/3
+    index = sys.blocks_spec[plant].output_index[0]
+    for x in (0.0, 0.3, -1.7):
+        state = np.array([x])
+        assert fused.output(0.0, state)[index] == pytest.approx((2.0 - x) / 3.0)
+        assert fused.derivative(0.0, state)[0] == pytest.approx(-2.0 * x / 3.0 + 1 / 3)
+    assert fused.jacobian(0.0, np.array([0.3]))[0, 0] == pytest.approx(-2.0 / 3.0)
+
+
+def test_fusing_a_loop_removes_it_from_the_work():
+    """The point of doing this at all: the fused right-hand side never
+    calls the blocks, because there is nothing left to iterate."""
+    sys, _ = closed_plant()
+    fused = sys.fuse()
+
+    calls = []
+    original = Sum.output
+    Sum.output = lambda self, t, u: (calls.append(1), original(self, t, u))[1]
+    try:
+        fused.derivative(0.0, np.array([0.2]))
+        fused.output(0.0, np.array([0.2]))
+    finally:
+        Sum.output = original
+    assert calls == []
+
+
+def test_a_loop_of_several_blocks_is_solved_together():
+    """Two gains and two junctions in one ring: four unknowns, one LU."""
+    sys = System()
+    cmd = sys.add(Constant(6.0, name="c"))
+    err = sys.add(Sum(signs="+-", name="e"))
+    fwd = sys.add(Gain(K=3.0, name="G"))
+    inner = sys.add(Sum(signs="++", name="s"))
+    back = sys.add(Gain(K=0.5, name="H"))
+    sys.connect(cmd, 0, err, 0)
+    sys.connect(back, 0, err, 1)
+    sys.connect(err, 0, fwd, 0)
+    sys.connect(fwd, 0, inner, 0)
+    sys.connect(cmd, 0, inner, 1)
+    sys.connect(inner, 0, back, 0)
+    sys.compile()
+
+    fused = sys.fuse()
+    _, output_error = fused.verify(samples=4)
+    assert output_error < 1e-12
+
+    # by hand: y = 3(6 - 0.5(y + 6)) = 9 - 1.5y, so y = 3.6
+    assert fused.output(0.0, np.zeros(0))[
+        sys.blocks_spec[fwd].output_index[0]
+    ] == pytest.approx(3.6)
+
+
+def test_a_nonlinear_loop_is_refused_by_name():
+    """sympy could sometimes solve one, and would sometimes hand back
+    several branches with no way to tell which the run is on. The numeric
+    solver keeps these."""
+
+    class Squarer(Block):
+        def __init__(self, name=None):
+            super().__init__(num_inputs=1, num_outputs=1, name=name)
+
+        def output(self, t, u):
+            return np.array([0.1 * u[0] ** 2])
+
+        def symbolic_output(self, t, x, u):
+            return [0.1 * u[0] ** 2]
+
     sys = System()
     src = sys.add(Constant(1.0, name="c"))
     err = sys.add(Sum(signs="+-", name="e"))
-    gain = sys.add(Gain(K=2.0, name="G"))
+    sqr = sys.add(Squarer(name="q"))
     sys.connect(src, 0, err, 0)
-    sys.connect(gain, 0, err, 1)
-    sys.connect(err, 0, gain, 0)
+    sys.connect(sqr, 0, err, 1)
+    sys.connect(err, 0, sqr, 0)
     sys.compile()
 
-    with pytest.raises(FusionError, match="algebraic loop"):
+    with pytest.raises(FusionError, match="nonlinear in its own outputs"):
         sys.fuse()
 
 
+def test_a_singular_loop_is_refused_with_the_reason():
+    """Unity positive feedback around a gain of one: no consistent signal
+    exists, and `analysis.feedback` refuses the same thing from the
+    linear-algebra end."""
+    sys = System()
+    src = sys.add(Constant(1.0, name="c"))
+    total = sys.add(Sum(signs="++", name="s"))
+    blk = sys.add(Gain(K=1.0, name="G"))
+    sys.connect(src, 0, total, 0)
+    sys.connect(blk, 0, total, 1)
+    sys.connect(total, 0, blk, 0)
+    sys.compile()
+
+    with pytest.raises(FusionError, match="singular"):
+        sys.fuse()
+
+
+# --------------------------------------------------------------------------
+# what it refuses, and why
+# --------------------------------------------------------------------------
 def test_a_discrete_state_is_refused():
     sys = System()
     clock = PeriodicClock(period=0.1)

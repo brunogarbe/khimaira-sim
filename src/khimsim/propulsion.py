@@ -84,6 +84,8 @@ __all__ = [
     "FlightCondition",
     "Inlet",
     "Nozzle",
+    "Plenum",
+    "PowerOfftake",
     "STATION",
     "STATION_UNITS",
     "Shaft",
@@ -386,6 +388,51 @@ class Inlet(Block):
         return np.array([w, Tt0, pt0 * eta, 0.0, w * v0])
 
 
+def _bleed_ports(bleeds):
+    """Normalise a compressor's bleed specification.
+
+    Each entry is `(fraction, work_frac)`, or a bare fraction for air
+    taken at the exit. `fraction` is of the flow *entering* the machine;
+    `work_frac` is how far along the rise the port sits, 0 at the inlet
+    and 1 at the exit.
+    """
+    out = []
+    for entry in bleeds:
+        try:
+            fraction, work_frac = entry
+        except TypeError:
+            fraction, work_frac = entry, 1.0
+        fraction, work_frac = float(fraction), float(work_frac)
+        if not 0.0 <= work_frac <= 1.0:
+            raise ValueError(
+                f"work_frac must be between 0 (inlet) and 1 (exit), got {work_frac}"
+            )
+        if fraction < 0.0:
+            raise ValueError(f"a bleed fraction must not be negative, got {fraction}")
+        out.append((fraction, work_frac))
+    total = sum(fraction for fraction, _ in out)
+    if total >= 1.0:
+        raise ValueError(f"the bleeds take {total:.3f} of the flow, leaving nothing")
+    return tuple(out)
+
+
+def _cooling_ports(cooling):
+    """Normalise a turbine's cooling specification: one work fraction per
+    stream, or an integer for that many streams doing no work."""
+    if isinstance(cooling, int):
+        cooling = [0.0] * cooling
+    out = []
+    for work_frac in cooling:
+        work_frac = float(work_frac)
+        if not 0.0 <= work_frac <= 1.0:
+            raise ValueError(
+                f"work_frac must be between 0 (no work) and 1 (full expansion), "
+                f"got {work_frac}"
+            )
+        out.append(work_frac)
+    return tuple(out)
+
+
 # ==============================================================================
 # turbomachinery
 # ==============================================================================
@@ -472,10 +519,15 @@ class Compressor(_Turbomachine):
         s_nc=1.0,
         s_eff=1.0,
         s_pr=1.0,
+        bleeds=(),
         gas=DRY_AIR,
         name=None,
     ):
         self.gas = gas
+        self.bleeds = _bleed_ports(bleeds)
+        bled = []
+        for i in range(len(self.bleeds)):
+            bled += station_ports(suffix=f"_bld{i}")
         super().__init__(
             map_table if map_table is not None else compressor_map(),
             s_wc=s_wc,
@@ -487,6 +539,7 @@ class Compressor(_Turbomachine):
             outputs=(
                 station_ports(suffix="_out")
                 + [("power", "W"), ("w_err", None), ("PR", None), ("eff", None)]
+                + bled
             ),
         )
 
@@ -512,11 +565,31 @@ class Compressor(_Turbomachine):
         ht_out = min(
             st.ht + (ideal.ht - st.ht) / eff, _h_at(self.gas, self.gas.T_max, st.far)
         )
-        out = total_from_ph(
-            st.pt * pr, ht_out, far=st.far, w=st.w, gas=self.gas, extend=True
-        )
+        pt_out = st.pt * pr
+
+        # Bleed ports. Each is tapped part-way along, so it leaves with
+        # part of the rise -- and is charged only that part of the work.
+        # Everything is linear in `work_frac` on purpose: a map says
+        # nothing about the machine's internal stations, so any
+        # interpolation between inlet and exit is a modelling choice, and
+        # the linear one is the choice that keeps the energy balance exact.
         power = st.w * (ht_out - st.ht)
-        return np.array(_state_out(out) + [power, w_err, pr, eff])
+        w_bled = 0.0
+        bled = []
+        for frac, work_frac in self.bleeds:
+            w_b = st.w * frac
+            ht_b = st.ht + work_frac * (ht_out - st.ht)
+            pt_b = st.pt + work_frac * (pt_out - st.pt)
+            bled += _state_out(
+                total_from_ph(pt_b, ht_b, far=st.far, w=w_b, gas=self.gas, extend=True)
+            )
+            power -= w_b * (ht_out - ht_b)
+            w_bled += w_b
+
+        out = total_from_ph(
+            pt_out, ht_out, far=st.far, w=st.w - w_bled, gas=self.gas, extend=True
+        )
+        return np.array(_state_out(out) + [power, w_err, pr, eff] + bled)
 
 
 class Turbine(_Turbomachine):
@@ -543,9 +616,20 @@ class Turbine(_Turbomachine):
     _nc_axis = 1
 
     def __init__(
-        self, map_table=None, s_wc=1.0, s_nc=1.0, s_eff=1.0, gas=DRY_AIR, name=None
+        self,
+        map_table=None,
+        s_wc=1.0,
+        s_nc=1.0,
+        s_eff=1.0,
+        cooling=(),
+        gas=DRY_AIR,
+        name=None,
     ):
         self.gas = gas
+        self.cooling = _cooling_ports(cooling)
+        coolant = []
+        for i in range(len(self.cooling)):
+            coolant += station_ports(suffix=f"_cool{i}")
         super().__init__(
             map_table if map_table is not None else turbine_map(),
             s_wc=s_wc,
@@ -553,7 +637,9 @@ class Turbine(_Turbomachine):
             s_eff=s_eff,
             s_pr=1.0,
             name=name,
-            inputs=station_ports(suffix="_in") + [("N", "rpm"), ("PR", None)],
+            inputs=(
+                station_ports(suffix="_in") + [("N", "rpm"), ("PR", None)] + coolant
+            ),
             outputs=(
                 station_ports(suffix="_out")
                 + [("power", "W"), ("w_err", None), ("eff", None)]
@@ -571,17 +657,49 @@ class Turbine(_Turbomachine):
         wc_map = raw[0] * self.s_wc
         eff = min(max(raw[1] * self.s_eff, 0.05), 0.9999)
 
+        # matched on the flow through the first vane, which is what a
+        # turbine map is drawn against -- coolant added behind it is not
+        # part of the flow the throat sizes
         wc_in = _corrected(st.w, st.Tt, st.pt)
         w_err = (wc_map - wc_in) / wc_map if wc_map > 0.0 else 0.0
 
+        pt_out = st.pt / pr
         ideal = isentropic_total(st, 1.0 / pr, gas=self.gas, extend=True)
         ht_out = max(
             st.ht + (ideal.ht - st.ht) * eff, _h_at(self.gas, self.gas.T_min, st.far)
         )
-        out = total_from_ph(
-            st.pt / pr, ht_out, far=st.far, w=st.w, gas=self.gas, extend=True
-        )
         power = st.w * (st.ht - ht_out)  # positive: delivered to the shaft
+
+        # Cooling flows. `work_frac` is how much of the expansion each one
+        # sees: 0 for air dumped behind the last rotor, 1 for air entering
+        # ahead of the first that works the whole way through. That single
+        # number is the honest version of the chargeable/non-chargeable
+        # split, which names the two ends of this same scale and then
+        # disagrees across the literature about which name is which.
+        #
+        # Coolant arrives from a compressor bleed at a higher pressure
+        # than it needs; the excess is lost in the feed passages and
+        # none of it appears here.
+        w_mix, h_mix, fuel = st.w, st.w * ht_out, st.w * st.far / (1.0 + st.far)
+        for i, work_frac in enumerate(self.cooling):
+            off = 6 + 4 * i
+            if float(u[off]) <= 0.0 or float(u[off + 2]) <= 0.0:
+                continue
+            cool = _state_in(u, self.gas, off=off)
+            ideal_c = isentropic_total(cool, 1.0 / pr, gas=self.gas, extend=True)
+            ht_c = max(
+                cool.ht + (ideal_c.ht - cool.ht) * eff * work_frac,
+                _h_at(self.gas, self.gas.T_min, cool.far),
+            )
+            power += cool.w * (cool.ht - ht_c)
+            w_mix += cool.w
+            h_mix += cool.w * ht_c
+            fuel += cool.w * cool.far / (1.0 + cool.far)
+
+        far_mix = fuel / (w_mix - fuel) if w_mix > fuel else 0.0
+        out = total_from_ph(
+            pt_out, h_mix / w_mix, far=far_mix, w=w_mix, gas=self.gas, extend=True
+        )
         return np.array(_state_out(out) + [power, w_err, eff])
 
 
@@ -762,6 +880,18 @@ class Nozzle(Block):
             fg += (ex.ps - ps_amb) * self.area
         return np.array([self.cfg * fg, w_err, ex.ps, ex.Ts, ex.v, ex.mach, w_pass])
 
+    def output_pattern(self):
+        """What the throat passes does not depend on what arrives at it.
+
+        Only the thrust and the mismatch read the incoming flow; the exit
+        state and `W_pass` come from the total conditions and the area
+        alone. That distinction is what lets a `Plenum` sit in front of a
+        nozzle without the pair closing an algebraic loop.
+        """
+        feed = np.ones((7, 5), dtype=bool)
+        feed[2:, 0] = False  # ps, Ts, v, mach, W_pass: not from W
+        return np.zeros((7, 0), dtype=bool), feed
+
 
 class Shaft(Block):
     """A spool: turbine power in, compressor power out, speed as a state.
@@ -826,6 +956,174 @@ class Shaft(Block):
         # no `u` on purpose -- see the class docstring; this is what keeps
         # the shaft out of the algebraic loop
         return np.array([x[0]])
+
+
+class PowerOfftake(Block):
+    """Accessory load on a spool: what customer bleed is to the flow path.
+
+    A real engine never gives all its turbine power to its compressors.
+    Generators, hydraulic pumps and the fuel pump itself come off the
+    gearbox, and on a large turbofan that is a few hundred kilowatts --
+    small against the core power, and not small against the *margin* at
+    idle, which is where an offtake actually changes an answer.
+
+    The demand port is the load asked for at the gearbox; `power` is the
+    constant part, and the two add. `efficiency` is the gearbox: the
+    shaft gives up `demand / efficiency` to deliver `demand`.
+
+    The `power` output is already **negative**, so it wires straight into
+    a `Shaft` power port with a sign of +1 the way a turbine does, rather
+    than through a gain of -1 that has to be remembered.
+
+    Inputs  : N [rpm], demand [W]
+    Outputs : power [W] (negative, into the shaft), torque [N m]
+    """
+
+    def __init__(self, power=0.0, efficiency=1.0, n_min=1.0, name=None):
+        self.power = float(power)
+        self.efficiency = float(efficiency)
+        self.n_min = float(n_min)
+        if not 0.0 < self.efficiency <= 1.0:
+            raise ValueError(f"efficiency must be in (0, 1], got {self.efficiency}")
+        super().__init__(
+            name=name,
+            inputs=[("N", "rpm"), ("demand", "W")],
+            outputs=[("power", "W"), ("torque", "N m")],
+        )
+
+    def output(self, t, u):
+        drawn = (self.power + float(u[1])) / self.efficiency
+        omega = max(abs(float(u[0])), self.n_min) * 2.0 * math.pi / 60.0
+        return np.array([-drawn, -drawn / omega])
+
+    def output_pattern(self):
+        # the power drawn does not depend on the speed it is drawn at;
+        # only the torque does. Saying so keeps an offtake out of any
+        # loop that would otherwise run through the shaft speed.
+        return (
+            np.zeros((2, 0), dtype=bool),
+            np.array([[False, True], [True, True]]),
+        )
+
+
+class Plenum(Block):
+    """An intercomponent volume: the flow mismatch as a rate, not a residual.
+
+    This is the other way to close an engine, and the choice between the
+    two is the oldest argument in cycle simulation. Everything else in
+    this module follows the **constant mass flow** method: continuity is
+    an algebraic constraint, and the solver iterates guesses until the
+    flow leaving each component equals the flow arriving at the next.
+    That is exact, and it costs a Newton solve at every derivative
+    evaluation.
+
+    The **intercomponent volume** method puts a real volume between the
+    components instead. Flow in and flow out are then allowed to differ,
+    and the difference fills or empties it:
+
+        dm/dt      = W_in - W_out
+        m cv dT/dt = W_in (ht_in - h(T) + R T) - W_out R T + Q
+        p          = m R T / V
+
+    The mismatch that was a residual becomes a derivative, the algebraic
+    loop disappears, and what was a Newton solve becomes a stiff state.
+    Neither method is free: a small volume gives a fast eigenvalue and a
+    stiff integration, which is exactly the trade -- the iteration moves
+    out of the solver and into the integrator. Use volumes when the
+    transient *is* the question (surge, a bleed transient, a bodie), and
+    balances when it is not.
+
+    **Wiring, and why the loop really does open.** `W` out is the flow the
+    downstream component takes, passed through; `Tt`, `pt` and `FAR` come
+    from the states. Downstream reports what it will pass -- a `Nozzle`
+    output `W_pass`, a turbine map flow -- and that wires back to `W_out`
+    here. The ring only opens because the dependency is *per port*:
+    `W_pass` is set by the pressure and temperature the volume holds, not
+    by the flow arriving at it, and both blocks say so in
+    `output_pattern()`. With one feedthrough bit per block the compiler
+    would have to assume the worst and rebuild the loop.
+
+    The energy equation is written in temperature rather than in internal
+    energy so that nothing has to be inverted inside a derivative
+    evaluation. `cv` and `R` are the real gas ones at the current state,
+    so this is not a perfect-gas volume.
+
+    `Q` is heat into the gas -- metal soak, a heat exchanger. Left
+    unconnected it is zero.
+
+    Inputs  : station in (4), W_out [kg/s], Q [W]
+    Outputs : station out (4)
+    States  : m [kg], Tt [K], m_fuel [kg]
+    """
+
+    def __init__(self, volume, pt0, Tt0, far0=0.0, gas=DRY_AIR, m_min=1e-9, name=None):
+        self.volume = float(volume)
+        self.gas = gas
+        self.m_min = float(m_min)
+        if self.volume <= 0.0:
+            raise ValueError(f"volume must be positive, got {self.volume}")
+        super().__init__(
+            name=name,
+            inputs=station_ports(suffix="_in") + [("W_out", "kg/s"), ("Q", "W")],
+            outputs=station_ports(suffix="_out"),
+            states=[("m", "kg"), ("Tt", "K"), ("m_fuel", "kg")],
+        )
+        far0 = float(far0)
+        mass = float(pt0) * self.volume / (self.gas.R(far0) * float(Tt0))
+        self.x0 = np.array([mass, float(Tt0), mass * far0 / (1.0 + far0)])
+
+    def _unpack(self, x):
+        """(mass, temperature, fuel-air ratio), all held to sane values.
+
+        The same reasoning as `_state_in`: an integrator overshoot on the
+        way to a solution has to give a finite answer, not a NaN that ends
+        the run.
+        """
+        mass = max(float(x[0]), self.m_min)
+        temperature = min(max(float(x[1]), self.gas.T_min), self.gas.T_max)
+        fuel = min(max(float(x[2]), 0.0), 0.2 * mass)
+        return mass, temperature, fuel / (mass - fuel)
+
+    def output(self, t, x, u):
+        mass, temperature, far = self._unpack(x)
+        pressure = mass * self.gas.R(far) * temperature / self.volume
+        return np.array([float(u[4]), temperature, pressure, far])
+
+    def output_pattern(self):
+        # the only feedthrough is the flow leaving, and it passes straight
+        # through -- which is the whole point of the block
+        state = np.array(
+            [
+                [False, False, False],  # W  : the input, passed on
+                [False, True, False],  # Tt : a state
+                [True, True, True],  # pt : m R(far) T / V
+                [True, False, True],  # FAR: from the two masses
+            ]
+        )
+        feed = np.zeros((4, 6), dtype=bool)
+        feed[0, 4] = True
+        return state, feed
+
+    def derivative(self, t, x, u):
+        mass, temperature, far = self._unpack(x)
+        w_in, tt_in, far_in = float(u[0]), float(u[1]), float(u[3])
+        w_out, heat = float(u[4]), float(u[5])
+
+        far_in = min(max(far_in, 0.0), 0.25)
+        tt_in = min(max(tt_in, self.gas.T_min), self.gas.T_max)
+        gas_constant = self.gas.R(far)
+        enthalpy = float(self.gas.h(temperature, far))
+        h_in = float(self.gas.h(tt_in, far_in)) if w_in > 0.0 else enthalpy
+
+        d_mass = w_in - w_out
+        d_energy = (
+            w_in * (h_in - enthalpy + gas_constant * temperature)
+            - w_out * gas_constant * temperature
+            + heat
+        )
+        d_temperature = d_energy / (mass * float(self.gas.cv(temperature, far)))
+        d_fuel = w_in * far_in / (1.0 + far_in) - w_out * far / (1.0 + far)
+        return np.array([d_mass, d_temperature, d_fuel])
 
 
 # ==============================================================================

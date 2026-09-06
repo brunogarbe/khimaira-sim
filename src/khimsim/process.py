@@ -184,6 +184,21 @@ class Valve(Block):
             value = (value - 1.0 / self.rangeability) / (1.0 - 1.0 / self.rangeability)
         return float(np.clip(value, 0.0, 1.0)) if x > 0.0 else 0.0
 
+    def output_pattern(self):
+        """The opening fraction is a function of stem travel alone, and
+        whether the valve is choked is a function of the pressures
+        alone. Only the flow needs all three."""
+        return (
+            np.zeros((3, 0), dtype=bool),
+            np.array(
+                [
+                    [True, True, True],
+                    [True, False, False],
+                    [False, True, True],
+                ]
+            ),
+        )
+
     def output(self, t, u):
         opening, p_up, p_down = (float(v) for v in u)
         fraction = self.fraction(opening)
@@ -522,6 +537,19 @@ class StreamSplitter(Block):
             head = head / total
             total = 1.0
         return np.append(head, 1.0 - total)
+
+    def output_pattern(self):
+        """Splitting changes only the flow: every branch carries the
+        parent composition and temperature untouched, so those outputs
+        need one input each and no split fraction at all."""
+        splits = self.n_streams - 1
+        pattern = np.zeros((3 * self.n_streams, 3 + splits), dtype=bool)
+        for branch in range(self.n_streams):
+            pattern[3 * branch, 0] = True  # flow needs the feed
+            pattern[3 * branch, 3:] = True  # and every fraction
+            pattern[3 * branch + 1, 1] = True  # composition passes through
+            pattern[3 * branch + 2, 2] = True  # so does temperature
+        return np.zeros((3 * self.n_streams, 0), dtype=bool), pattern
 
     def output(self, t, u):
         flow, composition, temperature = float(u[0]), float(u[1]), float(u[2])
