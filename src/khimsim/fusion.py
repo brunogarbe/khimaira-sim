@@ -116,15 +116,13 @@ class FusedSystem:
         self._output = _compile(sympy, args, self.output_expr, cse)
 
         if self.n_states:
-            self.jacobian_expr = sympy.Matrix(self.derivative_expr).jacobian(
-                sympy.Matrix(self.x)
-            )
             self._derivative = _compile(sympy, args, self.derivative_expr, cse)
-            self._jacobian = sympy.lambdify(args, self.jacobian_expr, "numpy", cse=cse)
+            self._build_jacobian(sympy, args, cse)
         else:
-            self.jacobian_expr = sympy.Matrix.zeros(0, 0)
             self._derivative = None
             self._jacobian = None
+            self._jac_rows = np.empty(0, dtype=np.intp)
+            self._jac_cols = np.empty(0, dtype=np.intp)
 
         log.debug(
             "fused %d blocks -> %d derivative and %d output expression(s)",
@@ -132,6 +130,61 @@ class FusedSystem:
             self.n_states,
             self.n_outputs,
         )
+
+    def _build_jacobian(self, sympy, args, cse):
+        """Differentiate only where a derivative CAN be nonzero.
+
+        `Matrix(f).jacobian(Matrix(x))` differentiates every one of the
+        n^2 pairs and returns a dense matrix, almost all of it the
+        symbolic zero. A block diagram is not dense: an 80-state chain of
+        lags has 159 nonzeros out of 6,400, and the cost of finding that
+        out the expensive way grows as n^2 in both time and memory.
+
+        `expr.free_symbols` says which states an expression mentions at
+        all, and a derivative with respect to anything else is zero
+        without asking sympy. So only those pairs are differentiated, and
+        only those are compiled -- into a flat data vector, with the
+        (row, column) structure kept alongside it.
+        """
+        index_of = {sym: j for j, sym in enumerate(self.x)}
+        rows, cols, entries = [], [], []
+        for i, expr in enumerate(self.derivative_expr):
+            mentioned = sorted(
+                (index_of[sym] for sym in expr.free_symbols if sym in index_of)
+            )
+            for j in mentioned:
+                entry = sympy.diff(expr, self.x[j])
+                if entry != 0:
+                    rows.append(i)
+                    cols.append(j)
+                    entries.append(entry)
+
+        self._jac_rows = np.asarray(rows, dtype=np.intp)
+        self._jac_cols = np.asarray(cols, dtype=np.intp)
+        self._jacobian = (
+            sympy.lambdify(args, sympy.Matrix(entries), "numpy", cse=cse)
+            if entries
+            else None
+        )
+        log.debug(
+            "fused jacobian: %d structural nonzeros of %d",
+            len(entries),
+            self.n_states * self.n_states,
+        )
+
+    @property
+    def jacobian_expr(self):
+        """The dense symbolic df/dx.
+
+        Materialised on demand: it is n^2 expressions, which is exactly
+        the cost `_build_jacobian` avoids paying up front. Nothing in the
+        engine needs it -- it is here for inspection.
+        """
+        import sympy
+
+        if not self.n_states:
+            return sympy.Matrix.zeros(0, 0)
+        return sympy.Matrix(self.derivative_expr).jacobian(sympy.Matrix(self.x))
 
     # ---- the compiled maps -------------------------------------------------
     def derivative(self, t, x):
@@ -146,11 +199,39 @@ class FusedSystem:
             return np.asarray(self._output(t, x), dtype=float).ravel()
         return np.asarray(self._output(t), dtype=float).ravel()
 
-    def jacobian(self, t, x):
-        """Exact df/dx -- differentiated, not finite-differenced."""
+    def _jacobian_data(self, t, x):
+        """The structural nonzeros of df/dx at (t, x), in row order."""
         if self._jacobian is None:
-            return np.zeros((0, 0))
-        return np.atleast_2d(np.asarray(self._jacobian(t, x), dtype=float))
+            return np.zeros(0)
+        return np.asarray(self._jacobian(t, x), dtype=float).ravel()
+
+    def jacobian(self, t, x):
+        """Exact df/dx -- differentiated, not finite-differenced.
+
+        Dense, because that is what it has always returned and what is
+        convenient to look at. `jacobian_sparse` is the same numbers
+        without the n^2 array.
+        """
+        out = np.zeros((self.n_states, self.n_states))
+        if self._jacobian is not None:
+            out[self._jac_rows, self._jac_cols] = self._jacobian_data(t, x)
+        return out
+
+    def jacobian_sparse(self, t, x):
+        """Exact df/dx as a CSR matrix.
+
+        `solve_ivp` takes a sparse Jacobian callable for BDF and Radau,
+        and for a diagram of any size this is the form to give it: the
+        dense array is n^2 floats -- 800 MB at 10,000 states -- for a
+        structure that is usually a few entries per row.
+        """
+        from scipy.sparse import coo_matrix
+
+        n = self.n_states
+        data = self._jacobian_data(t, x)
+        return coo_matrix(
+            (data, (self._jac_rows, self._jac_cols)), shape=(n, n)
+        ).tocsr()
 
     # ---- checking ----------------------------------------------------------
     def verify(self, samples=25, seed=0, t_span=(0.0, 1.0), scale=1.0):

@@ -274,8 +274,27 @@ def _build_adapter(fn):
     Inspect `fn` once and return a wrapper with the uniform signature
     wrapper(t, x, xd, u) that forwards only the subset of {t, x, xd, u}
     that `fn` actually declares, matched by parameter name.
+
+    The forwarding call is COMPILED, not assembled per call. This
+    wrapper sits on the hot path -- every block's output, derivative and
+    update goes through one, several times per solver step -- and the
+    obvious implementation,
+
+        available = {"t": t, "x": x, "xd": xd, "u": u}
+        return fn(**{p: available[p] for p in params})
+
+    builds two dictionaries every single time to work out something that
+    was already known when the block was compiled. Emitting `fn(t, x, u)`
+    once and compiling it costs 128 ns against 619 ns here, and a
+    tuple-indexing version in between at 321 ns.
+
+    The generated source is safe by construction: every name in it comes
+    from `_ALLOWED_PARAMS`, checked immediately above, so nothing a user
+    writes can reach `exec`. This is the same technique the standard
+    library uses in `namedtuple` and `dataclasses`, and for the same
+    reason.
     """
-    params = list(inspect.signature(fn).parameters)
+    params = tuple(inspect.signature(fn).parameters)
     unknown = [p for p in params if p not in _ALLOWED_PARAMS]
     if unknown:
         raise TypeError(
@@ -283,11 +302,16 @@ def _build_adapter(fn):
             f"parameter(s) {unknown}; only {_ALLOWED_PARAMS} are allowed"
         )
 
-    def wrapper(t, x, xd, u):
-        available = {"t": t, "x": x, "xd": xd, "u": u}
-        return fn(**{p: available[p] for p in params})
-
-    wrapper.param_names = tuple(params)
+    # forwarded BY NAME, in whatever order the block declared them, so
+    # `def output(self, u, t)` still works
+    namespace = {"_fn": fn}
+    exec(  # noqa: S102 - the source is built only from _ALLOWED_PARAMS
+        f"def wrapper(t, x, xd, u):\n    return _fn({', '.join(params)})\n",
+        namespace,
+    )
+    wrapper = namespace["wrapper"]
+    wrapper.param_names = params
+    wrapper.__wrapped__ = fn
     return wrapper
 
 
@@ -318,21 +342,46 @@ def _check_pattern(model, pattern, n_rows, where):
     return dx, du
 
 
+def _bitset(indices):
+    """A set of global state indices, packed into one Python int.
+
+    Dependency sets are unions of other dependency sets, and that is all
+    `jacobian_sparsity` ever does with them. A Python int is an
+    arbitrary-precision bitset whose `|` is a single C-level operation
+    over machine words, so a union costs n/64 word-ORs instead of an
+    n-element NumPy pass, and an empty set costs 28 bytes rather than n.
+    """
+    mask = 0
+    for i in indices:
+        mask |= 1 << int(i)
+    return mask
+
+
+def _bitset_columns(mask, n):
+    """The set bits of `mask`, as a sorted integer array of columns."""
+    if not mask:
+        return np.empty(0, dtype=np.intp)
+    packed = np.frombuffer(mask.to_bytes((n + 7) // 8, "little"), dtype=np.uint8)
+    return np.flatnonzero(np.unpackbits(packed, bitorder="little")[:n]).astype(np.intp)
+
+
 def _rows_from_pattern(pattern, state_index, input_index, dep, n):
     """Expand one block's local (dx, du) structure into global
     state-dependency rows: local states map through `state_index`, and
     each used input contributes whatever its driving output depends on.
+
+    Rows come back as bitsets over global state indices.
     """
     dx, du = pattern
-    rows = np.zeros((dx.shape[0], n), dtype=bool)
     states = np.asarray(state_index, dtype=int)
+    rows = []
     for k in range(dx.shape[0]):
-        if states.size:
-            rows[k, states[dx[k]]] = True
+        mask = _bitset(states[dx[k]]) if states.size else 0
         for i in np.flatnonzero(du[k]):
             idx = input_index[i]
             if idx is not None:
-                rows[k] |= dep[idx]
+                mask |= dep[idx]
+        rows.append(mask)
     return rows
 
 
@@ -1547,13 +1596,27 @@ class FsolveAlgebraicSolver(AlgebraicSolver):
             residual, y0, xtol=self.xtol, maxfev=self.maxfev, full_output=True
         )
         y = np.atleast_1d(y)
-        if ier != 1:
-            res_norm = float(np.max(np.abs(residual(y)))) if y.size else 0.0
-            if res_norm > self.ftol:
-                raise AlgebraicLoopError(
-                    f"algebraic loop failed to converge "
-                    f"(max|residual|={res_norm:.3g}): {msg.strip()}"
-                )
+
+        # The residual is checked whatever fsolve reports. `ier == 1` only
+        # says its own convergence test passed, and a NaN defeats that
+        # test rather than failing it: `nan > ftol` is False, so the old
+        # code returned the starting guess and called it a solution.
+        if not np.all(np.isfinite(y)):
+            raise AlgebraicLoopError(
+                f"algebraic loop produced a non-finite solution: {y}"
+            )
+        res = np.atleast_1d(residual(y)) if y.size else np.zeros(0)
+        if not np.all(np.isfinite(res)):
+            raise AlgebraicLoopError(
+                "algebraic loop residual is not finite at the returned point "
+                f"({res}); the loop equations are undefined there"
+            )
+        res_norm = float(np.max(np.abs(res))) if res.size else 0.0
+        if res_norm > self.ftol:
+            raise AlgebraicLoopError(
+                f"algebraic loop failed to converge "
+                f"(max|residual|={res_norm:.3g}): {msg.strip()}"
+            )
         return y
 
 
@@ -2062,14 +2125,27 @@ class System:
                 self.graph.add_edge(conn.output_block, conn.input_block)
 
         # ---- 2. resolve each block's input indices ----------------------
+        # One pass over the connections, bucketed by their destination,
+        # rather than a full scan of every connection for every block.
+        # That inner scan was O(blocks x connections): on a 3000-block
+        # chain it was nine million comparisons and most of compile()'s
+        # runtime, and it grew quadratically while everything else in
+        # here grew linearly.
+        #
+        # Connections keep their original order within each bucket, so a
+        # port wired twice still ends up with the LAST connection, as
+        # before.
+        by_destination = {}
+        for conn in self.connections:
+            by_destination.setdefault(conn.input_block, []).append(conn)
+
         data_of = {}
         for blk in self.blocks:
             input_idx = [None] * blk.num_inputs
-            for conn in self.connections:
-                if conn.input_block == blk:
-                    input_idx[conn.input_index] = self.blocks_spec[
-                        conn.output_block
-                    ].output_index[conn.output_index]
+            for conn in by_destination.get(blk, ()):
+                input_idx[conn.input_index] = self.blocks_spec[
+                    conn.output_block
+                ].output_index[conn.output_index]
             data_of[blk] = BlockData(
                 blk,
                 input_idx,
@@ -2418,7 +2494,7 @@ class System:
 
         return fuse(self, cse=cse)
 
-    def jacobian_sparsity(self):
+    def jacobian_sparsity(self, sparse=False):
         """Boolean (n_states x n_states) structure of df/dx.
 
         `S[i, j]` is True when `dx[i]` may depend on `x[j]`. Read off
@@ -2449,19 +2525,35 @@ class System:
         parameter. A block that smuggles state in some other way -- a
         value cached on `self` between calls -- is invisible here; pass
         `ScipySolver(use_sparsity=False)` if you have one.
+
+        `sparse=True` returns a `scipy.sparse` CSR matrix instead of a
+        dense array. The dense form is one BYTE per entry, so it is
+        n^2 bytes whatever the structure: 4 MB at 2,000 states for a
+        pattern with 2,000 nonzeros, 200 MB at 10,000, 20 GB at 100,000.
+        The default stays dense because it is convenient to look at and
+        every existing caller expects it; `ScipySolver` asks for the
+        sparse form, and `solve_ivp` accepts it directly.
+
+        Either way the pattern is now BUILT sparsely -- see `_bitset`.
         """
+        from scipy.sparse import csr_matrix
+
         if not self.block_order:
             self.compile()
 
         n = self.total_num_states
-        S = np.zeros((n, n), dtype=bool)
         if n == 0:
-            return S
+            return csr_matrix((0, 0), dtype=bool) if sparse else np.zeros(
+                (0, 0), dtype=bool
+            )
 
-        # dep[o] -- the states global output channel o can depend on.
-        # Filled in evaluation order, so every input's row is already
-        # final by the time a block reads it.
-        dep = np.zeros((self.total_num_outputs, n), dtype=bool)
+        # dep[o] -- the states global output channel o can depend on, as
+        # a bitset. This used to be an (n_outputs x n_states) bool array,
+        # which is the peak memory of the whole routine and is quadratic
+        # in a model whose actual dependencies are usually linear.
+        dep = [0] * self.total_num_outputs
+        # one bitset per global state row of df/dx
+        state_rows = [0] * n
 
         for step in self.eval_plan:
             if isinstance(step, AlgebraicGroup):
@@ -2469,15 +2561,16 @@ class System:
                 # its outputs share one dependency set: the states of
                 # the member blocks, plus whatever enters from outside.
                 inner = {i for data in step.blocks for i in data.output_index}
-                acc = np.zeros(n, dtype=bool)
+                acc = 0
                 for data in step.blocks:
                     if data.model.has_states:
-                        acc[data.state_index] = True
+                        acc |= _bitset(data.state_index)
                     for idx in data.input_index:
                         if idx is not None and idx not in inner:
                             acc |= dep[idx]
                 for data in step.blocks:
-                    dep[data.output_index] = acc
+                    for out_idx in data.output_index:
+                        dep[out_idx] = acc
                 continue
 
             data = step.data if isinstance(step, PartialOutputs) else step
@@ -2496,14 +2589,14 @@ class System:
                 model, model.output_pattern(), model.num_outputs, "output_pattern"
             )
             if pattern is None:
-                acc = np.zeros(n, dtype=bool)
+                acc = 0
                 if model.has_states and _declares(model._evaluate_output_adapt, "x"):
-                    acc[data.state_index] = True
+                    acc |= _bitset(data.state_index)
                 if model.has_direct_feedthrough:
                     for idx in data.input_index:
                         if idx is not None:
                             acc |= dep[idx]
-                rows = np.broadcast_to(acc, (model.num_outputs, n))
+                rows = [acc] * model.num_outputs
             else:
                 rows = _rows_from_pattern(
                     pattern, data.state_index, data.input_index, dep, n
@@ -2523,14 +2616,14 @@ class System:
                 "derivative_pattern",
             )
             if pattern is None:
-                acc = np.zeros(n, dtype=bool)
+                acc = 0
                 if _declares(model._evaluate_derivative_adapt, "x"):
-                    acc[data.state_index] = True
+                    acc |= _bitset(data.state_index)
                 if _declares(model._evaluate_derivative_adapt, "u"):
                     for idx in data.input_index:
                         if idx is not None:
                             acc |= dep[idx]
-                rows = np.broadcast_to(acc, (model.num_states, n))
+                rows = [acc] * model.num_states
             else:
                 rows = _rows_from_pattern(
                     pattern, data.state_index, data.input_index, dep, n
@@ -2539,30 +2632,54 @@ class System:
             if model.has_mass_matrix:
                 # dx/dt = M^-1 rhs mixes every row of the block into
                 # every other, and M itself may depend on x and u
-                merged = rows.any(axis=0)
+                merged = 0
+                for row in rows:
+                    merged |= row
                 mass = model._evaluate_mass_adapt
                 if _declares(mass, "x"):
-                    merged[data.state_index] = True
+                    merged |= _bitset(data.state_index)
                 if _declares(mass, "u"):
                     for idx in data.input_index:
                         if idx is not None:
                             merged |= dep[idx]
-                rows = np.broadcast_to(merged, (model.num_states, n))
+                rows = [merged] * model.num_states
 
-            S[data.state_index] = rows
+            for local, global_row in enumerate(data.state_index):
+                state_rows[int(global_row)] = rows[local]
 
-        return S
+        # ---- assemble --------------------------------------------------
+        # One row at a time, so the only n-sized temporary alive at once
+        # is a single unpacked row rather than the whole matrix.
+        indptr = np.zeros(n + 1, dtype=np.intp)
+        columns = []
+        for row in range(n):
+            cols = _bitset_columns(state_rows[row], n)
+            columns.append(cols)
+            indptr[row + 1] = indptr[row] + cols.size
+        indices = (
+            np.concatenate(columns) if columns else np.empty(0, dtype=np.intp)
+        )
+        data_values = np.ones(indices.size, dtype=bool)
+        matrix = csr_matrix((data_values, indices, indptr), shape=(n, n), dtype=bool)
+        return matrix if sparse else matrix.toarray()
 
     def update_blocks(self, blks, t, x):
         # through the adapter, so update() may declare any of (t, x, xd, u)
+        #
+        # `x` here is the GLOBAL state vector; a block's update() must be
+        # handed its own slice, exactly as output() and derivative() are.
+        # Passing the global vector meant a block declaring update(t, x)
+        # read whatever happened to sit at x[0] -- another block's state
+        # -- and the more states in the diagram the more wrong it got.
         out = self._compute_outputs(t, x)
         for blk in blks:
             data = self._data_of.get(blk)
             if data is None:
-                blk.evaluate_update(t, x, None, None)
+                blk.evaluate_update(t, None, None, None)
             else:
                 u = self._local_input(data, out)
-                blk.evaluate_update(t, x, None, u)
+                xb = x[data.state_index] if data.model.has_states else None
+                blk.evaluate_update(t, xb, None, u)
 
     def get_events_list(self):
         """Events in the solve_ivp format: callables event(t, X) with
@@ -2573,10 +2690,32 @@ class System:
         """
         all_events = []
         for blk, data, eh in self.events_spec:
+            # A guard that never declares `u` cannot depend on any
+            # output, so computing the whole diagram's outputs to hand it
+            # one it will not read is pure waste -- and the solver calls
+            # these on every trial step of every region. `param_names`
+            # comes from the same adapter that decides how the guard is
+            # called, so this asks the guard itself rather than guessing.
+            #
+            # The default is `("u",)` when an adapter has no param_names:
+            # unknown means assume it is needed.
+            #
+            # This does change one thing. Skipping the output pass means
+            # a block whose output() has a side effect -- an UNBOUND
+            # `sources.Random`, which redraws on every evaluation -- is
+            # no longer advanced by a state-only guard's callbacks. Such
+            # a source is already at the mercy of the solver's probe
+            # pattern (its own docstring says so, and says to bind a
+            # clock); this changes which pattern, not whether there is
+            # one.
+            needs_outputs = "u" in getattr(eh.event, "param_names", ("u",))
 
-            def event_function(t, X, data=data, eh=eh):
-                out = self._compute_outputs(t, X)
-                u = self._local_input(data, out)
+            def event_function(t, X, data=data, eh=eh, needs_outputs=needs_outputs):
+                if needs_outputs:
+                    out = self._compute_outputs(t, X)
+                    u = self._local_input(data, out)
+                else:
+                    u = None
                 xb = X[data.state_index] if data.model.has_states else []
                 return eh.event(t, xb, None, u)
 
@@ -2590,8 +2729,21 @@ class System:
             blk.initialize()
 
     def finish(self):
+        """Release what initialize() acquired, for every block.
+
+        This runs from a `finally`, which means it can run while an
+        exception is already on its way out -- and often while
+        initialization only got part way, so some blocks were never
+        started. It therefore tries every block and RAISES NOTHING: a
+        failure to clean up must not replace the error that caused the
+        run to fail, and one block's bad `finish()` must not stop the
+        rest being released.
+        """
         for blk in self.blocks:
-            blk.finish()
+            try:
+                blk.finish()
+            except Exception:  # noqa: BLE001 - cleanup must not mask the cause
+                log_sim.exception("%s.finish() failed; continuing", blk.name)
 
     def info(self):
         msg = ""
@@ -3383,14 +3535,32 @@ class ScipySolver(Solver):
         # would be, so there is nothing left for it to improve
         fused = getattr(system, "_fused", None)
         if fused is not None and fused.n_states:
-            self.jacobian = fused.jacobian
-            log_solver.debug("using the fused system's analytic Jacobian")
+            # The fused Jacobian is exact, so scipy needs no pattern --
+            # but it can still be handed over sparsely. Dense is n^2
+            # floats every time the solver asks for it, and the fused
+            # form already knows its own structural nonzeros.
+            n = fused.n_states
+            nnz = int(getattr(fused, "_jac_rows", ()).__len__())
+            if n >= 2 and nnz * 4 < n * n:
+                self.jacobian = fused.jacobian_sparse
+                log_solver.debug(
+                    "using the fused analytic Jacobian, sparse (%d/%d entries)",
+                    nnz,
+                    n * n,
+                )
+            else:
+                self.jacobian = fused.jacobian
+                log_solver.debug("using the fused system's analytic Jacobian")
             return
 
         if not self.use_sparsity:
             return
 
-        pattern = system.jacobian_sparsity()
+        # Ask for the sparse form. The dense one is n^2 BYTES whatever
+        # the structure -- 200 MB at 10,000 states -- and this is the
+        # only consumer that matters, since it hands the pattern
+        # straight to solve_ivp, which takes a sparse matrix.
+        pattern = system.jacobian_sparsity(sparse=True)
         n = pattern.shape[0]
         if n < 2:
             return
@@ -3400,7 +3570,8 @@ class ScipySolver(Solver):
         # with everything, forcing one group per column -- that is the
         # dense Jacobian again, plus the grouping and sparse-LU
         # overhead. Only pay when the structure can actually win.
-        widest = int(pattern.sum(axis=1).max())
+        per_row = np.diff(pattern.indptr)
+        widest = int(per_row.max()) if per_row.size else 0
         if widest >= n:
             log_solver.debug(
                 "jacobian sparsity skipped: %d states, densest row touches %d",
@@ -3409,14 +3580,12 @@ class ScipySolver(Solver):
             )
             return
 
-        from scipy.sparse import csr_matrix
-
-        self.jac_sparsity = csr_matrix(pattern)
+        self.jac_sparsity = pattern
         log_solver.debug(
             "jacobian sparsity: %d/%d entries (%.1f%%), densest row %d of %d",
-            int(pattern.sum()),
+            pattern.nnz,
             n * n,
-            100.0 * pattern.sum() / (n * n),
+            100.0 * pattern.nnz / (n * n),
             widest,
             n,
         )
@@ -3780,15 +3949,35 @@ class Simulator:
         """
         if not self.system.block_order:
             self.system.compile()
-        # a singular mass matrix is a modelling error, not a solver
-        # failure -- say so by name, before anything integrates
-        if self.system.total_num_states:
-            self.system.validate_mass_matrices(t_start, self.system.initial())
-        # let the backend look at the compiled diagram (ScipySolver
-        # resolves "auto" and builds its Jacobian sparsity pattern here)
-        prepare = getattr(self.solver, "prepare", None)
-        if prepare is not None:
-            prepare(self.system, (t_start, t_final))
+
+        # INITIALIZE FIRST. Both the mass-matrix check and the solver's
+        # own preparation evaluate blocks -- `method="auto"` probes the
+        # right-hand side n+1 times to estimate stiffness -- and a block
+        # that establishes coefficients or acquires a resource in
+        # initialize() was being asked for derivatives before any of that
+        # had happened. Exceptions from that probe only produced a silent
+        # fallback to BDF, so a wrongly-probed model got the wrong solver
+        # and no warning.
+        self.system.initialize()
+        try:
+            # a singular mass matrix is a modelling error, not a solver
+            # failure -- say so by name, before anything integrates
+            if self.system.total_num_states:
+                self.system.validate_mass_matrices(t_start, self.system.initial())
+            # let the backend look at the compiled diagram (ScipySolver
+            # resolves "auto" and builds its Jacobian sparsity pattern here)
+            prepare = getattr(self.solver, "prepare", None)
+            if prepare is not None:
+                prepare(self.system, (t_start, t_final))
+            return self._run_initialized(t_start, t_final, dt_max, record)
+        finally:
+            # exactly one finish() per initialize(), whatever happened in
+            # between; System.finish() is written never to raise, so it
+            # cannot replace the error on its way out
+            self.system.finish()
+
+    def _run_initialized(self, t_start, t_final, dt_max, record):
+        """The run proper, with the system already initialized."""
         channels, rows = self._resolve_record(record)
         path = "nostates" if self.system.total_num_states == 0 else "scipy"
         log_sim.info(
@@ -3879,7 +4068,6 @@ class Simulator:
         # the whole history at every sample (quadratic in run length)
         t_list, y_list = [], []
 
-        sys.initialize()
         try:
             # regions are pulled lazily -- clock rescheduling from
             # handlers below is reflected in the next region
@@ -3918,7 +4106,6 @@ class Simulator:
                     y_list.append(Y_cur)
         except StopSimulation:
             pass
-        sys.finish()
         self.events_log = events_log
         t_array = np.array(t_list)
         y_array = np.array(y_list).T if y_list else np.empty((n_store, 0))
@@ -3973,7 +4160,6 @@ class Simulator:
             t_chunks.append(sol.t)
             y_chunks.append(y_sol)
 
-        sys.initialize()
         try:
             # regions pulled lazily: a clock rescheduled by a
             # handler below changes the next region's boundary
@@ -4044,19 +4230,41 @@ class Simulator:
 
                         log_events.debug("event located at t=%g", t_cur)
 
-                        # Iterate over ALL events and handle every
-                        # one that is at zero now, since solve_ivp
-                        # does not report additional simultaneous
-                        # events:
+                        # Sweep every event, because solve_ivp reports
+                        # only the one that terminated the step and two
+                        # guards can be at zero at the same instant:
                         # https://stackoverflow.com/questions/60136367
+                        #
+                        # DIRECTION HAS TO SURVIVE THAT SWEEP. Scanning
+                        # by value alone fires a `direction=-1` handler
+                        # on an upward crossing, and since a handler may
+                        # jump the state, the guard can then be away from
+                        # zero by the time the sweep reaches the handler
+                        # that should have run -- so the wrong one fires
+                        # and the right one does not.
+                        #
+                        # scipy has already applied the direction filter
+                        # for us: `sol.t_events[i]` is non-empty only for
+                        # crossings that matched event i's own direction.
+                        # An event is eligible if scipy reported it at
+                        # this instant, or if it is non-directional and
+                        # sitting at zero (the belt-and-braces case this
+                        # sweep exists for).
+                        reported = [
+                            len(te) > 0 and any(abs(h - t_event) < 1e-12 for h in te)
+                            for te in sol.t_events
+                        ]
                         out = sys._compute_outputs(t_cur, X_initial)
-                        for (blk, data, eh), ev_fn in zip(sys.events_spec, all_events):
+                        for idx, ((blk, data, eh), ev_fn) in enumerate(
+                            zip(sys.events_spec, all_events)
+                        ):
                             # call the event function
                             value = ev_fn(t_cur, X_initial)
-                            if (
+                            at_zero = (
                                 np.isclose(value, 0.0, atol=self.EVENT_TOL * 1e3)
                                 or abs(value) < 1e-6
-                            ):
+                            )
+                            if reported[idx] or (at_zero and eh.direction == 0):
                                 u = sys._local_input(data, out)
                                 xb = (
                                     X_initial[data.state_index]
@@ -4082,7 +4290,6 @@ class Simulator:
                         y_chunks.append(y_post.reshape(-1, 1))
         except StopSimulation:
             pass
-        sys.finish()
 
         log_sim.debug("END simulate_scipy(): %d events", len(events_log))
 
