@@ -1,5 +1,5 @@
 """
-Example 20 -- Wiring with the '>>' operator (indices and named ports)
+Example 05 -- Wiring with the '>>' operator (indices and named ports)
 =====================================================================
 
 # THE MODEL

@@ -186,7 +186,7 @@ class FialaTire(Block):
             outputs=[
                 ("Fx", "N"),
                 ("Fy", "N"),
-                ("Mz", "Nm"),
+                ("Mz", "N*m"),
                 ("kappa", None),
                 ("alpha", "rad"),
             ],
@@ -333,7 +333,7 @@ class Wheel(Block):
             num_outputs=2,
             num_states=1,
             name=name,
-            inputs=[("tau_drive", "Nm"), ("tau_brake", "Nm"), ("Fx", "N")],
+            inputs=[("tau_drive", "N*m"), ("tau_brake", "N*m"), ("Fx", "N")],
             outputs=[("omega", "rad/s"), ("v_wheel", "m/s")],
             states=[("omega", "rad/s")],
         )

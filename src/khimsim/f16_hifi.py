@@ -16,14 +16,19 @@ elevator in [-24, 24] (5 pts). Cl and Cn are odd in beta (evaluated at |beta|
 with the sign restored); the control-derivative tables (dlda, dldr, dnda,
 dndr) are taken even in beta.
 """
+
 import numpy as np
 
-from .core import Block
 from .table import LookupTable1D, LookupTable2D
-from .f16 import F16, S_REF, B_REF, CBAR
+from .f16 import F16, B_REF, CBAR
 
 __all__ = ["F16Hifi"]
 
+# The tables below are transcribed from NASA TP-1538 with ONE ROW PER
+# LINE, matching the printed tables so they can be checked against the
+# reference by eye. `fmt: off` keeps the formatter from reflowing them
+# into one number per line, which would make that impossible.
+# fmt: off
 # ---- breakpoints ------------------------------------------------------------
 ALPHA_BP = np.array([-10., -5., 0., 5., 10., 15., 20., 25., 30., 35., 40., 45.])
 BETA_BP = np.array([0., 5., 10., 15., 20., 25., 30.])
@@ -162,6 +167,8 @@ _TMAX = np.array([
     [28886, 23319, 18300, 13484, 8642, 5057],
 ])
 
+# fmt: on
+
 
 class F16Hifi(F16):
     """F-16 with the NASA TP-1538 lookup-table aerodynamics and thrust,
@@ -182,8 +189,9 @@ class F16Hifi(F16):
         self._dnda = LookupTable2D(ALPHA_BP, BETA_BP, _DNDA.T)
         self._dndr = LookupTable2D(ALPHA_BP, BETA_BP, _DNDR.T)
         # damping derivatives, 1-D over alpha
-        self._damp = {k: LookupTable1D(ALPHA_BP, np.asarray(v, float))
-                      for k, v in _DAMP.items()}
+        self._damp = {
+            k: LookupTable1D(ALPHA_BP, np.asarray(v, float)) for k, v in _DAMP.items()
+        }
         # thrust, 2-D over (alt, mach)
         self._t_idle = LookupTable2D(ALT_BP, MACH_BP, _TIDLE)
         self._t_mil = LookupTable2D(ALT_BP, MACH_BP, _TMIL)
@@ -211,12 +219,16 @@ class F16Hifi(F16):
         cz = self._v1(self._cz, adeg) * (1.0 - beta * beta) - 0.19 * (el / 25.0)
         cm = self._v2(self._cm, adeg, el)
         cy = -0.02 * bdeg + 0.021 * dail + 0.086 * drud
-        cl = (sgn * self._v2(self._cl, adeg, abeta)
-              + self._v2(self._dlda, adeg, abeta) * dail
-              + self._v2(self._dldr, adeg, abeta) * drud)
-        cn = (sgn * self._v2(self._cn, adeg, abeta)
-              + self._v2(self._dnda, adeg, abeta) * dail
-              + self._v2(self._dndr, adeg, abeta) * drud)
+        cl = (
+            sgn * self._v2(self._cl, adeg, abeta)
+            + self._v2(self._dlda, adeg, abeta) * dail
+            + self._v2(self._dldr, adeg, abeta) * drud
+        )
+        cn = (
+            sgn * self._v2(self._cn, adeg, abeta)
+            + self._v2(self._dnda, adeg, abeta) * dail
+            + self._v2(self._dndr, adeg, abeta) * drud
+        )
 
         # dynamic (rate-damping) terms
         d = self._damp

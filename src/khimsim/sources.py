@@ -1,3 +1,39 @@
+"""
+Sources: the signals that drive a diagram.
+
+Blocks with outputs and no inputs. Between them they cover the standard
+test inputs -- step, ramp, sine, chirp, pulse train, noise -- plus
+`Constant` for a fixed value, `Equation` for anything expressible as a
+function of time, and `FromFile` for measured data.
+
+Two things about them are worth knowing before choosing one.
+
+**Discontinuous sources carry a clock, not a discontinuity.** A `Step`
+that simply returned different values either side of its transition
+would be a jump in the middle of an integration region, and an adaptive
+solver meeting one takes a step, sees its error estimate explode,
+rejects it, and repeats until the step is small enough to hide the jump.
+So `Step`, `Pulse`, `Square`, `Sawtooth`, `Triangular`,
+`RepeatingStair` and `Random` bind a clock on their transition times
+instead: the scheduler cuts the timeline there, and each region is
+integrated across a signal that is smooth within it. The
+transition lands exactly on the requested time rather than within a
+tolerance of it, which is why a sampled response in this library can be
+compared against a closed form to machine precision.
+
+That is also why a `Step` in a diagram is not a problem for `fuse()`: it
+keeps a clock but its blocks do nothing on a tick, so the equations do
+not change between samples.
+
+**Everything here is stateless and reads only `t`.** No source has
+inputs, so none of them can participate in an algebraic loop, and their
+output at any instant depends on nothing the solver has computed. A
+source can be evaluated at a trial time the solver later rejects. That
+is harmless for every deterministic source here, and is the reason
+`Random` is on a clock: a new draw per accepted sample rather than a
+new draw per solver probe.
+"""
+
 import numpy as np
 from typing import Any
 from .core import Block, Clock, PeriodicClock, ListClock
@@ -65,10 +101,18 @@ def is_iterable_iterable_of_floats(obj, n: int) -> bool:
 
 
 class Constant(Block):
-    """Constant output signal block.
+    """A fixed value, of any width.
 
-    Attributes:
-            value (np.ndarray): The constant value(s) of the output signals.
+    `value` may be a scalar or any iterable; its length sets the number
+    of output ports. The commonest block in any diagram, and usually the
+    right way to hold an input at a trim value, feed a setpoint, or stand
+    in for a signal that is not modelled yet.
+
+    To change it during a run, assign to `.value` between `run()` calls
+    -- it is read on every evaluation, not cached at construction. To
+    change it DURING a run, use `Step`, an `Equation`, or an event.
+
+    Inputs  : none      Outputs : y0..yn      States : none
     """
 
     def __init__(
@@ -997,10 +1041,29 @@ class Pulse(Block):
 
 
 class Equation(Block):
-    """Outputs a signal defined by an arbitrary callable equation of time t.
+    """An arbitrary function of time: `y = func(t)`.
 
-    Attributes:
-            func (Callable[[float], float | Iterable[float]]): The callable equation.
+    The escape hatch. Anything expressible in closed form goes here
+    without writing a `Block` subclass -- a swept setpoint, a measured
+    profile fitted to a polynomial, a disturbance with a shape no other
+    source has.
+
+    `func` takes the scalar time and returns either a scalar or something
+    of length `num_outputs`. It is called on every evaluation, including
+    at trial times the solver may later reject, so it must be a pure
+    function of `t`: keeping state inside it, or counting the calls, will
+    produce a signal that depends on the solver's step pattern.
+
+    **A discontinuous `func` is the one thing to avoid here.** This block
+    binds no clock, so a jump inside it lands in the middle of an
+    integration region and costs the solver its order. If the signal has
+    edges, build it from `Step` or `Pulse`, which put the edges on a
+    clock, or cap `dt_max`.
+
+    For `System.fuse()` the function must also be something sympy can
+    write down; a plain numpy lambda usually is, a table lookup is not.
+
+    Inputs  : none      Outputs : y0..yn      States : none
     """
 
     def __init__(

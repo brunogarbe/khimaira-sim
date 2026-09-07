@@ -404,6 +404,20 @@ def power_flow(grid, tolerance=1e-10, max_iterations=30, flat_start=True):
         magnitude[pq] += step[pvpq.size :]
         voltage = magnitude * np.exp(1j * angle)
 
+    if mismatch < 1e-6:
+        # Newton stalled somewhere small. That is not what an infeasible
+        # network looks like -- it is what round-off looks like. The
+        # residual is computed as V conj(Y V), so an admittance many
+        # orders of magnitude above the rest of the matrix costs that
+        # many digits, and the mismatch simply cannot be driven below
+        # the floor those digits leave behind.
+        raise PowerFlowError(
+            f"the power flow stalled at a mismatch of {mismatch:.3e} per unit "
+            f"after {max_iterations} iterations, short of the requested "
+            f"{tolerance:.1e}. A mismatch that small is a scaling problem, not "
+            f"an infeasible network: look for a branch impedance orders of "
+            f"magnitude away from the others, or ask for a looser tolerance."
+        )
     raise PowerFlowError(
         f"the power flow did not converge in {max_iterations} iterations; "
         f"the largest mismatch is still {mismatch:.3e} per unit"
@@ -507,6 +521,20 @@ class SynchronousMachine(Block):
     `Pe` is the air-gap power `v_d Id + v_q Iq + Ra (Id^2 + Iq^2)`, so the
     stator loss is charged where it happens rather than being folded into
     the terminal power.
+
+    **Which sixth-order machine this is.** The rotor equations above are
+    the **Anderson-Fouad** (equivalently Sauer & Pai) form, carrying the
+    subtransient voltage directly as a state. That is not the only
+    sixth-order machine in use, and the difference shows the moment you
+    compare against another tool. PSS/E's `GENROU`, and ANDES's port of
+    it, carry the damper flux instead and interpolate the subtransient
+    flux from it through the leakage reactance; reduced, that is the same
+    equation plus a term `T''do (X''d/X'd) dE'q/dt`. Both are standard
+    and neither approximates the other. They agree exactly at any steady
+    state, where that extra term is zero, and differ in a transient by an
+    amount first order in `T''do` -- about 2% of a rotor swing on the
+    parameters in `examples/power/ex02`, which measures it rather than
+    taking anyone's word for it.
 
     **The stator, and where the algebraic loop went.** The stator relation
 

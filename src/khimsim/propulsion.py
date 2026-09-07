@@ -761,6 +761,16 @@ class Burner(Block):
     dissociation -- which is why the heat release goes in through an
     efficiency rather than out of a reaction.
 
+    What that omission costs has been measured against Cantera
+    equilibrium in `examples/propulsion/ex02`, burning the same fuel with
+    the same heating value. Over the fuel-air ratios a gas turbine runs
+    at, 0.015 to 0.030, dissociation is worth **at most 1 K**, under
+    0.06% of the exit temperature -- so this is a justified omission and
+    not merely a declared one. It reaches 130 K approaching
+    stoichiometric, but the correlation's own 2200 K ceiling has been hit
+    well before that and `t_max` saturates the answer rather than
+    extrapolating.
+
     Inputs  : station in (4), Wf [kg/s]
     Outputs : station out (4), FAR_out
     """
@@ -988,7 +998,7 @@ class PowerOfftake(Block):
         super().__init__(
             name=name,
             inputs=[("N", "rpm"), ("demand", "W")],
-            outputs=[("power", "W"), ("torque", "N m")],
+            outputs=[("power", "W"), ("torque", "N*m")],
         )
 
     def output(self, t, u):

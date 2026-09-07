@@ -327,6 +327,22 @@ class Line(Block):
     `I dQ/dt = dp - R Q` with `I = rho L / A`, which is what produces
     water hammer and the ringing of a long line; without it the flow
     follows the pressure difference instantly.
+
+    **This is the LAMINAR law, and it has a ceiling.** Hagen-Poiseuille
+    is exactly Darcy-Weisbach with `f = 64/Re`, so it is right while the
+    flow is laminar and wrong -- not approximate, wrong -- once it is
+    not. Turbulent friction stops falling as `1/Re`, so the real
+    pressure drop runs away from this one and the model over-predicts
+    flow. Re reaches 2300 at
+
+        dp = 32 Re_crit mu^2 L / (rho d^3)  ~=  7.4e4 mu^2 L / (rho d^3)
+
+    which for a 2 m x 8 mm line of this oil is about 3 bar. Hydraulic
+    oil is viscous enough that many real lines never leave the laminar
+    regime, which is why the model is worth having; a 20 mm/s water line
+    is a different story. `examples/hydraulics/ex01` measures the error
+    above the ceiling -- 2.4x the pressure drop at Re 3900, 23x at Re
+    77000.
     """
 
     def __init__(self, length=1.0, diameter=0.01, fluid=OIL, inertia=False, name=None):

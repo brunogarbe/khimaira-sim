@@ -220,6 +220,29 @@ def test_a_flow_that_cannot_converge_says_so():
         power_flow(two_bus(p=40.0, q=20.0))
 
 
+def test_stalling_short_of_tolerance_is_named_as_scaling():
+    """Newton stopping at 1e-9 is not a network with no solution -- it is
+    a network whose residual cannot be computed any smaller. The message
+    has to say which, because the fix is completely different: an
+    infeasible case needs less load, a badly scaled one needs a look at
+    the branch that is orders of magnitude off the others."""
+    grid = Grid()
+    grid.bus("source", kind=SLACK, v=1.0)
+    grid.bus("mid", kind=PQ)
+    grid.bus("load", kind=PQ)
+    grid.line("source", "mid", r=0.0, x=1e-8, b=0.0)  # a nearly ideal source
+    grid.line("mid", "load", r=0.0, x=0.2, b=0.0)
+    grid.generator("load", p=0.5, v=1.0)
+
+    with pytest.raises(PowerFlowError, match="scaling problem"):
+        power_flow(grid)
+
+    # and it is genuinely converged by any engineering standard, so a
+    # tolerance that admits it must succeed
+    result = power_flow(grid, tolerance=1e-6)
+    assert result.mismatch < 1e-6
+
+
 def test_two_slack_buses_are_refused():
     grid = two_bus()
     grid.bus("load", kind=SLACK)

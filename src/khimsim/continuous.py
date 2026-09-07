@@ -1,3 +1,42 @@
+"""
+Continuous-time blocks: the linear core of a signal-flow diagram.
+
+Everything here has a continuous state vector that `solve_ivp` advances,
+and between them they cover the shapes most diagrams are built from --
+integration, differentiation, a PID, and a linear system written as
+matrices, a transfer function or a zero-pole-gain.
+
+Three things are worth knowing before reaching for one.
+
+**Direct feedthrough decides the evaluation order.** A block whose output
+reads its input in the same instant can close an algebraic loop; one
+whose output is a pure function of its state cannot. `Integrator` and
+`StateSpace` with `D = 0` break loops; `Derivative`, `PIDController` and
+`StateSpace` with a `D` term do not. `StateSpace` reports this from `D`
+itself rather than assuming the worst, which is why a strictly proper
+plant in a feedback loop needs no algebraic solve.
+
+**Structure hooks feed the sparsity pass.** `Integrator` and `StateSpace`
+implement `derivative_pattern()` and `output_pattern()`, so
+`System.jacobian_sparsity()` knows that channel `i` of a vector
+integrator has nothing to do with channel `j`, and that a companion-form
+transfer function has an almost empty `A`. Without them the compiler has
+to assume every state couples to every other, and a stiff solve pays for
+it.
+
+**Limiting is not free.** `IntegratorLimited` and
+`SecondOrderIntegratorLimited` stop by switching their derivative to
+zero at the bound. That is the correct anti-windup behaviour and it is
+also a discontinuity in the right-hand side, which an adaptive solver
+will step over and then reject. Neither block declares an event, so the
+limit is enforced but not located exactly; for a hard mechanical stop
+where the instant matters, `khimsim.discontinuities` and an event are the
+better tool.
+
+SI is assumed nowhere here: these blocks carry whatever units are wired
+into them, and their ports are declared without units for that reason.
+"""
+
 import numpy as np
 
 # scipy is imported inside the constructors that use it: importing it
@@ -20,9 +59,28 @@ __all__ = [
 
 
 class Derivative(Block):
-    """
-    Approximates the derivative of the input signal using a first-order filter.
-    G(s) = s / (tau * s + 1)
+    """A filtered derivative: `G(s) = s / (tau s + 1)`.
+
+    A true differentiator is not realizable and would be a poor idea if
+    it were, because its gain grows without bound with frequency. This is
+    the usual compromise -- exact at low frequency, rolling off to a
+    gain of `1/tau` above `1/tau` rad/s.
+
+    That ceiling is the number to design with. `tau = 0.01` means
+    broadband noise on the input comes out multiplied by 100, so `tau` is
+    chosen from the noise you have, not from the bandwidth you want.
+
+    The single state is the filter, not the derivative: with
+    `dx/dt = -x/tau + u`, the output `(u - x/tau)/tau` reduces to
+    `u s /(tau s + 1)`. `initial_value` is the output wanted at `t = 0`,
+    and the state is set to `-tau^2 y0` to produce it, which assumes the
+    input starts at zero.
+
+    Inputs  : u
+    Outputs : y, the filtered derivative of u
+    States  : the filter state (NOT the derivative)
+
+    Has direct feedthrough: the output reads `u` at the current instant.
     """
 
     def __init__(self, tau=0.01, initial_value=0.0, name=None):
@@ -47,9 +105,25 @@ class Derivative(Block):
 
 
 class Integrator(Block):
-    """
-    Integrator block.
-    y = integral(u) dt
+    """`y = integral(u) dt`, one channel per element of `initial_value`.
+
+    The block every diagram has. Passing a vector `initial_value` makes
+    it a bank of independent integrators, which is how a state vector is
+    carried without wiring `n` separate blocks.
+
+    Independent is meant literally, and the block says so: channel `i`
+    integrates input `i` and nothing else, declared through
+    `derivative_pattern()` and `output_pattern()`. Without those the
+    sparsity pass would see `x` in the signature and assume every channel
+    couples to every other, which turns a diagonal Jacobian into a dense
+    one and costs an implicit solver real time on a large model.
+
+    No direct feedthrough -- the output is the state -- so an integrator
+    is what breaks an algebraic loop in a feedback path.
+
+    Inputs  : u0..un
+    Outputs : y0..yn
+    States  : x0..xn
     """
 
     def __init__(self, initial_value=0.0, name=None):
@@ -85,9 +159,28 @@ class Integrator(Block):
 
 
 class IntegratorLimited(Block):
-    """
-    Integrator block with saturation limits on the state and output.
-    Prevents windup by zeroing out the derivative when pushing against the limits.
+    """An integrator that stops at a bound instead of winding past it.
+
+    `y = clip(integral(u) dt, limit_min, limit_max)`, with the derivative
+    forced to zero when the state is at a limit and the input would push
+    it further out. That is the difference between clamping the output
+    and clamping the state: a plain `Saturation` on an integrator's
+    output leaves the state free to run away, so when the input reverses,
+    nothing happens for as long as it takes to unwind. This block comes
+    off the limit on the first sample of the opposite sign.
+
+    Limits may be scalars or per channel; a scalar is broadcast.
+
+    **The derivative is discontinuous at the bound.** An adaptive solver
+    will step across it, notice the error, and reject the step -- correct
+    but not free, and the crossing instant is only located to the
+    solver's tolerance. Nothing here declares an event. If the moment of
+    contact matters (a mechanical stop, a valve seating), put an event on
+    it or use `khimsim.discontinuities`.
+
+    Inputs  : u0..un
+    Outputs : y0..yn, clipped
+    States  : x0..xn, held inside the limits by the derivative
     """
 
     def __init__(self, initial_value=0.0, limit_min=-1.0, limit_max=1.0, name=None):
@@ -126,9 +219,27 @@ class IntegratorLimited(Block):
 
 
 class PIDController(Block):
-    """
-    Continuous PID controller with a first-order filtered derivative term.
-    G(s) = Kp + Ki/s + (Kd * s) / (tau * s + 1)
+    """`G(s) = Kp + Ki/s + Kd s / (tau s + 1)`.
+
+    Textbook parallel form, with the derivative term filtered by the same
+    first-order roll-off `Derivative` uses -- see there for how to pick
+    `tau`, which is set by measurement noise rather than by taste.
+
+    Two states: the integral of the error, and the derivative filter.
+
+    **There is no anti-windup and no output limit here.** If the plant
+    saturates, this block's integrator keeps integrating and the loop
+    will overshoot on the way back. That is deliberate -- clamping needs
+    to know the actuator's limits, which this block cannot see -- but it
+    means a PID in front of a real actuator wants either
+    `IntegratorLimited` wired by hand or a saturation model in the loop.
+    `examples/control` shows both.
+
+    Inputs  : error
+    Outputs : control
+    States  : x_int (integral of the error), x_der (derivative filter)
+
+    Has direct feedthrough through the proportional and derivative paths.
     """
 
     def __init__(
@@ -161,9 +272,17 @@ class PIDController(Block):
 
 
 class SecondOrderIntegrator(Block):
-    """
-    Second-order integrator: y = double_integral(u) dt^2
-    Outputs both position and velocity.
+    """Acceleration in, position and velocity out.
+
+    `d(pos)/dt = vel`, `d(vel)/dt = u` -- a double integrator, which is
+    Newton's second law once the mass has been divided out, and the
+    reason it turns up in nearly every mechanical model.
+
+    Inputs  : accel
+    Outputs : pos, vel
+    States  : pos, vel
+
+    No direct feedthrough.
     """
 
     def __init__(self, initial_position=0.0, initial_velocity=0.0, name=None):
@@ -188,9 +307,27 @@ class SecondOrderIntegrator(Block):
 
 
 class SecondOrderIntegratorLimited(Block):
-    """
-    Second-order integrator with saturation limits on the position state.
-    Clamps both position and velocity to zero when hitting a limit.
+    """A double integrator against a hard stop.
+
+    Position is clamped to `[limit_min, limit_max]`, and on contact the
+    velocity is taken to zero rather than reversed: this is a stop that
+    absorbs, not one that bounces. Acceleration that would push further
+    into the stop is dropped; acceleration that pulls away is passed
+    through immediately, so the mass leaves the stop on the first sample
+    of the opposite sign.
+
+    **This is an inelastic stop with no restitution and no contact
+    force.** For an impact that rebounds, or where the contact force
+    matters, model the stop as a stiff spring and damper, or use an event
+    -- `examples/discontinuous/ex01_bouncing_ball.py` does the latter.
+
+    As with `IntegratorLimited`, the switching is a discontinuity in the
+    derivative that no event locates, so the instant of contact is only
+    as accurate as the solver's step.
+
+    Inputs  : accel
+    Outputs : pos (clipped), vel (zeroed while pressed into a stop)
+    States  : pos, vel
     """
 
     def __init__(
@@ -252,10 +389,28 @@ class SecondOrderIntegratorLimited(Block):
 
 
 class StateSpace(Block):
-    """
-    Linear state-space system.
-    dx/dt = A*x + B*u
-    y     = C*x + D*u
+    """A linear system as its four matrices.
+
+        dx/dt = A x + B u
+        y     = C x + D u
+
+    Sizes come from the matrices: `A` fixes the state count, `B` the
+    inputs, `C` the outputs. `D` defaults to zero, which makes the system
+    strictly proper.
+
+    Two things this block tells the compiler that it would otherwise have
+    to guess:
+
+    * **feedthrough is read from `D`**, not assumed. `D = 0` means the
+      output cannot depend on the input in the same instant, so the block
+      breaks algebraic loops -- which is what lets a strictly proper
+      plant sit in a feedback loop with no algebraic solve.
+    * **the sparsity patterns are the matrices themselves.** A companion
+      realization from `TransferFunction` has an almost empty `A`, and
+      `jacobian_sparsity()` uses that rather than assuming a dense
+      coupling.
+
+    Inputs  : u0..un      Outputs : y0..ym      States : x0..xk
     """
 
     def __init__(self, A, B, C, D=None, x0=None, name=None):
@@ -303,9 +458,20 @@ class StateSpace(Block):
 
 
 class TransferFunction(StateSpace):
-    """
-    Linear Transfer Function block.
-    G(s) = num(s) / den(s)
+    """`G(s) = num(s) / den(s)`, realized as a state space.
+
+    `num` and `den` are coefficient sequences in DESCENDING powers of
+    `s`, the numpy convention: `[1, 3]` is `s + 3`. The conversion is
+    `scipy.signal.tf2ss`, which produces the controllable companion form
+    -- so the states are not physically meaningful, they are whatever
+    that realization makes them, and `x0` should usually be left at zero
+    unless you know which realization you are initialising.
+
+    A transfer function with `len(num) == len(den)` is proper but not
+    strictly proper and gets a non-zero `D`, which means it has direct
+    feedthrough and can close an algebraic loop. Add a pole to avoid it.
+
+    Everything else -- ports, patterns, feedthrough -- is `StateSpace`.
     """
 
     def __init__(self, num, den, x0=None, name=None):
@@ -316,9 +482,15 @@ class TransferFunction(StateSpace):
 
 
 class ZeroPole(StateSpace):
-    """
-    Linear Zero-Pole-Gain block.
-    G(s) = K * prod(s - z) / prod(s - p)
+    """`G(s) = K prod(s - z) / prod(s - p)`, realized as a state space.
+
+    The same object as `TransferFunction` entered a different way, which
+    is the more natural one when the design was done by placing poles.
+    Conversion is `scipy.signal.zpk2ss`; complex zeros and poles must
+    appear in conjugate pairs for the realization to come out real.
+
+    As with `TransferFunction`, the states belong to the realization
+    rather than to anything physical.
     """
 
     def __init__(self, zeros, poles, gain, x0=None, name=None):
@@ -329,10 +501,34 @@ class ZeroPole(StateSpace):
 
 
 class TransportDelay(Block):
-    """
-    Continuously delays the input signal by a specified time delay.
-    y(t) = u(t - delay_time)
-    Uses linear interpolation over history.
+    """A pure time delay: `y(t) = u(t - delay_time)`.
+
+    A dead time, as produced by a pipe, a conveyor, a transmission link
+    or a measurement pipeline. Unlike a Pade approximation this is the
+    real thing -- no phase error, no non-minimum-phase zero -- and it is
+    what makes a loop with transport lag hard to stabilise honestly.
+
+    **It works by keeping a history and interpolating.** `output()`
+    appends `(t, u)` on every call, looks back `delay_time`, and
+    interpolates linearly between the two samples that straddle it. Three
+    consequences follow, and all three matter:
+
+    * the solver calls `output()` at trial points it may later reject, so
+      the history is pruned backwards whenever time moves back. That
+      keeps it consistent, but it means the stored history is the
+      solver's step pattern and not a uniform grid.
+    * **accuracy is the solver's step size**, not a parameter of this
+      block. Linear interpolation over steps that the solver chose for a
+      different reason can smear a sharp edge; if the delayed signal has
+      one, cap `dt_max`.
+    * before `t = delay_time` there is nothing to look back at, and the
+      block outputs `initial_value`.
+
+    With a positive delay the output cannot depend on the present input,
+    so the block has no direct feedthrough and breaks algebraic loops. A
+    delay of zero or less is a pass-through, and does have feedthrough.
+
+    Inputs  : u0..un       Outputs : y0..yn       States : none
     """
 
     def __init__(self, delay_time=1.0, initial_value=0.0, name=None):

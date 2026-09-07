@@ -1,13 +1,13 @@
 """Tests for the high-fidelity (NASA TP-1538 lookup-table) F-16 model:
 trim, the built-in numerical linearization, and the aircraft's characteristic
 RELAXED STATIC STABILITY (an unstable bare-airframe pitch root)."""
+
 import numpy as np
-import pytest
 
 from khimsim import F16, F16Hifi
 from khimsim.table import LookupTable1D, LookupTable2D
 
-LON = [0, 1, 4, 7]        # longitudinal states: vt, alpha, theta, Q
+LON = [0, 1, 4, 7]  # longitudinal states: vt, alpha, theta, Q
 
 
 def _trim(vt=500.0, h=15000.0):
@@ -21,11 +21,11 @@ def _trim(vt=500.0, h=15000.0):
 # ==============================================================================
 def test_hifi_uses_lookup_blocks():
     ac = F16Hifi()
-    assert isinstance(ac._cx, LookupTable2D)      # CX(alpha, el)
-    assert isinstance(ac._cz, LookupTable1D)      # CZ(alpha)
-    assert isinstance(ac._cl, LookupTable2D)      # Cl(alpha, |beta|)
+    assert isinstance(ac._cx, LookupTable2D)  # CX(alpha, el)
+    assert isinstance(ac._cz, LookupTable1D)  # CZ(alpha)
+    assert isinstance(ac._cl, LookupTable2D)  # Cl(alpha, |beta|)
     assert isinstance(ac._damp["Cmq"], LookupTable1D)
-    assert isinstance(ac._t_mil, LookupTable2D)   # thrust(alt, mach)
+    assert isinstance(ac._t_mil, LookupTable2D)  # thrust(alt, mach)
     # CZ table endpoints match the published Nguyen data
     assert abs(ac._cz.output(0, np.array([-10.0]))[0] - 0.770) < 1e-9
     assert abs(ac._cz.output(0, np.array([45.0]))[0] - (-2.229)) < 1e-9
@@ -38,9 +38,9 @@ def test_hifi_trim_residual_and_sanity():
     ac, x0, ctrl = _trim()
     dx = ac.derivative(0.0, x0, ctrl)
     assert np.max(np.abs(dx[[0, 1, 7]])) < 1e-8
-    assert 0.0 < ctrl[0] < 1.0                    # throttle
-    assert -10.0 < ctrl[1] < 10.0                 # elevator (deg)
-    assert 0.0 < np.degrees(x0[1]) < 12.0         # a few degrees AoA
+    assert 0.0 < ctrl[0] < 1.0  # throttle
+    assert -10.0 < ctrl[1] < 10.0  # elevator (deg)
+    assert 0.0 < np.degrees(x0[1]) < 12.0  # a few degrees AoA
 
     # the trim lift must support the weight: at alpha ~ 4 deg the CZ table
     # gives the correct lift, so the trim AoA is physically anchored
@@ -77,8 +77,9 @@ def test_hifi_relaxed_static_stability():
     lon_eig = np.linalg.eigvals(A[np.ix_(LON, LON)])
     # the bare airframe has an UNSTABLE longitudinal root (relaxed static
     # stability -- the reason the F-16 needs its flight control system)
-    assert np.max(lon_eig.real) > 0.0, \
+    assert np.max(lon_eig.real) > 0.0, (
         "high-fidelity F-16 must show relaxed (unstable) static stability"
+    )
     # the unstable root is a slow divergence (doubling time of a few seconds)
     unstable = max(lon_eig.real)
     assert 0.02 < unstable < 1.0
@@ -109,7 +110,7 @@ def test_hifi_lateral_modes():
     # dutch roll: a lightly-damped oscillation ~2-4 rad/s
     dr = [e for e in eig if e.imag > 1e-4 and 1.5 <= abs(e) <= 4.0]
     assert dr, "no dutch-roll mode"
-    assert all(e.real < 0 for e in dr)            # stable
+    assert all(e.real < 0 for e in dr)  # stable
     # roll subsidence: a fast stable real pole
     reals = sorted(e.real for e in eig if abs(e.imag) <= 1e-4)
     assert min(reals) < -1.0
@@ -122,12 +123,13 @@ def test_hifi_lateral_modes():
 # ==============================================================================
 def test_hifi_open_loop_pitch_diverges():
     from khimsim import System, Simulator, Constant
+
     ac, x0, ctrl = _trim()
     A, _ = ac.linearize(x0, ctrl)
     Alon = A[np.ix_(LON, LON)]
     w, V = np.linalg.eig(Alon)
     iu = int(np.argmax(w.real))
-    assert w[iu].real > 0.0                       # the unstable mode
+    assert w[iu].real > 0.0  # the unstable mode
     v = np.real(V[:, iu])
     v = v / np.linalg.norm(v)
 
@@ -143,8 +145,8 @@ def test_hifi_open_loop_pitch_diverges():
         sys.connect(s, 0, ac, i)
     res = Simulator(sys).run(0.0, 10.0, dt_max=0.02)
 
-    scale = np.array([500.0, 0.1, 0.1, 0.1])      # vt, alpha, theta, Q refs
+    scale = np.array([500.0, 0.1, 0.1, 0.1])  # vt, alpha, theta, Q refs
     lon = res[ac][LON]
     dev = np.linalg.norm((lon - x0[LON][:, None]) / scale[:, None], axis=0)
     i2 = int(np.argmin(np.abs(res.t - 2.0)))
-    assert dev[-1] > dev[i2] > 0.0                # departs, doesn't settle
+    assert dev[-1] > dev[i2] > 0.0  # departs, doesn't settle

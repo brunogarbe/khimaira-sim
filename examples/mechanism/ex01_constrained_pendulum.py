@@ -44,14 +44,19 @@ import numpy as np
 from khimsim import Block, System, Simulator, ConstrainedMechanism
 from khimsim.auxiliar import check_signal_similarity
 
-L, M, GRAV, TH0 = 1.0, 1.0, 9.81, 1.2      # length, mass, gravity, start angle
+L, M, GRAV, TH0 = 1.0, 1.0, 9.81, 1.2  # length, mass, gravity, start angle
 
 
 class ThetaPendulum(Block):
     """The exact minimal-coordinate reference: theta'' = -(g/L) sin theta."""
+
     def __init__(self):
-        super().__init__(num_outputs=1, num_states=2, name="theta_pendulum",
-                         states=[("theta", "rad"), ("omega", "rad/s")])
+        super().__init__(
+            num_outputs=1,
+            num_states=2,
+            name="theta_pendulum",
+            states=[("theta", "rad"), ("omega", "rad/s")],
+        )
         self.x0 = np.array([TH0, 0.0])
 
     def derivative(self, t, x):
@@ -65,24 +70,31 @@ def build_mechanism():
     return ConstrainedMechanism(
         mass=np.diag([M, M]),
         forces=lambda t, q, qd: np.array([0.0, -M * GRAV]),
-        constraint=lambda q: np.array([0.5 * (q[0]**2 + q[1]**2 - L**2)]),
+        constraint=lambda q: np.array([0.5 * (q[0] ** 2 + q[1] ** 2 - L**2)]),
         jacobian=lambda q: np.array([[q[0], q[1]]]),
-        q0=[L * np.sin(TH0), -L * np.cos(TH0)], qd0=[0.0, 0.0],
-        alpha=10.0, beta=10.0, names=["x", "y"], name="pendulum")
+        q0=[L * np.sin(TH0), -L * np.cos(TH0)],
+        qd0=[0.0, 0.0],
+        alpha=10.0,
+        beta=10.0,
+        names=["x", "y"],
+        name="pendulum",
+    )
 
 
 def create_system_and_simulate(show_plot=False):
     # constrained (Cartesian) pendulum
     mech = build_mechanism()
-    sys = System(); sys.add(mech)
+    sys = System()
+    sys.add(mech)
     res = Simulator(sys).run(t_start=0.0, t_final=6.0, dt_max=0.005)
 
     x, y = mech.positions(res)
     vx, vy = mech.velocities(res)
-    tension = mech.multipliers(res)[0] * L     # |G^T lambda| = |lambda| L
+    tension = mech.multipliers(res)[0] * L  # |G^T lambda| = |lambda| L
 
     # exact minimal-coordinate reference
-    sys_ref = System(); thp = sys_ref.add(ThetaPendulum())
+    sys_ref = System()
+    thp = sys_ref.add(ThetaPendulum())
     res_ref = Simulator(sys_ref).run(0.0, 6.0, dt_max=0.005)
 
     # ---- 1. the constraint is maintained -----------------------------------
@@ -97,9 +109,9 @@ def create_system_and_simulate(show_plot=False):
 
     # ---- 3. matches the exact minimal-coordinate pendulum ------------------
     theta = np.arctan2(x, -y)
-    assert check_signal_similarity(res.t, theta, res_ref.t, res_ref[thp],
-                                   atol=1e-3), \
+    assert check_signal_similarity(res.t, theta, res_ref.t, res_ref[thp], atol=1e-3), (
         "Cartesian pendulum disagrees with the minimal-coordinate pendulum"
+    )
 
     _plot(res, mech, x, y, theta, res_ref, thp, tension, show_plot)
     print("-- all assertions passed --")
@@ -108,6 +120,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, mech, x, y, theta, res_ref, thp, tension, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -116,18 +129,30 @@ def _plot(res, mech, x, y, theta, res_ref, thp, tension, show_plot=False):
 
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(13, 4))
     ax1.plot(x, y, lw=0.8)
-    ax1.plot([0], [0], "ko"); ax1.plot(x[0], y[0], "r.", ms=10, label="start")
-    ax1.set_aspect("equal"); ax1.set_xlabel("x [m]"); ax1.set_ylabel("y [m]")
-    ax1.set_title("path (Cartesian)"); ax1.legend(fontsize=8)
+    ax1.plot([0], [0], "ko")
+    ax1.plot(x[0], y[0], "r.", ms=10, label="start")
+    ax1.set_aspect("equal")
+    ax1.set_xlabel("x [m]")
+    ax1.set_ylabel("y [m]")
+    ax1.set_title("path (Cartesian)")
+    ax1.legend(fontsize=8)
 
     ax2.plot(res.t, np.degrees(theta), label="constrained (Cartesian)")
-    ax2.plot(res_ref.t, np.degrees(res_ref[thp]), "k--", lw=1,
-             label="minimal-coordinate (exact)")
-    ax2.set_xlabel("t [s]"); ax2.set_ylabel("theta [deg]")
-    ax2.set_title("angle"); ax2.legend(fontsize=8)
+    ax2.plot(
+        res_ref.t,
+        np.degrees(res_ref[thp]),
+        "k--",
+        lw=1,
+        label="minimal-coordinate (exact)",
+    )
+    ax2.set_xlabel("t [s]")
+    ax2.set_ylabel("theta [deg]")
+    ax2.set_title("angle")
+    ax2.legend(fontsize=8)
 
     ax3.plot(res.t, tension)
-    ax3.set_xlabel("t [s]"); ax3.set_ylabel("rod tension [N]")
+    ax3.set_xlabel("t [s]")
+    ax3.set_ylabel("rod tension [N]")
     ax3.set_title("constraint force (Lagrange multiplier)")
 
     if show_plot:

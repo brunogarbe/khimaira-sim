@@ -35,6 +35,7 @@ def test_different_time_grids_same_function():
     # interpolation accuracy)
     t1 = np.linspace(0, 10, 500)
     t2 = np.linspace(0, 10, 250)  # coarser grid
+
     def f(t):
         return np.exp(-0.3 * t) * np.sin(0.5 * t)
 
@@ -45,6 +46,7 @@ def test_partial_overlap_matching_on_overlap():
     # signals overlap only on [1, 2]; identical there -> similar
     t1 = np.linspace(0, 2, 100)
     t2 = np.linspace(1, 3, 100)
+
     def f(t):
         return 2 * t + 1
 

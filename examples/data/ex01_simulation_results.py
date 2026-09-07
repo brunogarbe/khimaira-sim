@@ -1,5 +1,5 @@
 """
-Example 23 -- SimulationResult: ergonomic access to simulation data
+Example 01 -- SimulationResult: ergonomic access to simulation data
 ===================================================================
 
 # THE MODEL

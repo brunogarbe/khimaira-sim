@@ -31,6 +31,7 @@ contact / joint limits.
 State layout : x = [q (n), q' (n)]              -> 2n continuous states
 Output layout: [q (n), q' (n), lambda (m)]      -> 2n + m outputs
 """
+
 import numpy as np
 
 from .core import Block
@@ -68,9 +69,21 @@ class ConstrainedMechanism(Block):
     tension in a pendulum.
     """
 
-    def __init__(self, mass, forces=None, constraint=None, jacobian=None,
-                 q0=None, qd0=None, alpha=10.0, beta=10.0, names=None,
-                 fd_eps=1e-7, fd2_eps=1e-4, name=None):
+    def __init__(
+        self,
+        mass,
+        forces=None,
+        constraint=None,
+        jacobian=None,
+        q0=None,
+        qd0=None,
+        alpha=10.0,
+        beta=10.0,
+        names=None,
+        fd_eps=1e-7,
+        fd2_eps=1e-4,
+        name=None,
+    ):
         mass_arr = None if callable(mass) else np.atleast_2d(np.asarray(mass, float))
         self._mass_fn = mass if callable(mass) else None
         self._M_const = mass_arr
@@ -83,14 +96,18 @@ class ConstrainedMechanism(Block):
             n = mass_arr.shape[0]
             q0 = np.zeros(n)
         else:
-            raise ValueError("give q0 (or a constant mass matrix) to fix the "
-                             "number of coordinates")
+            raise ValueError(
+                "give q0 (or a constant mass matrix) to fix the number of coordinates"
+            )
         qd0 = np.zeros(n) if qd0 is None else np.atleast_1d(np.asarray(qd0, float))
 
         self.n = n
         self._forces = forces
-        self._con = (lambda q: np.atleast_1d(np.asarray(constraint(q), float))) \
-            if constraint is not None else None
+        self._con = (
+            (lambda q: np.atleast_1d(np.asarray(constraint(q), float)))
+            if constraint is not None
+            else None
+        )
         self._jac = jacobian
         self.alpha, self.beta = alpha, beta
         self.fd_eps, self.fd2_eps = fd_eps, fd2_eps
@@ -99,15 +116,20 @@ class ConstrainedMechanism(Block):
         self.m = 0 if self._con is None else self._con(q0).size
 
         pos_names = names or [f"q{i}" for i in range(n)]
-        out_ports = ([(nm, None) for nm in pos_names] +
-                     [(f"v{i}", None) for i in range(n)] +
-                     [(f"lambda{i}", None) for i in range(self.m)])
+        out_ports = (
+            [(nm, None) for nm in pos_names]
+            + [(f"v{i}", None) for i in range(n)]
+            + [(f"lambda{i}", None) for i in range(self.m)]
+        )
 
-        super().__init__(num_outputs=2 * n + self.m, num_states=2 * n,
-                         name=name or "mechanism",
-                         states=[(f"q{i}", None) for i in range(n)] +
-                                [(f"v{i}", None) for i in range(n)],
-                         outputs=out_ports)
+        super().__init__(
+            num_outputs=2 * n + self.m,
+            num_states=2 * n,
+            name=name or "mechanism",
+            states=[(f"q{i}", None) for i in range(n)]
+            + [(f"v{i}", None) for i in range(n)],
+            outputs=out_ports,
+        )
         self.x0 = np.concatenate([q0, qd0])
 
     # ---- constraint Jacobian and its directional time derivative ----------
@@ -118,8 +140,10 @@ class ConstrainedMechanism(Block):
         G = np.zeros((self.m, self.n))
         e = self.fd_eps
         for j in range(self.n):
-            qp = q.copy(); qp[j] += e
-            qm = q.copy(); qm[j] -= e
+            qp = q.copy()
+            qp[j] += e
+            qm = q.copy()
+            qm[j] -= e
             G[:, j] = (self._con(qp) - self._con(qm)) / (2.0 * e)
         return G
 
@@ -140,7 +164,7 @@ class ConstrainedMechanism(Block):
         # CONSTRAINT directly. Differencing G (itself a finite difference of
         # g) would nest two finite differences and amplify rounding noise by
         # ~1/eps^2 -- which starves the adaptive solver into micro-steps.
-        h = self.fd2_eps                       # ~ eps^(1/4): balances h^2 vs eps/h^2
+        h = self.fd2_eps  # ~ eps^(1/4): balances h^2 vs eps/h^2
         gp = self._con(q + h * qd)
         g0 = self._con(q)
         gm = self._con(q - h * qd)
@@ -150,15 +174,18 @@ class ConstrainedMechanism(Block):
     def _solve(self, t, q, qd):
         M = self._mass_fn(q) if self._mass_fn is not None else self._M_const
         M = np.atleast_2d(np.asarray(M, float))
-        Q = (np.asarray(self._forces(t, q, qd), float)
-             if self._forces is not None else np.zeros(self.n))
+        Q = (
+            np.asarray(self._forces(t, q, qd), float)
+            if self._forces is not None
+            else np.zeros(self.n)
+        )
 
-        if self.m == 0:                       # unconstrained: M q'' = Q
+        if self.m == 0:  # unconstrained: M q'' = Q
             return np.linalg.solve(M, Q), np.zeros(0)
 
         G = self._G(q)
         g = self._con(q)
-        gd = G @ qd                           # velocity-level constraint
+        gd = G @ qd  # velocity-level constraint
         gamma = -self._Gdot_qd(q, qd) - 2.0 * self.alpha * gd - self.beta**2 * g
 
         n, m = self.n, self.m
@@ -168,16 +195,16 @@ class ConstrainedMechanism(Block):
         A[n:, :n] = G
         rhs = np.concatenate([Q, gamma])
         sol = np.linalg.solve(A, rhs)
-        return sol[:n], sol[n:]               # (q'', lambda)
+        return sol[:n], sol[n:]  # (q'', lambda)
 
     # ---- engine hooks ------------------------------------------------------
     def derivative(self, t, x):
-        q, qd = x[:self.n], x[self.n:]
+        q, qd = x[: self.n], x[self.n :]
         qdd, _ = self._solve(t, q, qd)
         return np.concatenate([qd, qdd])
 
     def output(self, t, x):
-        q, qd = x[:self.n], x[self.n:]
+        q, qd = x[: self.n], x[self.n :]
         _, lam = self._solve(t, q, qd)
         return np.concatenate([q, qd, lam])
 

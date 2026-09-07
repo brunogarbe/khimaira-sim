@@ -1,3 +1,32 @@
+"""
+Lookup tables: measured data as a block.
+
+Not every relationship has a formula. A compressor map, an aerodynamic
+coefficient, a pump curve, a material property against temperature --
+these arrive as numbers from a rig or a wind tunnel, and the model needs
+to interpolate them and, more importantly, to differentiate them
+sensibly.
+
+`LookupTable1D` and `LookupTable2D` are the general interpolators.
+`MapTable` is the specialised one for turbomachinery: it carries the
+axis conventions a compressor or turbine map needs, and its docstring is
+the place to start for those.
+
+Interpolation method is the choice that matters. Linear interpolation is
+robust and has a discontinuous SLOPE at every breakpoint, which an
+implicit solver taking a Jacobian will feel; a spline or a monotone
+piecewise-cubic (`pchip`) is smooth but can overshoot between points if
+the data is noisy. For anything inside a Newton loop -- an engine
+balance, say -- smoothness is usually worth more than fidelity to the
+last digit of the data, because a derivative that jumps at a breakpoint
+will stall the iteration.
+
+Extrapolation is the other one. Off the end of measured data every
+method is guessing, and the guesses differ wildly; a table asked for a
+point outside its range should say so rather than return a number that
+looks like the others.
+"""
+
 import numpy as np
 
 # scipy.interpolate is imported in the constructor below, so merely

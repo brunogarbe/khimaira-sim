@@ -1,5 +1,5 @@
 """
-Example 11 -- Sampled P-control with a Zero-Order Hold
+Example 03 -- Sampled P-control with a Zero-Order Hold
 ======================================================
 
 # THE MODEL

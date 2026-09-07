@@ -76,6 +76,16 @@ PSF_PER_PA = 1.0 / 47.880259
 def standard_atmosphere(altitude_m, dT=0.0):
     """(temperature K, pressure Pa, density kg/m^3, speed of sound m/s).
 
+    `altitude_m` is **geopotential** altitude, which is the coordinate a
+    layer table is written in: it is the one where gravity is constant,
+    and that is what makes the power law within a layer exact rather
+    than fitted. Geometric altitude is larger -- by 19 m at 11 km, 345 m
+    at 47 km -- and passing it here instead moves every layer boundary
+    and costs about 5% in density near the stratopause. Libraries that
+    take geometric altitude, `ambiance` among them, convert internally
+    and usually expose the converted value; `examples/atmosphere` checks
+    this column against one of them and measures what the mix-up costs.
+
     `dT` shifts the temperature -- and through it the density and the
     speed of sound -- while the pressure column stays standard, which is
     what a "hot day" rating means.
@@ -114,6 +124,8 @@ def standard_atmosphere(altitude_m, dT=0.0):
 
 def standard_atmosphere_imperial(altitude_ft, dT=0.0):
     """The same column in (Rankine, psf, slug/ft^3, ft/s).
+
+    `altitude_ft` is geopotential feet, for the same reason as above.
 
     For an aerodynamic deck written in imperial units -- which is most
     of them -- rather than making every caller carry its own conversions.

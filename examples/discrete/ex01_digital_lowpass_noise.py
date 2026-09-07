@@ -1,5 +1,5 @@
 """
-Example 10 -- Digital low-pass filtering of a noisy signal
+Example 01 -- Digital low-pass filtering of a noisy signal
 ==========================================================
 
 # THE MODEL

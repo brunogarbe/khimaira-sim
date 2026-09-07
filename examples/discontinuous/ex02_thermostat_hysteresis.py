@@ -1,5 +1,5 @@
 """
-Example 15 -- Room thermostat with hysteresis (bang-bang control)
+Example 02 -- Room thermostat with hysteresis (bang-bang control)
 =================================================================
 
 # THE MODEL

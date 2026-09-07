@@ -166,8 +166,10 @@ def create_system_and_simulate(show_plot=False):
     # ---- 1. the diagram is loop-free, and gravity holds it still ---------
     system, plan, arm, _ = build(tree, tree)
     loops = [s for s in system.eval_plan if isinstance(s, AlgebraicGroup)]
-    print(f"\nblocks: {len(system.blocks)}, connections: {len(system.connections)}, "
-          f"algebraic loops: {len(loops)}")
+    print(
+        f"\nblocks: {len(system.blocks)}, connections: {len(system.connections)}, "
+        f"algebraic loops: {len(loops)}"
+    )
     assert not loops
 
     q_hold = [0.5, 0.4, -0.3]
@@ -180,7 +182,9 @@ def create_system_and_simulate(show_plot=False):
         held_system.connect(source, i, held_arm, i)
     held_system.compile()
     res_hold = Simulator(held_system, rtol=1e-10, atol=1e-12).run(0.0, 3.0, dt_max=0.02)
-    drift = np.max(np.abs(np.asarray(res_hold[held_arm])[:3] - np.array(q_hold)[:, None]))
+    drift = np.max(
+        np.abs(np.asarray(res_hold[held_arm])[:3] - np.array(q_hold)[:, None])
+    )
     print(f"gravity compensation: max joint drift over 3 s = {drift:.2e} rad")
     assert drift < 1e-6
 

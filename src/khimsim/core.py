@@ -1,3 +1,85 @@
+"""
+The engine: blocks, the graph they form, and how it gets integrated.
+
+Everything else in khimsim is blocks written against what is defined
+here. This module is the simulator itself -- how a diagram is described,
+what `compile()` works out about it, and what `run()` then does.
+
+The pieces
+----------
+`Block`     one element. Owns its ports, its continuous states, its
+            discrete states, and whichever of `derivative()`, `output()`
+            and `update()` make sense for it. Its own docstring covers
+            the parameter-adapter convention (declare only the arguments
+            you need) and the clocked-block contract.
+`System`    the diagram: blocks, connections, and everything `compile()`
+            derives from them -- evaluation order, algebraic loops,
+            Jacobian sparsity, mass matrices.
+`Clock`     when sampled blocks wake. `PeriodicClock`, `ListClock` and
+            `DynamicClock` differ only in how they answer "when next".
+`Scheduler` cuts the timeline at clock ticks so each region is
+            integrated with its sampled inputs genuinely constant.
+`Simulator` drives the whole thing and hands back a `SolverResult`.
+`SubSystem` a compiled `System` wrapped up as a `Block`, so a diagram
+            can be an element of a larger one.
+
+What compile() works out
+------------------------
+Wiring a diagram states what is connected. Everything needed to actually
+run it has to be derived, and that derivation is most of this module:
+
+* **Evaluation order.** Outputs must be computed before whatever reads
+  them, so the blocks are sorted topologically -- over the graph of
+  PORTS, not of blocks. That refinement matters: a gear whose torque out
+  depends on torque in, and whose speed in depends on speed out, has no
+  loop through it, and a block-level graph cannot see that.
+
+* **Algebraic loops.** A genuine cycle of direct-feedthrough blocks is
+  condensed into an `AlgebraicGroup` and solved by Newton at every
+  evaluation. `ScaledAlgebraicSolver` is the default and scales the
+  residual, because a loop mixing pressures in pascals with efficiencies
+  will not converge otherwise. A loop with no solution at all -- a ring
+  of feedthrough whose gains multiply to one -- is reported as that
+  rather than iterated to a tolerance it can never reach.
+
+* **Jacobian sparsity.** Which state touches which derivative, assembled
+  from each block's own `derivative_pattern()` / `output_pattern()` and
+  handed to the implicit solvers. Worth 3 to 4 times on a few hundred
+  states, and nothing at all on a small model, so it is applied where it
+  pays.
+
+* **Mass matrices.** A block may declare `M dx/dt = f`. A singular `M`
+  is a differential-algebraic system, which is refused with a reason:
+  scipy has no mass-matrix implicit solver, and pretending otherwise
+  would produce numbers rather than answers.
+
+Solvers
+-------
+`ScipySolver` wraps `solve_ivp`. Its `method="auto"` estimates stiffness
+from the span-relative real parts of the eigenvalues -- how many decades
+the fastest decaying mode is below the time span asked for -- and picks
+an implicit method when that is large. Oscillation is deliberately not
+counted as stiffness: an undamped resonance needs small steps whatever
+method is used, and BDF is a poor way to get them.
+
+Events
+------
+`add_event(condition, handler, direction)` registers a zero crossing.
+The scheduler stops the integration exactly at the root, runs the
+handler, and restarts -- which is how a bouncing ball keeps its order
+through the impact instead of smearing it across a rejected step.
+Writing one is harder than it looks: restarting AT the root means the
+condition is still ~0 and will fire again with no time progress. See
+`discontinuities.Relay` and `CoulombAndViscousFriction` for the two
+standard ways out.
+
+Wiring syntax
+-------------
+`connect()` is the explicit form. `>>` on a `PortRef` and slicing on a
+`PortBundle` are sugar over it, so `inlet[0:4] >> fan[0:4]` wires a
+four-signal flow station in one line and cannot silently wire three.
+"""
+
 from __future__ import annotations
 import inspect
 import numbers
@@ -139,7 +221,7 @@ class Region:
 # Exceptions
 # --------------------------------------------------------------------------
 class StopSimulation(Exception):
-    """Raise inside an event/clock handler to end the run cleanly."""  # was TODO
+    """Raise inside an event/clock handler to end the run cleanly."""
 
 
 class AlgebraicLoopError(RuntimeError):
@@ -565,6 +647,28 @@ class Block(ABC):
     update()       difference equation       xd+   = h(...)
     Events: add_event(condition, handler, direction) or the events=
     constructor argument with (condition, handler[, direction]) tuples.
+
+    Clocked blocks
+    --------------
+    Two things are easy to get wrong here, and both fail silently.
+
+    1. Passing `clock=` to __init__ records the clock; it does NOT
+       schedule anything. The block must also bind itself:
+
+           super().__init__(..., clock=clock)
+           self.clock.bind(self)
+
+       Without the bind, update() is simply never called and the block
+       holds its initial output for the whole run -- which looks like a
+       plausible trajectory, not like an error. `ZeroOrderHolder` does
+       this at the end of its __init__.
+
+    2. The engine does not carry discrete state in the system vector. It
+       calls update() at each tick and DISCARDS the return value, and
+       both _compute_outputs() and update_blocks() pass xd=None. A block
+       that wants a discrete state keeps it on itself -- see
+       DiscreteStateSpace, which assigns self.xd in update() and reads it
+       back in output(), and resets it in initialize().
     """
 
     def __init__(

@@ -100,9 +100,7 @@ def _axis_rotation(axis, angle):
 
 
 def _skew(v):
-    return np.array(
-        [[0.0, -v[2], v[1]], [v[2], 0.0, -v[0]], [-v[1], v[0], 0.0]]
-    )
+    return np.array([[0.0, -v[2], v[1]], [v[2], 0.0, -v[0]], [-v[1], v[0], 0.0]])
 
 
 def _homogeneous(R, t):
@@ -252,7 +250,9 @@ class RigidBodyTree:
 
         if len(self.body_names) != len(self.links):
             missing = sorted(set(self.links) - set(self.body_names))
-            raise ValueError(f"links unreachable from the base {self.base!r}: {missing}")
+            raise ValueError(
+                f"links unreachable from the base {self.base!r}: {missing}"
+            )
 
         self.index_of = {name: i for i, name in enumerate(self.body_names)}
         #: body index -> coordinate index, or -1 for a fixed joint
@@ -368,9 +368,7 @@ class RigidBodyTree:
         for i, name in enumerate(self.body_names):
             link = self.links[name]
             if link.mass:
-                weighted += link.mass * (
-                    poses[i][:3, :3] @ link.com + poses[i][:3, 3]
-                )
+                weighted += link.mass * (poses[i][:3, :3] @ link.com + poses[i][:3, 3])
         return weighted / total
 
     # ---- dynamics ----------------------------------------------------------
@@ -437,9 +435,7 @@ class RigidBodyTree:
             else:  # revolute
                 omega[i] = w_p + joint.axis * qd[dof]
                 alpha[i] = (
-                    a_p
-                    + joint.axis * qdd[dof]
-                    + np.cross(w_p, joint.axis * qd[dof])
+                    a_p + joint.axis * qdd[dof] + np.cross(w_p, joint.axis * qd[dof])
                 )
                 accel[i] = linear
 
@@ -621,9 +617,7 @@ def _parse_link(node) -> Link:
 
         ixx, iyy, izz = value("ixx"), value("iyy"), value("izz")
         ixy, ixz, iyz = value("ixy"), value("ixz"), value("iyz")
-        inertia = np.array(
-            [[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]]
-        )
+        inertia = np.array([[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]])
         # URDF gives the tensor in the inertial frame; the algorithms want
         # it about the same point but along the LINK axes
         R = rpy_to_matrix(rpy)
@@ -706,9 +700,7 @@ def load_urdf(source, gravity=None) -> RigidBodyTree:
     if not links:
         raise ValueError("the model has no links")
 
-    tree = RigidBodyTree(
-        links, joints, name=root.get("name", "robot"), gravity=gravity
-    )
+    tree = RigidBodyTree(links, joints, name=root.get("name", "robot"), gravity=gravity)
     log.debug(
         "loaded %r: %d bodies, %d dof", tree.name, len(tree.body_names), tree.num_joints
     )
@@ -772,14 +764,14 @@ class Manipulator(Block):
 
         n = tree.num_joints
         self.damping = (
-            tree.damping if damping is None else np.broadcast_to(
-                np.asarray(damping, dtype=float), (n,)
-            ).copy()
+            tree.damping
+            if damping is None
+            else np.broadcast_to(np.asarray(damping, dtype=float), (n,)).copy()
         )
         self.friction = (
-            tree.friction if friction is None else np.broadcast_to(
-                np.asarray(friction, dtype=float), (n,)
-            ).copy()
+            tree.friction
+            if friction is None
+            else np.broadcast_to(np.asarray(friction, dtype=float), (n,)).copy()
         )
 
         labels = [(f"q_{nm}", None) for nm in tree.joint_names]
@@ -788,7 +780,7 @@ class Manipulator(Block):
             num_outputs=2 * n + 3,
             num_states=2 * n,
             name=name or tree.name,
-            inputs=[(f"tau_{nm}", "Nm") for nm in tree.joint_names],
+            inputs=[(f"tau_{nm}", "N*m") for nm in tree.joint_names],
             outputs=labels
             + [(f"qd_{nm}", None) for nm in tree.joint_names]
             + [("ee_x", "m"), ("ee_y", "m"), ("ee_z", "m")],
@@ -807,11 +799,7 @@ class Manipulator(Block):
     def derivative(self, t, x, u):
         q, qd = self._split(x)
         tau = np.asarray(u, dtype=float)
-        applied = (
-            tau
-            - self.damping * qd
-            - self.friction * np.tanh(qd / self.omega_eps)
-        )
+        applied = tau - self.damping * qd - self.friction * np.tanh(qd / self.omega_eps)
         return np.concatenate([qd, self.tree.forward_dynamics(q, qd, applied)])
 
     def output(self, t, x):

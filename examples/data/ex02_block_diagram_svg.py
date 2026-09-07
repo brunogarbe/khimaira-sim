@@ -1,5 +1,5 @@
 """
-Example 17 -- SVG Block Diagram Generation
+Example 02 -- SVG Block Diagram Generation
 ===================================================
 
 This example demonstrates how to use the `sys.svg()` feature of the `System` class

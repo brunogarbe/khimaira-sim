@@ -1,3 +1,41 @@
+"""
+Flight dynamics: a rigid body in an atmosphere.
+
+Two blocks, and both are thin wrappers over machinery that lives
+elsewhere -- which is the point. `RigidBody6DOF` integrates the standard
+twelve-state aircraft model, taking its attitude kinematics from
+`khimsim.rotation` and its air properties from `khimsim.atmosphere`, so
+there is exactly one quaternion convention and one ISA table in this
+library rather than one per module. That was not always true: three
+atmospheres and three sets of quaternion routines had grown up
+separately and disagreed, and consolidating them is why those two
+modules exist.
+
+Where to go instead
+-------------------
+This module is the general rigid body. For a specific aircraft:
+
+* `khimsim.f16` is the Stevens & Lewis / NASA TP-1538 F-16, in the
+  wind-frame state and imperial units those references use, with an
+  explicit note on which parts are exact and which are representative.
+* `khimsim.f16_hifi` replaces its aerodynamics with the full TP-1538
+  lookup tables.
+* `khimsim.jsbsim` imports a JSBSim aircraft definition and flies it,
+  which is the route to an aircraft somebody else has already validated.
+
+Conventions
+-----------
+Quaternions are scalar-first and rotate body to inertial; Euler angles
+are the aerospace 3-2-1 sequence; body axes are x forward, y right, z
+down. `khimsim.rotation` fixes those for the whole library and explains
+why the quaternion is never renormalized inside `derivative()`.
+
+`StandardAtmosphere` takes GEOPOTENTIAL altitude, as the layer table it
+reads is written in. Feeding it geometric altitude is a 5% density error
+at the stratopause; see `khimsim.atmosphere` and
+`examples/atmosphere/ex01`, which measures it.
+"""
+
 import numpy as np
 from .atmosphere import standard_atmosphere
 from .core import Block
@@ -74,9 +112,9 @@ class RigidBody6DOF(Block):
                 ("Fx", "N"),
                 ("Fy", "N"),
                 ("Fz", "N"),
-                ("Mx", "Nm"),
-                ("My", "Nm"),
-                ("Mz", "Nm"),
+                ("Mx", "N*m"),
+                ("My", "N*m"),
+                ("Mz", "N*m"),
             ],
             outputs=[
                 ("px", "m"),

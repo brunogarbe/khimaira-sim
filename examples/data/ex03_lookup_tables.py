@@ -1,5 +1,5 @@
 """
-Example 24 -- 1-D and 2-D lookup tables
+Example 03 -- 1-D and 2-D lookup tables
 =======================================
 
 # THE MODEL

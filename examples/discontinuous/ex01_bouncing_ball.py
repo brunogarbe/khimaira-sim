@@ -1,5 +1,5 @@
 """
-Example 14 -- The ideal bouncing ball (the hybrid-systems "hello world")
+Example 01 -- The ideal bouncing ball (the hybrid-systems "hello world")
 ========================================================================
 
 # THE MODEL

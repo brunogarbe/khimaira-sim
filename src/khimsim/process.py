@@ -241,6 +241,35 @@ class Reactor(Block):
     reaction makes it, which is why this model is the textbook example of
     multiple steady states and of a system whose open-loop stability
     depends on where you sit on its own curve.
+
+    Units, and the one that bites
+    -----------------------------
+    Concentration is **kmol/m^3** throughout this module, so
+    `heat_of_reaction` is **J/kmol**, not J/mol. Both the energy balance
+    and the `Q_reaction` output require that:
+
+        [dH] * kmol/(m^3 s) / (J/(m^3 K))  = K/s   -> [dH] = J/kmol
+        [dH] * kmol/(m^3 s) * m^3          = W     -> [dH] = J/kmol
+
+    A literature value in J/mol is therefore 1000x too small here. That
+    is not hypothetical: the default USED to be `5.0e4`, the Seborg
+    CSTR's 50 kJ/mol carried over without the conversion, while its
+    `specific_heat` had been converted correctly from 0.239 J/(g K) to
+    239 J/(kg K). The result was a reactor that could not run away, could
+    not show multiple steady states, and released 70 W from 100 litres --
+    a light bulb. Every test passed, because each one recomputed the same
+    expression the block does; a formula checked against itself cannot
+    catch a wrong constant. `test_the_adiabatic_temperature_rise_is_physical`
+    checks the magnitude instead.
+
+    The useful sanity check is the adiabatic temperature rise, which is
+    what the reactor would do with the cooling switched off and all the
+    feed converted:
+
+        dT_adiabatic = dH * Caf / (rho * cp)
+
+    For the defaults that is about 209 K, which is a plausible exotherm.
+    If it comes out at a fraction of a kelvin, the units are wrong.
     """
 
     def __init__(
@@ -248,7 +277,7 @@ class Reactor(Block):
         volume=0.1,
         k0=7.2e10,
         activation_energy=8.314e4,
-        heat_of_reaction=5.0e4,
+        heat_of_reaction=5.0e7,  # J/kmol -- i.e. 50 kJ/mol. See the docstring.
         density=1000.0,
         specific_heat=239.0,
         UA=5.0e4,

@@ -36,16 +36,33 @@
 
 ## Installation
 
-Ensure you have Python 3.13+ and the dependencies installed. This project uses `uv` for dependency management:
+Python 3.13+ and [uv](https://docs.astral.sh/uv/):
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-repo/khimaira-sim.git
+git clone https://github.com/brunogarbe/khimaira-sim.git
 cd khimaira-sim
-
-# Install dependencies and sync virtual environment
 uv sync
 ```
+
+That is the whole engine. `import khimsim` needs only `networkx`, `numpy` and
+`scipy`, and it stays that way on purpose -- every other library in
+`pyproject.toml` is behind a lazy import that raises with the install line if
+it is missing.
+
+| Extra | `uv sync --extra ...` | What it turns on |
+|---|---|---|
+| `symbolic` | sympy | `System.fuse()` |
+| `fmu` | fmpy | importing and co-simulating FMUs |
+| `export` | pandas, xarray, openpyxl | `to_pandas` / `to_xarray` / `to_excel` |
+| `viz` | matplotlib, plotly, pyvista | `SimulationResult.plot()` and the 3D examples |
+| `examples` | `viz` + schemdraw | everything under `examples/` that draws |
+| `design` | casadi, do-mpc, cvxpy, pymoo, SALib | designing a controller against a khimsim plant |
+| `validation` | ~26 packages | other people's solvers, to check against |
+| `all` | all of the above | |
+
+`validation` is heavy on purpose -- it exists to install ANDES, Cantera,
+JSBSim, `fluids`, `ht` and the rest so an example can run them alongside.
+Consider a separate environment for it.
 
 ---
 
@@ -98,10 +115,80 @@ plt.show()
 
 ---
 
-## Running Tests
+## Repository layout
 
-We use `pytest` for unit testing:
+```
+src/khimsim/     40 modules: the engine, then blocks written against it
+test/            1339 tests, grouped by what a failure would tell you
+examples/        60 standalone scripts, by domain
+docs/            sphinx sources; notes/ is the long-form prose
+```
+
+Three indexes, each next to what it describes:
+
+* [`examples/README.md`](examples/README.md) -- what every script does, and
+  what it needs installed.
+* [`test/README.md`](test/README.md) -- how the suite is grouped, and why.
+* [`docs/notes/README.md`](docs/notes/README.md) -- the design notes,
+  starting with a command-by-command walkthrough of `Simulator.run()`.
+  These read on GitHub as they are, and `make html` renders the same files
+  into the docs site alongside the API reference.
+
+[`AI.md`](AI.md) is the orientation for extending the library: the `Block`
+contract, the parameter-adapter convention, feedthrough, and how to write an
+event that terminates.
+
+Every module in `src/khimsim/` carries a docstring saying what it models,
+what it deliberately does **not**, and which library to reach for instead.
+Several record a measured error bound rather than a claim.
+
+---
+
+## Building the Documentation
+
+```bash
+uv sync --inexact --group docs
+uv run --no-sync sphinx-build -b html docs docs/_build/html
+```
+
+Then open `docs/_build/html/index.html`.
+
+Both flags earn their place. `--inexact` keeps a plain sync from
+*uninstalling* whatever extras are already in the environment -- syncing one
+group otherwise prunes everything outside it, which quietly removes the
+whole `validation` extra. `--no-sync` then stops `uv run` doing the same
+prune on its way to the command.
+
+`make html` and `.\make.bat html` do the same thing and are wired to
+`docs` -> `docs/_build`, but both need `sphinx-build` on `PATH`, so activate
+the environment first.
+
+What a build does:
+
+* **`sphinx.ext.apidoc` regenerates `docs/api/`** from `src/khimsim` -- 40
+  module pages, from the docstrings. Neither `docs/api/` nor `docs/_build/`
+  is tracked; the checked-in copy that used to be there had drifted into
+  naming three modules that no longer existed and missing twenty-three that
+  did.
+* **`myst-parser` renders `docs/notes/`** -- the same markdown files that
+  read on the repository become pages of the site, ordered by `index.rst`.
+
+It currently ends with ~207 warnings. They are pre-existing: docstring
+reStructuredText that docutils dislikes, plus ambiguous cross-references
+caused by the lazy-import `__init__` re-exporting every name under two
+paths. The build is not `-W` clean, so do not gate CI on that yet.
+
+---
+
+## Running Tests
 
 ```bash
 uv run pytest
+```
+
+`testpaths` is configured, so that works from anywhere in the repository. One
+group at a time:
+
+```bash
+uv run pytest test/domain
 ```

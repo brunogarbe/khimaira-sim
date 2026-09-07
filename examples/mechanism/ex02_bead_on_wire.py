@@ -39,22 +39,28 @@ import numpy as np
 
 from khimsim import System, Simulator, ConstrainedMechanism
 
-M, GRAV, X0 = 1.0, 9.81, 1.0        # mass, gravity, release abscissa
+M, GRAV, X0 = 1.0, 9.81, 1.0  # mass, gravity, release abscissa
 
 
 def build_bead():
     return ConstrainedMechanism(
         mass=np.diag([M, M]),
         forces=lambda t, q, qd: np.array([0.0, -M * GRAV]),
-        constraint=lambda q: np.array([q[1] - q[0]**2]),     # y - x^2 = 0
+        constraint=lambda q: np.array([q[1] - q[0] ** 2]),  # y - x^2 = 0
         jacobian=lambda q: np.array([[-2.0 * q[0], 1.0]]),
-        q0=[X0, X0**2], qd0=[0.0, 0.0],                       # rest at (x0, x0^2)
-        alpha=20.0, beta=20.0, names=["x", "y"], name="bead")
+        q0=[X0, X0**2],
+        qd0=[0.0, 0.0],  # rest at (x0, x0^2)
+        alpha=20.0,
+        beta=20.0,
+        names=["x", "y"],
+        name="bead",
+    )
 
 
 def create_system_and_simulate(show_plot=False):
     bead = build_bead()
-    sys = System(); sys.add(bead)
+    sys = System()
+    sys.add(bead)
     res = Simulator(sys).run(t_start=0.0, t_final=6.0, dt_max=0.005)
 
     x, y = bead.positions(res)
@@ -83,6 +89,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, x, y, E, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -94,11 +101,15 @@ def _plot(res, x, y, E, show_plot=False):
     ax1.plot(xs, xs**2, "0.7", lw=2, label="wire  y = x^2")
     ax1.plot(x, y, lw=0.8, label="bead path")
     ax1.plot(x[0], y[0], "r.", ms=10, label="start")
-    ax1.set_aspect("equal"); ax1.set_xlabel("x [m]"); ax1.set_ylabel("y [m]")
-    ax1.set_title("bead on a parabolic wire"); ax1.legend(fontsize=8)
+    ax1.set_aspect("equal")
+    ax1.set_xlabel("x [m]")
+    ax1.set_ylabel("y [m]")
+    ax1.set_title("bead on a parabolic wire")
+    ax1.legend(fontsize=8)
 
     ax2.plot(res.t, E - E[0])
-    ax2.set_xlabel("t [s]"); ax2.set_ylabel("energy drift [J]")
+    ax2.set_xlabel("t [s]")
+    ax2.set_ylabel("energy drift [J]")
     ax2.set_title("energy conservation")
 
     if show_plot:

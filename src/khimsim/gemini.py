@@ -1,3 +1,31 @@
+"""
+A second, self-contained simulator, kept as a cross-check.
+
+`SimulatorGemini` integrates a compiled `System` using its own
+fixed-structure Runge-Kutta 4(5) stepper, its own Newton solver for
+algebraic loops, and its own region loop -- sharing nothing with
+`khimsim.core.ScipySolver` but the `System` it is given and the
+`SimulationResult` it returns.
+
+Why keep a second one
+---------------------
+Because a simulator that only ever agrees with itself proves nothing.
+Everything in `core` -- the evaluation order, the loop condensation, the
+scheduler's region boundaries -- is exercised from a completely different
+integration path here, and the two are compared in
+`test/simulator/test_gemini.py`.
+
+`khimsim.simulator_claude` is a third, on the same principle and with its
+own `test_simulator_claude.py`. Three implementations is not
+redundancy: a defect in the shared part shows up as all three agreeing on
+a wrong answer, and a defect in one integrator shows up as disagreement.
+Only the second kind is easy to find, which is what these are for.
+
+It is deliberately simpler than the scipy path: no stiff methods, no
+dense output, no event location, no sparsity. Use `Simulator` for real
+work. Use this when the question is whether `Simulator` is right.
+"""
+
 import numpy as np
 from .core import SimulationResult, Scheduler, StopSimulation
 from ._logging import get_logger

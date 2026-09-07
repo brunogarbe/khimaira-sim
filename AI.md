@@ -8,25 +8,55 @@ This document provides architectural details, conventions, and design patterns o
 
 ```
 khimaira-sim/
-├── src/
-│   └── khimsim/
-│       ├── __init__.py           # Exports all blocks and core simulation classes
-│       ├── core.py               # Main simulation engine (System, Simulator, clocks, etc.)
-│       ├── continuous.py         # Continuous-time blocks (Integrators, PID, StateSpace)
-│       ├── discrete.py           # Discrete-time blocks (ZOH, Delays, filters)
-│       ├── discontinuities.py     # Discontinuous blocks (Relay, Saturation, DeadZone)
-│       ├── math.py               # Math operations (Sum, Gain, Abs)
-│       └── sources.py            # Timed signal generators (Step, Sine, Ramp)
-└── test/
-    ├── test_blocks.py            # Unit tests for all standard blocks
-    └── test_signals.py / test_signals2.py # Signal comparison utility tests
+├── src/khimsim/          40 modules -- see below
+├── test/                 grouped by what a failure tells you; test/README.md
+├── examples/             60 standalone scripts by domain; examples/README.md
+├── docs/                 sphinx sources; api/ is generated, notes/ is prose
+└── references/           papers the models came from (not tracked)
 ```
+
+`src/khimsim/` in four layers. Only the first is the engine; everything
+else is blocks written against it.
+
+**The engine**
+
+| | |
+|---|---|
+| `core.py` | `Block`, `System`, `Simulator`, clocks, `Scheduler`, `SubSystem`, the solvers, events, algebraic-loop condensation. Its module docstring is the map. |
+| `_logging.py` | The subsystem loggers. The only thing `import khimsim` loads eagerly. |
+| `auxiliar.py` | Shared helpers, including `check_signal_similarity`. |
+| `fusion.py`, `symbolic.py` | `System.fuse()` -- sympy substitution down to one expression per state. Needs `khimsim[symbolic]`. |
+| `analysis.py` | `trim`, `linearize`, `lqr`/`lqe`, margins, gramians, `sensitivity`. |
+| `gemini.py`, `simulator_claude.py` | Two independent simulators kept as cross-checks. See `gemini.py`'s docstring for why three implementations is not redundancy. |
+| `distributed.py`, `fmu.py` | Co-simulation, and the FMU bridge (`khimsim[fmu]`). |
+
+**General-purpose blocks**
+
+`continuous.py`, `discrete.py`, `discontinuities.py`, `math.py`,
+`sources.py`, `table.py`, `control.py`.
+
+**Shared physics**
+
+`rotation.py` (one quaternion convention for the whole library),
+`atmosphere.py` (one ISA table), `thermo.py`.
+
+**Domain libraries**
+
+`aerospace.py`, `f16.py`, `f16_hifi.py`, `jsbsim.py`, `astro.py`,
+`avionics.py`, `power.py`, `electrical.py`, `propulsion.py`,
+`hydraulics.py`, `thermal.py`, `process.py`, `structural.py`,
+`mechanics.py`, `manipulator.py`, `robotics.py`, `vehicle.py`,
+`driveline.py`, `comm.py`, `radar.py`.
+
+Every module has a docstring that states what it models, what it does
+*not*, and which library to reach for instead when it does not. Read that
+first -- several record measured error bounds rather than claims.
 
 ---
 
 ## Core Architecture
 
-The simulation engine is implemented in [core.py](file:///d:/Projects/Code/khimaira-sim/src/khimsim/core.py).
+The simulation engine is implemented in [core.py](src/khimsim/core.py).
 
 ### 1. Flexible Method Signatures via `_build_adapter`
 To keep block implementation clean, subclasses of `Block` do not need to accept all simulation parameters. Instead, they specify only the parameters they need in their `derivative`, `output`, and `update` methods. 
@@ -128,10 +158,24 @@ The `Simulator` runs in one of two modes:
 
 ## Testing Guidelines
 
-- Write tests inside the `test/` directory using `pytest`.
-- Use the `get_out(sys, block, idx)` helper to extract the correct global index of a block's output port:
+- Tests live under `test/`, grouped by what a failure would tell you:
+  `core/` (the engine), `blocks/` (general-purpose block libraries),
+  `domain/` (one physical domain each), `simulator/` (the alternate
+  simulators), `fmu/`. `test/README.md` has the table.
+- There is no `conftest.py` and no `__init__.py`; test modules are
+  independent and `--import-mode=importlib` is set in `pyproject.toml`.
+- `uv run pytest` runs everything -- `testpaths` is configured, so it works
+  from anywhere in the repository.
+- Use the `get_out(sys, block, idx)` helper to extract the correct global
+  index of a block's output port:
   ```python
   def get_out(sys, block, idx=0):
       return sys.blocks_spec[block].output_index[idx]
   ```
-- Use `np.interp` to sample continuous variables at exact target times to avoid grid/interpolation mismatches from adaptive ODE steps.
+- Use `np.interp` to sample continuous variables at exact target times, to
+  avoid grid/interpolation mismatches from adaptive ODE steps.
+- Prefer checking against an independent implementation over checking
+  against a recorded value. Where a discrepancy shows up, characterise how
+  it *scales* -- with step size, with a time constant, with `dt` squared --
+  rather than accepting or dismissing it. That is how the two real bugs in
+  `power.py` were found.

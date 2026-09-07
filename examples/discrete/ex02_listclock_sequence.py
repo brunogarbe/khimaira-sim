@@ -1,5 +1,5 @@
 """
-Example 12 -- Scheduled test sequence via ListClock
+Example 02 -- Scheduled test sequence via ListClock
 ===================================================
 
 # THE MODEL

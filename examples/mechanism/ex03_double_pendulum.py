@@ -45,20 +45,20 @@ from khimsim import System, Simulator, ConstrainedMechanism
 
 M1, M2, L1, L2, GRAV = 1.0, 1.0, 1.0, 1.0, 9.81
 T_END = 10.0
-TH1_0, TH2_0 = 2.0, 2.5            # large asymmetric release -> chaotic
+TH1_0, TH2_0 = 2.0, 2.5  # large asymmetric release -> chaotic
 
 
 def _constraint(q):
     x1, y1, x2, y2 = q
-    return np.array([0.5 * (x1**2 + y1**2 - L1**2),
-                     0.5 * ((x2 - x1)**2 + (y2 - y1)**2 - L2**2)])
+    return np.array(
+        [0.5 * (x1**2 + y1**2 - L1**2), 0.5 * ((x2 - x1) ** 2 + (y2 - y1) ** 2 - L2**2)]
+    )
 
 
 def _jacobian(q):
     x1, y1, x2, y2 = q
     dx, dy = x2 - x1, y2 - y1
-    return np.array([[x1,  y1,  0.0, 0.0],
-                     [-dx, -dy, dx,  dy]])
+    return np.array([[x1, y1, 0.0, 0.0], [-dx, -dy, dx, dy]])
 
 
 def build_double(th1=np.pi / 2, th2=np.pi / 2):
@@ -68,31 +68,40 @@ def build_double(th1=np.pi / 2, th2=np.pi / 2):
     return ConstrainedMechanism(
         mass=np.diag([M1, M1, M2, M2]),
         forces=lambda t, q, qd: np.array([0.0, -M1 * GRAV, 0.0, -M2 * GRAV]),
-        constraint=_constraint, jacobian=_jacobian,
-        q0=[x1, y1, x2, y2], qd0=[0.0, 0.0, 0.0, 0.0],
-        alpha=20.0, beta=20.0,
-        names=["x1", "y1", "x2", "y2"], name="double")
+        constraint=_constraint,
+        jacobian=_jacobian,
+        q0=[x1, y1, x2, y2],
+        qd0=[0.0, 0.0, 0.0, 0.0],
+        alpha=20.0,
+        beta=20.0,
+        names=["x1", "y1", "x2", "y2"],
+        name="double",
+    )
 
 
 def _energy(mech, res):
     P, V = mech.positions(res), mech.velocities(res)
     x1, y1, x2, y2 = P
     vx1, vy1, vx2, vy2 = V
-    return (0.5 * M1 * (vx1**2 + vy1**2) + 0.5 * M2 * (vx2**2 + vy2**2)
-            + GRAV * (M1 * y1 + M2 * y2))
+    return (
+        0.5 * M1 * (vx1**2 + vy1**2)
+        + 0.5 * M2 * (vx2**2 + vy2**2)
+        + GRAV * (M1 * y1 + M2 * y2)
+    )
 
 
 def create_system_and_simulate(show_plot=False):
-    mech = build_double(th1=TH1_0, th2=TH2_0)              # chaotic release
-    sys = System(); sys.add(mech)
+    mech = build_double(th1=TH1_0, th2=TH2_0)  # chaotic release
+    sys = System()
+    sys.add(mech)
     res = Simulator(sys).run(0.0, T_END, dt_max=0.005)
 
-    P, V = mech.positions(res), mech.velocities(res)
+    P = mech.positions(res)
     x1, y1, x2, y2 = P
 
     # ---- 1. both constraints hold ------------------------------------------
     r1 = np.max(np.abs(x1**2 + y1**2 - L1**2))
-    r2 = np.max(np.abs((x2 - x1)**2 + (y2 - y1)**2 - L2**2))
+    r2 = np.max(np.abs((x2 - x1) ** 2 + (y2 - y1) ** 2 - L2**2))
     print(f"constraint residuals: link1 {r1:.2e}, link2 {r2:.2e}")
     assert r1 < 1e-3 and r2 < 1e-3
 
@@ -103,7 +112,8 @@ def create_system_and_simulate(show_plot=False):
 
     # ---- 3. sensitive dependence on initial conditions ---------------------
     mech2 = build_double(th1=TH1_0 + 1e-6, th2=TH2_0)
-    sys2 = System(); sys2.add(mech2)
+    sys2 = System()
+    sys2.add(mech2)
     res2 = Simulator(sys2).run(0.0, T_END, dt_max=0.005)
     P2 = mech2.positions(res2)
     x2b = np.interp(res.t, res2.t, P2[2])
@@ -121,6 +131,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, P, tip_sep, E, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -131,15 +142,19 @@ def _plot(res, P, tip_sep, E, show_plot=False):
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(13, 4))
     ax1.plot(x2, y2, lw=0.4)
     ax1.plot([0], [0], "ko")
-    ax1.set_aspect("equal"); ax1.set_xlabel("x [m]"); ax1.set_ylabel("y [m]")
+    ax1.set_aspect("equal")
+    ax1.set_xlabel("x [m]")
+    ax1.set_ylabel("y [m]")
     ax1.set_title("tip trajectory (chaotic)")
 
     ax2.semilogy(res.t, tip_sep + 1e-9)
-    ax2.set_xlabel("t [s]"); ax2.set_ylabel("tip separation")
+    ax2.set_xlabel("t [s]")
+    ax2.set_ylabel("tip separation")
     ax2.set_title("sensitivity to a 1e-6 IC change")
 
     ax3.plot(res.t, E - E[0])
-    ax3.set_xlabel("t [s]"); ax3.set_ylabel("energy drift [J]")
+    ax3.set_xlabel("t [s]")
+    ax3.set_ylabel("energy drift [J]")
     ax3.set_title("energy conserved despite chaos")
 
     if show_plot:

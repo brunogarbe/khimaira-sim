@@ -1,3 +1,35 @@
+"""
+Mobile robots: a wheeled platform and a path tracker.
+
+`DifferentialDrive` is the kinematic two-wheel platform -- the model
+behind most indoor robots and every line-following exercise -- and
+`PurePursuit` is the classical geometric path tracker that steers one
+toward a point a fixed distance ahead on the path.
+
+Kinematic, not dynamic
+----------------------
+`DifferentialDrive` integrates pose from commanded wheel speeds. There is
+no mass, no wheel slip and no motor: a speed command is achieved
+instantly. That is the right model for planning and for path-tracking
+geometry, and the wrong one for anything where traction or motor
+bandwidth matters. For those, drive the wheels with
+`khimsim.electrical.DCMachine` and put the vehicle dynamics in
+`khimsim.vehicle`.
+
+Pure pursuit is geometry, not control
+-------------------------------------
+The tracker has one tuning parameter, the lookahead distance, and its
+behaviour is entirely set by it: short lookahead cuts corners tightly and
+oscillates, long lookahead is smooth and cuts them wide. It has no notion
+of the vehicle's dynamics and no integral action, so a steady crosswind
+or a wheel-speed bias produces a standing offset it will never remove.
+It also assumes the path is ahead: a vehicle that starts behind or
+alongside its path can latch onto the wrong segment.
+
+Manipulators are elsewhere: `khimsim.manipulator` has the articulated
+rigid-body chain, and `khimsim.mechanics` the constrained multibody form.
+"""
+
 import numpy as np
 from .core import Block
 
@@ -86,13 +118,29 @@ class PurePursuit(Block):
     def output(self, u):
         x, y, theta = u[0], u[1], u[2]
 
-        # 1. Find target waypoint on the path
+        # 1. the goal point: the first point at least `lookahead` away
+        #    SEARCHING FORWARD FROM THE NEAREST ONE.
+        #
+        #    Searching the whole path in array order instead is the
+        #    classic way to get this wrong, and it used to be what this
+        #    did: once the robot has driven past a waypoint, that
+        #    waypoint is again further than the lookahead, so it wins the
+        #    scan and the tracker steers backwards. On a straight path
+        #    the robot turned around after the first waypoint and
+        #    circled. The only place the bug was invisible was standing
+        #    at the path start, which is exactly where the test stood.
+        #
+        #    The search stays STATELESS on purpose. Carrying a progress
+        #    index on `self` would be the other standard fix, but this
+        #    block has no declared state and the solver evaluates it at
+        #    trial times it may later reject -- so hidden progress would
+        #    make the output depend on the integrator's step pattern.
         dists = np.linalg.norm(self.path - np.array([x, y]), axis=1)
+        nearest = int(np.argmin(dists))
 
-        # Select target waypoint
-        idx = np.where(dists >= self.lookahead)[0]
+        idx = np.where(dists[nearest:] >= self.lookahead)[0]
         if len(idx) > 0:
-            target = self.path[idx[0]]
+            target = self.path[nearest + idx[0]]
         else:
             target = self.path[-1]
 

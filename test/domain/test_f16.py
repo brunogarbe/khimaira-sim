@@ -1,7 +1,7 @@
 """Tests for the nonlinear 6-DOF F-16 model: trim, straight-and-level flight,
 physically-correct flight modes, and control responses."""
+
 import numpy as np
-import pytest
 
 from khimsim import System, Simulator, Constant, F16
 from khimsim.analysis import linearize
@@ -36,9 +36,9 @@ def test_trim_level_residual():
     # vt_dot, alpha_dot, Q_dot must all vanish at trim
     assert np.max(np.abs(dx[[0, 1, 7]])) < 1e-8
     thtl, el = ctrl[0], ctrl[1]
-    assert 0.0 < thtl < 1.0                      # a sane throttle setting
-    assert -10.0 < el < 10.0                      # a sane elevator setting
-    assert 0.0 < np.degrees(x0[1]) < 10.0         # a few degrees AoA
+    assert 0.0 < thtl < 1.0  # a sane throttle setting
+    assert -10.0 < el < 10.0  # a sane elevator setting
+    assert 0.0 < np.degrees(x0[1]) < 10.0  # a few degrees AoA
 
 
 def test_trim_at_two_conditions():
@@ -61,9 +61,9 @@ def test_straight_and_level_holds():
     alt = res[ac][11]
     spd = res[ac][0]
     beta = res[ac][2]
-    assert np.max(np.abs(alt - alt[0])) < 1.0     # holds altitude (ft)
-    assert np.max(np.abs(spd - spd[0])) < 0.5     # holds speed (ft/s)
-    assert np.max(np.abs(beta)) < 1e-6            # stays coordinated
+    assert np.max(np.abs(alt - alt[0])) < 1.0  # holds altitude (ft)
+    assert np.max(np.abs(spd - spd[0])) < 0.5  # holds speed (ft/s)
+    assert np.max(np.abs(beta)) < 1e-6  # stays coordinated
 
 
 # ==============================================================================
@@ -71,27 +71,32 @@ def test_straight_and_level_holds():
 # ==============================================================================
 def test_flight_modes_are_physical():
     sys, ac, (th, el, ai, ru), x0, ctrl = _trimmed_system()
-    A, B, C, D = linearize(sys, x0=x0, inputs=[(th, 0), (el, 0), (ai, 0), (ru, 0)],
-                           u0=ctrl, outputs=[(ac, i) for i in range(13)])
+    A, B, C, D = linearize(
+        sys,
+        x0=x0,
+        inputs=[(th, 0), (el, 0), (ai, 0), (ru, 0)],
+        u0=ctrl,
+        outputs=[(ac, i) for i in range(13)],
+    )
     eig = np.linalg.eigvals(A)
-    comp = [e for e in eig if e.imag > 1e-4]      # complex pairs (upper half)
+    comp = [e for e in eig if e.imag > 1e-4]  # complex pairs (upper half)
     reals = sorted(e.real for e in eig if abs(e.imag) <= 1e-4)
 
     def find(wmin, wmax):
         cand = [e for e in comp if wmin <= abs(e) <= wmax]
         assert cand, f"no oscillatory mode with wn in [{wmin}, {wmax}]"
-        return max(cand, key=lambda e: abs(e))    # best-damped-freq match
+        return max(cand, key=lambda e: abs(e))  # best-damped-freq match
 
     # short period and dutch roll: ~2-3 rad/s, both stable
     fast = [e for e in comp if 1.5 <= abs(e) <= 4.0]
     assert len(fast) >= 2, "expected short-period and dutch-roll modes"
     for e in fast:
-        assert e.real < 0.0                       # stable
-        assert 0.05 < (-e.real / abs(e)) < 0.9    # sensible damping
+        assert e.real < 0.0  # stable
+        assert 0.05 < (-e.real / abs(e)) < 0.9  # sensible damping
 
     # phugoid: slow, lightly damped
     phug = find(0.03, 0.3)
-    assert phug.real < 0.05                        # not strongly divergent
+    assert phug.real < 0.05  # not strongly divergent
 
     # roll subsidence: a fast stable real pole
     assert min(reals) < -1.0, "no roll-subsidence pole"
@@ -113,26 +118,26 @@ def test_short_period_pitch_oscillation_decays():
     # bounded, and the perturbation decays back toward trim (stable SP)
     assert np.all(np.isfinite(alpha))
     assert abs(alpha[-1] - a_trim) < abs(alpha[0] - a_trim) * 0.4
-    assert np.max(np.abs(alpha - a_trim)) < 6.0 * RAD   # no divergence
+    assert np.max(np.abs(alpha - a_trim)) < 6.0 * RAD  # no divergence
 
 
 def test_aileron_produces_roll():
     sys, ac, (th, el, ai, ru), x0, ctrl = _trimmed_system()
-    ai.value = np.array([5.0])                    # 5 deg aileron
+    ai.value = np.array([5.0])  # 5 deg aileron
     res = Simulator(sys).run(0.0, 3.0, dt_max=0.02)
-    phi = res[ac][3]                              # roll angle
-    P = res[ac][6]                                # roll rate
-    assert abs(phi[-1]) > 5.0 * RAD               # the aircraft rolled
-    assert np.max(np.abs(P)) > 0.1                # a real roll rate developed
+    phi = res[ac][3]  # roll angle
+    P = res[ac][6]  # roll rate
+    assert abs(phi[-1]) > 5.0 * RAD  # the aircraft rolled
+    assert np.max(np.abs(P)) > 0.1  # a real roll rate developed
 
 
 def test_thrust_speeds_up():
     # full throttle from a level trim must accelerate the aircraft
     sys, ac, (th, el, ai, ru), x0, ctrl = _trimmed_system()
-    th.value = np.array([1.0])                    # max throttle
+    th.value = np.array([1.0])  # max throttle
     res = Simulator(sys).run(0.0, 10.0, dt_max=0.05)
     spd = res[ac][0]
-    assert spd[-1] > spd[0] + 20.0                # gained airspeed
+    assert spd[-1] > spd[0] + 20.0  # gained airspeed
 
 
 # ==============================================================================

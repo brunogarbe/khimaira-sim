@@ -1,5 +1,5 @@
 """
-Example 21 -- Auto-discovery of blocks and the System context manager
+Example 06 -- Auto-discovery of blocks and the System context manager
 =====================================================================
 
 # THE MODEL

@@ -40,7 +40,7 @@ import numpy as np
 from khimsim import System, Simulator, Constant, F16
 from khimsim.analysis import linearize
 
-VT, ALT = 500.0, 10000.0        # ft/s, ft
+VT, ALT = 500.0, 10000.0  # ft/s, ft
 
 
 def build_trimmed():
@@ -63,23 +63,32 @@ def create_system_and_simulate(show_plot=False):
 
     # ---- 1. trim -----------------------------------------------------------
     dx = ac.derivative(0.0, x0, ctrl)
-    print(f"trim @ {VT:.0f} ft/s, {ALT:.0f} ft:  alpha={np.degrees(x0[1]):.2f} deg, "
-          f"elevator={ctrl[1]:.2f} deg, throttle={ctrl[0]*100:.1f}%")
-    print(f"trim residual |[vt,alpha,Q]dot| = {np.max(np.abs(dx[[0,1,7]])):.2e}")
+    print(
+        f"trim @ {VT:.0f} ft/s, {ALT:.0f} ft:  alpha={np.degrees(x0[1]):.2f} deg, "
+        f"elevator={ctrl[1]:.2f} deg, throttle={ctrl[0] * 100:.1f}%"
+    )
+    print(f"trim residual |[vt,alpha,Q]dot| = {np.max(np.abs(dx[[0, 1, 7]])):.2e}")
     assert np.max(np.abs(dx[[0, 1, 7]])) < 1e-8
 
     # ---- 2. straight-and-level flight --------------------------------------
     res = Simulator(sys).run(0.0, 60.0, dt_max=0.05)
     alt, spd = res[ac][11], res[ac][0]
-    print(f"over 60 s: altitude drift {np.max(np.abs(alt-alt[0])):.2f} ft, "
-          f"speed drift {np.max(np.abs(spd-spd[0])):.3f} ft/s")
+    print(
+        f"over 60 s: altitude drift {np.max(np.abs(alt - alt[0])):.2f} ft, "
+        f"speed drift {np.max(np.abs(spd - spd[0])):.3f} ft/s"
+    )
     assert np.max(np.abs(alt - alt[0])) < 1.0
     assert np.max(np.abs(spd - spd[0])) < 0.5
 
     # ---- 3. linearize and read the flight modes ----------------------------
     th, el, ai, ru = srcs
-    A, B, C, D = linearize(sys, x0=x0, inputs=[(th, 0), (el, 0), (ai, 0), (ru, 0)],
-                           u0=ctrl, outputs=[(ac, i) for i in range(13)])
+    A, B, C, D = linearize(
+        sys,
+        x0=x0,
+        inputs=[(th, 0), (el, 0), (ai, 0), (ru, 0)],
+        u0=ctrl,
+        outputs=[(ac, i) for i in range(13)],
+    )
     eig = np.linalg.eigvals(A)
     print("\nflight modes:")
     for e in sorted((e for e in eig if e.imag > 1e-4), key=lambda z: -abs(z)):
@@ -99,6 +108,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, ac, eig, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -107,18 +117,24 @@ def _plot(res, ac, eig, show_plot=False):
 
     t = res.t
     fig, axs = plt.subplots(2, 2, figsize=(11, 7))
-    axs[0, 0].plot(t, res[ac][0]); axs[0, 0].set_ylabel("Vt [ft/s]")
+    axs[0, 0].plot(t, res[ac][0])
+    axs[0, 0].set_ylabel("Vt [ft/s]")
     axs[0, 0].set_title("airspeed")
-    axs[0, 1].plot(t, res[ac][11]); axs[0, 1].set_ylabel("h [ft]")
+    axs[0, 1].plot(t, res[ac][11])
+    axs[0, 1].set_ylabel("h [ft]")
     axs[0, 1].set_title("altitude")
     axs[1, 0].plot(t, np.degrees(res[ac][1]), label="alpha")
     axs[1, 0].plot(t, np.degrees(res[ac][4]), label="theta")
-    axs[1, 0].set_xlabel("t [s]"); axs[1, 0].set_ylabel("deg")
-    axs[1, 0].set_title("angles"); axs[1, 0].legend(fontsize=8)
+    axs[1, 0].set_xlabel("t [s]")
+    axs[1, 0].set_ylabel("deg")
+    axs[1, 0].set_title("angles")
+    axs[1, 0].legend(fontsize=8)
     ax = axs[1, 1]
-    ax.axhline(0, color="0.8", lw=0.8); ax.axvline(0, color="0.8", lw=0.8)
+    ax.axhline(0, color="0.8", lw=0.8)
+    ax.axvline(0, color="0.8", lw=0.8)
     ax.plot(eig.real, eig.imag, "x", ms=8)
-    ax.set_xlabel("Re"); ax.set_ylabel("Im")
+    ax.set_xlabel("Re")
+    ax.set_ylabel("Im")
     ax.set_title("flight modes (eigenvalues of A)")
     fig.suptitle("F-16 straight-and-level trim + linearized modes")
 

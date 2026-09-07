@@ -1,5 +1,5 @@
 """
-Example 19 -- SubSystem: reusable composite blocks
+Example 04 -- SubSystem: reusable composite blocks
 ==================================================
 
 # THE MODEL

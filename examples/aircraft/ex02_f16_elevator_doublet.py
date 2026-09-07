@@ -37,7 +37,7 @@ import numpy as np
 from khimsim import System, Simulator, Constant, ListClock, F16
 
 VT, ALT = 500.0, 10000.0
-DOUBLET_DEG = 3.0               # elevator pulse amplitude
+DOUBLET_DEG = 3.0  # elevator pulse amplitude
 T_ON, T_MID, T_OFF = 1.0, 1.5, 2.0
 
 
@@ -59,8 +59,9 @@ def build():
     # schedule the elevator doublet with exact edges
     def set_el(v):
         return lambda t: setattr(el, "value", np.array([v], dtype=float))
+
     seq = ListClock(name="doublet")
-    seq.at(T_ON,  set_el(el_trim + DOUBLET_DEG))
+    seq.at(T_ON, set_el(el_trim + DOUBLET_DEG))
     seq.at(T_MID, set_el(el_trim - DOUBLET_DEG))
     seq.at(T_OFF, set_el(el_trim))
     sys.add_clock(seq)
@@ -85,7 +86,9 @@ def create_system_and_simulate(show_plot=False):
 
     # ---- 2. it settles back toward trim afterwards (stable short period) ----
     after = t >= 6.0
-    print(f"alpha residual after settling = {np.degrees(np.max(np.abs(alpha[after]-a_trim))):.3f} deg")
+    print(
+        f"alpha residual after settling = {np.degrees(np.max(np.abs(alpha[after] - a_trim))):.3f} deg"
+    )
     assert np.max(np.abs(alpha[after] - a_trim)) < np.radians(0.5)
     assert np.max(np.abs(Q[after])) < np.radians(1.0)
 
@@ -105,6 +108,7 @@ def create_system_and_simulate(show_plot=False):
 def _plot(res, ac, show_plot=False):
     try:
         import matplotlib
+
         if not show_plot:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -116,14 +120,20 @@ def _plot(res, ac, show_plot=False):
     for tt in (T_ON, T_MID, T_OFF):
         for ax in axs.ravel():
             ax.axvline(tt, color="0.85", lw=0.8, zorder=0)
-    axs[0, 0].plot(t, np.degrees(res[ac][1])); axs[0, 0].set_ylabel("alpha [deg]")
+    axs[0, 0].plot(t, np.degrees(res[ac][1]))
+    axs[0, 0].set_ylabel("alpha [deg]")
     axs[0, 0].set_title("angle of attack")
-    axs[0, 1].plot(t, np.degrees(res[ac][7])); axs[0, 1].set_ylabel("Q [deg/s]")
+    axs[0, 1].plot(t, np.degrees(res[ac][7]))
+    axs[0, 1].set_ylabel("Q [deg/s]")
     axs[0, 1].set_title("pitch rate")
-    axs[1, 0].plot(t, np.degrees(res[ac][4])); axs[1, 0].set_ylabel("theta [deg]")
-    axs[1, 0].set_xlabel("t [s]"); axs[1, 0].set_title("pitch attitude")
-    axs[1, 1].plot(t, res[ac][11]); axs[1, 1].set_ylabel("h [ft]")
-    axs[1, 1].set_xlabel("t [s]"); axs[1, 1].set_title("altitude")
+    axs[1, 0].plot(t, np.degrees(res[ac][4]))
+    axs[1, 0].set_ylabel("theta [deg]")
+    axs[1, 0].set_xlabel("t [s]")
+    axs[1, 0].set_title("pitch attitude")
+    axs[1, 1].plot(t, res[ac][11])
+    axs[1, 1].set_ylabel("h [ft]")
+    axs[1, 1].set_xlabel("t [s]")
+    axs[1, 1].set_title("altitude")
     fig.suptitle("F-16 elevator doublet (short-period response)")
 
     if show_plot:

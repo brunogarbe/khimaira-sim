@@ -1,28 +1,225 @@
 [project]
 name = "khimsim"
 version = "0.1.0"
-description = "Add your description here"
+description = "Hybrid dynamical system (block diagram) simulation: continuous ODEs, multi-rate discrete clocks, zero-crossing events and algebraic loops in one model"
 readme = "README.md"
 requires-python = ">=3.13"
+authors = [{ name = "Bruno Garbe", email = "brunogarbe@gmail.com" }]
+keywords = [
+    "simulation",
+    "block-diagram",
+    "hybrid-systems",
+    "dynamical-systems",
+    "ode",
+    "control-systems",
+]
+# Both COPYING (GPL-3.0) and COPYING.LESSER (LGPL-3.0) are shipped, which
+# is the standard LGPL pair. The `license` SPDX expression is deliberately
+# not set here: the README badge says GPL v3 and the two files say LGPL,
+# and that is a decision to make rather than a field to guess.
+license-files = ["COPYING", "COPYING.LESSER"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Typing :: Typed",
+]
+
+# The engine itself: a graph, arrays, and an integrator. Nothing here is
+# optional -- every other library in this file is something an *example*
+# reaches for, and `import khimsim` must not pay for any of it.
 dependencies = [
-    "control>=0.10.2",
-    "jax>=0.10.2",
-    "matplotlib>=3.11.0",
     "networkx>=3.6.1",
     "numpy>=2.5.1",
     "scipy>=1.18.0",
-    "sortedcontainers>=2.4.0",
-    "sphinx>=9.1.0",
-    "svgwrite>=1.4.3",
 ]
 
+[project.urls]
+Homepage = "https://github.com/brunogarbe/khimaira-sim"
+Repository = "https://github.com/brunogarbe/khimaira-sim"
+Issues = "https://github.com/brunogarbe/khimaira-sim/issues"
+
+# ==============================================================================
+# Optional dependencies
+# ==============================================================================
+# Three kinds, and the distinction is worth keeping:
+#
+#   capability  -- the library itself grows a feature when it is present
+#                  (`symbolic`, `fmu`). Guarded by a lazy import that
+#                  raises with the install command.
+#   examples    -- what the scripts under examples/ draw and measure with.
+#   validation  -- an independent implementation to check khimsim against.
+#                  The test suite already works this way; these let an
+#                  example do the same against a whole other package.
+#
+# Everything listed has been checked to install on the interpreters this
+# project supports (>=3.13). Some obvious candidates are deliberately
+# absent -- see the note at the bottom of this file.
 [project.optional-dependencies]
-fmu = [
-    "fmpy>=0.3.20",
-]
+
+# ---- capabilities ------------------------------------------------------
 symbolic = [
     "sympy>=1.14.0",
 ]
+fmu = [
+    "fmpy>=0.3.20",
+]
+
+# ---- getting results out ------------------------------------------------
+# `SimulationResult` ships to_pandas / to_xarray / to_excel, each behind a
+# lazy import that raises with the install line. They were untested in a
+# clean environment until this extra existed, because nothing declared
+# what they need.
+export = [
+    "pandas>=3.0.5",
+    "xarray>=2026.7.0",
+    "openpyxl>=3.1.5",
+]
+
+# ---- drawing -----------------------------------------------------------
+# matplotlib was a hard dependency and is not one: `SimulationResult.plot()`
+# imports it inside the method and raises with the install line if it is
+# missing, which is the whole point of doing it that way.
+viz = [
+    "matplotlib>=3.11.0",
+    "plotly>=7.0.0",
+    # deformed shapes, fields on meshes, 3D trajectories: `warp_by_vector`
+    # is what turns a structural mode into something you can look at
+    "pyvista>=0.48.4",
+]
+
+# ---- what the shipped examples need ------------------------------------
+examples = [
+    "khimsim[viz]",
+    # circuit and one-line schematics next to the netlist that produced them
+    "schemdraw>=0.23",
+]
+
+# ---- designing something and testing it against a khimsim model --------
+design = [
+    "casadi>=3.8.0",
+    "do-mpc>=5.1.2",
+    "cvxpy>=1.9.2",
+    "pymoo>=0.6.2",
+    # Sobol / Morris sensitivity over a simulation run
+    "SALib>=1.5.2",
+]
+
+# ---- independent implementations to check against ----------------------
+# Heavy on purpose: this extra exists to install other people's solvers.
+# Install it in a separate environment if that matters.
+validation = [
+    # analysis.py -- Hinf, balanced truncation, pole placement
+    "control>=0.10.2",
+    "slycot>=0.7.0",
+    # aerospace / jsbsim / atmosphere
+    "aerosandbox>=4.2.10",
+    "ambiance>=1.3.1",
+    "jsbsim>=1.3.1",
+    "pymap3d>=3.2.0",
+    "pytransform3d>=3.16.0",
+    # astro
+    "astropy>=8.0.1",
+    "skyfield>=1.55",
+    "sgp4>=2.27",
+    "spiceypy>=8.2.0",
+    # power -- the same model class as khimsim.power, down to the
+    # GENROU / IEEET1 / TGOV1 lineage
+    "andes>=2.0.0",
+    # electrical
+    "lcapy>=1.26",
+    # propulsion / thermo / process -- cantera has the dissociation that
+    # khimsim.propulsion.Burner deliberately does not model
+    "cantera>=3.2.0",
+    "thermo>=0.6.1",
+    "chemicals>=1.5.2",
+    # hydraulics / thermal -- correlations to feed Orifice and Line
+    # rather than duplicating them
+    "fluids>=1.3.1",
+    "ht>=1.2.0",
+    # structural
+    "PyNiteFEA>=3.0.0",
+    "sdynpy>=0.23.0",
+    # robotics / manipulator
+    "roboticstoolbox-python>=1.4.2",
+    "spatialmath-python>=1.1.17",
+    # radar -- consumes detections, so khimsim feeds it and it tracks
+    "stonesoup>=1.9.1",
+    # driveline / vehicle
+    "commonroad-vehicle-models>=3.0.2",
+]
+
+all = [
+    "khimsim[symbolic,fmu,export,viz,examples,design,validation]",
+]
+
+# Deliberately NOT listed, so nobody re-adds them and loses an afternoon:
+#
+#   CoolProp     no Windows wheel past cp312 and no abi3 wheel, so it
+#                cannot install on >=3.13. It is the best reference for
+#                khimsim.thermo; `thermo` + `chemicals` are the fallback.
+#   fastsim      declares <3.13.
+#   pin, pykep,  ship cp313 wheels but no Windows wheels at all.
+#   pybullet
+#   sfepy        source-only and compiles; scikit-fem is the pure-Python
+#                alternative if a real FEM comparison is wanted.
+#   PySpice      frozen at 2021 and needs a separate ngspice install.
+#   poliastro    unmaintained since 2022; its `hapsira` fork since 2023.
+#   pint         evaluated for port units and rejected on the evidence.
+#                Against this library's actual vocabulary it parses 'pu'
+#                as picounified_atomic_mass_unit, 'lbs' as a mass where
+#                every use here is force, and 'R' as the molar gas
+#                constant rather than degrees Rankine -- confident
+#                nonsense rather than a failure. It would also erase the
+#                rpm / rad-per-second distinction, which the exact string
+#                comparison in Connection.__post_init__ correctly catches.
+#                test/core/test_port_units.py keeps that vocabulary closed
+#                instead; the reasoning is written out there.
+#   pandapower   caps numpy<2.5 (3.5.4) or scipy<1.17 (<=3.5.3), so it
+#   pandapipes   cannot coexist with this project's own floors -- checked,
+#                not guessed. Worth a separate environment anyway: it is
+#                where the IEEE 9/14/30/118-bus cases come from, and
+#                pandapipes is the pipe-network solver for hydraulics.
+#
+# And three names that resolve to something else entirely on PyPI:
+#   `PyNite` is a Fortnite API client (want PyNiteFEA)
+#   `SIPPY` is a SIP telephony stack (want sippy-unipi)
+#   `pinocchio` is a nose test plugin (want pin)
+
+[tool.uv]
+# `requests` arrives transitively with the validation extra, and the
+# newest charset-normalizer it accepts is yanked. Pinning it away keeps
+# a yanked release out of the committed lock.
+constraint-dependencies = ["charset-normalizer!=3.4.8"]
+
+# ==============================================================================
+# Tooling
+# ==============================================================================
+[tool.pytest.ini_options]
+testpaths = ["test"]
+# The suite is grouped by what a failure would tell you -- see test/README.md.
+# `importmode=importlib` keeps the directories free of __init__.py while
+# still allowing the same test file name in two of them.
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 88
+extend-exclude = ["docs/_build"]
+
+# `mypy` was in the dev group with nothing to check -- a bare `mypy` run
+# found no files and exited clean, which reads like a pass. It now checks
+# the package, and the package ships `py.typed`, so this matters.
+#
+# BASELINE: 48 errors in 7 files as of this configuration, mostly
+# `var-annotated` in core.py and sources.py plus a handful of implicit
+# Optionals in analysis.py. They are pre-existing and real. Nothing is
+# silenced to make the run look clean -- fix them, do not add ignores.
+[tool.mypy]
+python_version = "3.13"
+files = ["src/khimsim"]
+ignore_missing_imports = true
 
 [build-system]
 requires = ["uv_build>=0.11.6,<0.12.0"]
@@ -38,4 +235,23 @@ dev = [
     # the JSBSim importer is cross-validated against the real thing, and
     # the aircraft it ships are the test fixtures
     "jsbsim>=1.3.1",
+    # test_system_plot.py drives SimulationResult.plot() on the Agg
+    # backend, so the one optional-at-runtime import is exercised
+    "matplotlib>=3.11.0",
+    # and these four cover the rest of the result-export surface, which
+    # skipped silently for as long as nothing declared them
+    "pandas>=3.0.5",
+    "xarray>=2026.7.0",
+    "openpyxl>=3.1.5",
+    "plotly>=7.0.0",
+]
+docs = [
+    "sphinx>=9.1.0",
+    # the design notes under docs/notes/ are markdown, so that they read on
+    # the repository itself. myst-parser is what lets the same files also
+    # become pages of the HTML site instead of a second, separate place to
+    # look.
+    # >=5 because Sphinx 9 is the floor above and myst-parser 4.x caps at
+    # sphinx<9.
+    "myst-parser>=5.1.0",
 ]

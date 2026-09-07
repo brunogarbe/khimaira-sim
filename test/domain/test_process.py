@@ -222,6 +222,44 @@ def test_the_reaction_releases_heat_in_proportion_to_the_rate():
     assert heat == pytest.approx(5e4 * rate * 0.2)
 
 
+def test_the_adiabatic_temperature_rise_is_physical():
+    """The test the other reactor tests cannot be.
+
+    Every other check here recomputes the block's own expression and
+    compares it with the block -- which passes whatever the constants
+    are. This one checks a MAGNITUDE against the outside world:
+
+        dT_adiabatic = dH * Caf / (rho * cp)
+
+    is what the contents would heat up by with the cooling off and the
+    feed fully converted, and for a real exothermic reaction that is tens
+    to hundreds of kelvin. The default was once 1000x too small -- a
+    J/mol literature value in a J/kmol slot -- and gave 0.2 K, which no
+    formula-versus-formula test could see.
+    """
+    reactor = Reactor()
+    feed_concentration = 1.0  # kmol/m^3
+    heat_capacity = reactor.density * reactor.specific_heat  # J/(m^3 K)
+    adiabatic_rise = reactor.heat_of_reaction * feed_concentration / heat_capacity
+
+    assert 20.0 < adiabatic_rise < 2000.0, (
+        f"adiabatic temperature rise is {adiabatic_rise:.3g} K for a 1 kmol/m^3 "
+        f"feed, which is not an exothermic reaction. heat_of_reaction is "
+        f"J/kmol, so a J/mol value is 1000x too small."
+    )
+
+    # and the same statement seen through the block's own watt output
+    rate = reactor.rate_constant(350.0) * 0.5
+    _, _, _, _, heat = reactor.output(
+        0.0, np.array([0.5, 350.0]), np.array([0.1, feed_concentration, 350.0, 300.0])
+    )
+    assert heat == pytest.approx(reactor.heat_of_reaction * rate * reactor.volume)
+    assert heat > 1.0e3, (
+        f"a {reactor.volume * 1000:.0f} litre exothermic reactor releasing "
+        f"{heat:.1f} W is a light bulb, not a reaction"
+    )
+
+
 def test_reactor_volume_is_checked():
     with pytest.raises(ValueError, match="volume"):
         Reactor(volume=0.0)

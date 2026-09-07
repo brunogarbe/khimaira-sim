@@ -2,7 +2,6 @@ import numpy as np
 from khimsim.auxiliar import check_signal_similarity
 
 
-
 def signals_are_similar(t1, y1, t2, y2, rtol=1e-5, atol=1e-8):
     """
     Compares two time-series signals to determine if they are similar within a tolerance.
@@ -41,8 +40,6 @@ def signals_are_similar(t1, y1, t2, y2, rtol=1e-5, atol=1e-8):
     # 4. Compare the arrays using numpy's built-in floating point comparison
     # Equation used by allclose: absolute(a - b) <= (atol + rtol * absolute(b))
     return bool(np.allclose(y1_common, y2_interp, rtol=rtol, atol=atol))
-
-
 
 
 def test_oscillator_simulation():

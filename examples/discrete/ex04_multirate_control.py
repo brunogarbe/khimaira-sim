@@ -1,5 +1,5 @@
 """
-Example 13 -- Multi-rate digital control: fast inner loop, slow outer loop
+Example 04 -- Multi-rate digital control: fast inner loop, slow outer loop
 ==========================================================================
 
 # THE MODEL

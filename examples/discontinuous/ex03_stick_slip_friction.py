@@ -1,5 +1,5 @@
 """
-Example 16 -- Stick-slip friction (mass on a moving belt)
+Example 03 -- Stick-slip friction (mass on a moving belt)
 =========================================================
 
 # THE MODEL

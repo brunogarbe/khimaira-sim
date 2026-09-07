@@ -1,5 +1,5 @@
 """
-Example 22 -- Mathematical expressions in wires
+Example 07 -- Mathematical expressions in wires
 ===============================================
 
 # THE MODEL

@@ -1,3 +1,34 @@
+"""
+Radar: a waveform source and the link budget it flies through.
+
+`ChirpGenerator` produces a pulsed linear-FM waveform and `FreeSpaceLoss`
+attenuates it, one-way (Friis) or two-way (the radar range equation).
+Between them they are a link budget written as a diagram, which is what
+they are for -- power at the receiver against range, aperture and cross
+section.
+
+What this is not
+----------------
+It is not a signal-processing chain. The chirp is generated at the
+INSTANTANEOUS carrier frequency, so representing a 1 GHz carrier honestly
+means the solver resolving 1 GHz, and a run of any useful length is
+impossible. That is a real limit, not a tuning problem: pulsed radar is
+normally simulated at complex baseband, with the carrier removed
+analytically, and nothing here does that.
+
+Use these blocks with a low nominal `fc` to study timing, duty cycle and
+the range equation, which is where a time-domain diagram earns its place.
+For detection, matched filtering, ambiguity functions or tracking, the
+signal belongs in a dedicated package -- `scikit-dsp-comm` or `sdr` for
+the waveform side, and Dstl's `stonesoup` for tracking, which consumes
+detections and is the natural downstream of a khimsim sensor model.
+
+The two-way form of `FreeSpaceLoss` folds gain, wavelength and radar
+cross section into the standard `Pr = Pt G^2 lambda^2 sigma /
+((4 pi)^3 R^4)`; the one-way form is Friis. Both are free space only --
+no atmospheric absorption, no multipath, no ground clutter.
+"""
+
 import numpy as np
 from .core import Block
 

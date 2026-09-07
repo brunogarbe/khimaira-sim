@@ -1,3 +1,38 @@
+"""
+Discontinuous blocks, and what a solver does when it meets one.
+
+A saturation, a dead zone, a relay, a friction reversal: models a
+diagram cannot do without, and all of them break the one assumption an
+adaptive integrator is built on. `solve_ivp` estimates its error by
+comparing two approximations of a smooth Taylor series. Across a kink or
+a jump neither is right, the estimate explodes, the step is rejected and
+halved, and the process repeats until the step is small enough that the
+discontinuity is inside the round-off. The run finishes and the answer is
+usually fine; it just cost fifty times what it should, and the crossing
+instant is only located to the solver's tolerance.
+
+Three remedies, in descending order of how well they work:
+
+1. **An event.** Tell the solver where the switch is and it stops
+   exactly there, restarts cleanly on the other side, and keeps its
+   order throughout. `PWM`, `Relay` and `CoulombAndViscousFriction` all
+   do this, and their docstrings are worth reading before writing a
+   fourth -- the naive `event = u[0]` re-triggers forever at the root,
+   and each of them shows a different way out.
+
+2. **Smooth it.** `tanh(u/eps)` instead of `sign(u)`, a regularised
+   square root instead of a bare one. Cheap, and it changes the model:
+   `khimsim.hydraulics.orifice_flow` is the honest version, where the
+   smoothing parameter is a documented argument rather than a fudge.
+
+3. **Leave it, and cap `dt_max`.** Sometimes right for a saturation that
+   is rarely active, and always right to measure before assuming.
+
+The blocks here that carry an event say so. `Saturation` and `DeadZone`
+do not: they are continuous, only their slopes jump, and that is usually
+survivable.
+"""
+
 import numpy as np
 from .core import Block, PeriodicClock
 
@@ -154,8 +189,24 @@ class Relay(Block):
 
 
 class Saturation(Block):
-    """
-    Saturation block. Clamps the input to lower and upper limits.
+    """Clamps the input to `[limit_min, limit_max]`.
+
+    An actuator that cannot be commanded past its stops, a signal that a
+    sensor cannot report beyond, a rate that a valve cannot exceed.
+
+    Continuous, with a slope that jumps from 1 to 0 at each limit. That
+    is the mild end of the discontinuity spectrum -- the value does not
+    jump, only its derivative -- so no event is registered here and an
+    adaptive solver will usually cross it at modest extra cost.
+
+    **What it does not do is anti-windup.** Saturating the OUTPUT of a
+    controller leaves that controller's integrator free to keep
+    integrating against a limit it cannot see, so on reversal nothing
+    happens until the accumulated state unwinds. If the block upstream
+    integrates, clamp the state as well -- `continuous.IntegratorLimited`
+    is exactly that -- or feed the saturation error back.
+
+    Scalar in, scalar out. Stateless, with direct feedthrough.
     """
 
     def __init__(self, limit_min=-0.5, limit_max=0.5, name=None):
@@ -174,8 +225,25 @@ class Saturation(Block):
 
 
 class DeadZone(Block):
-    """
-    Dead Zone block. Output is zero when input is within limits.
+    """Zero inside `[limit_min, limit_max]`, and offset outside it.
+
+    Above the upper limit the output is `u - limit_max`; below the lower,
+    `u - limit_min`. So the response is shifted rather than merely
+    gated: the output is continuous through both edges, starting from
+    zero, which is what makes this a backlash or a valve overlap rather
+    than a threshold detector. A block that passed `u` unchanged outside
+    the band would jump by `limit_max` at the edge.
+
+    Common uses: mechanical backlash, spool overlap in a hydraulic
+    valve, a sensor threshold, a controller deliberately made
+    insensitive near its setpoint.
+
+    Continuous with a slope that jumps between 0 and 1 at each edge. No
+    event is registered. A system that sits near an edge and dithers
+    across it will cost the solver more than one that passes straight
+    through.
+
+    Scalar in, scalar out. Stateless, with direct feedthrough.
     """
 
     def __init__(self, limit_min=-0.5, limit_max=0.5, name=None):

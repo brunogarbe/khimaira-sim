@@ -1,21 +1,37 @@
-# Python-generated files
+# ---- Python -----------------------------------------------------------
 __pycache__/
 *.py[oc]
-build/
 dist/
 wheels/
 *.egg-info
 
-# Virtual environments
+# ---- environments and tool caches -------------------------------------
 .venv
 .claude
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# ---- documentation ----------------------------------------------------
+# The sources (conf.py, index.rst, notes/) ARE tracked. Only the build
+# output and the api/ pages sphinx.ext.apidoc regenerates from the
+# package on every build are not -- checking those in is what let the
+# old docs/api/ drift into naming modules that no longer existed.
+docs/_build/
+docs/api/
+# a printed copy of notes/01, kept locally; the markdown is the source
+docs/notes/*.pdf
+
+# ---- local scratch ----------------------------------------------------
 alpha
 old
+# personal PDF library of papers and white papers the models came from
 references
-Makefile
-docs/
-make.bat
-./source/
+
+# ---- what running the examples leaves behind --------------------------
+# Every example rewrites its own figures, so none of them are committed.
 examples/**/*.png
-*.svg
-*.pdf
+examples/**/*.html
+examples/**/*.svg
+# examples/data/ex02_block_diagram_svg.py writes this into the CWD
+/block_diagram.svg
