@@ -315,6 +315,42 @@ def _build_adapter(fn):
     return wrapper
 
 
+def _fused_recorder(system, fused):
+    """The callable that turns (t, x) into the global output vector.
+
+    `fused.output` when the diagram has been fused and nothing is
+    overriding an output port, otherwise the ordinary per-block pass.
+
+    `fuse()` refuses clock handlers, event handlers and mass matrices,
+    so a fused system's equations cannot change during a run except at a
+    tick -- and a clocked block's output is carried as a held parameter
+    that `_held_refresher` rebinds there, so the two agree by
+    construction. `FusedSystem.verify()` is the check that they do. An
+    output override is the exception: `analysis.trim` and `linearize`
+    pin a port on the SYSTEM, and the fused expressions know nothing
+    about it, so those fall back.
+    """
+    if fused is None or getattr(system, "_output_override", None):
+        return system.output
+    log_sim.debug("recording through the fused output expressions")
+    return fused.output
+
+
+def _held_refresher(fused):
+    """The callable that rebinds a fused system's held parameters, or None.
+
+    `fuse()` cuts the diagram at the clocked blocks and compiles their
+    outputs in as free parameters (see `khimsim.fusion`). Those are
+    constants inside a region and change only at a tick, so the engine
+    re-reads them once per region boundary -- after `update_blocks`, so
+    they carry the sample that tick just took.
+    """
+    if fused is None or not getattr(fused, "n_held", 0):
+        return None
+    log_sim.debug("rebinding %d held parameter(s) per region", fused.n_held)
+    return fused.refresh_held
+
+
 def _declares(adapter, param):
     """True when an adapted block method takes `param`.
 
@@ -1807,6 +1843,9 @@ class System:
         # {block: {port: value}} forced output values, used by
         # analysis.trim/linearize to inject free inputs (None = off)
         self._output_override = None
+        self._n_output_passes = 0
+        self._n_algebraic_solves = 0
+        self._n_algebraic_nfev = 0
         # block -> BlockData, filled by compile() (fast update lookups)
         self._data_of = {}
         # the SimulationResult of the most recent Simulator.run() on
@@ -2334,7 +2373,12 @@ class System:
         global output vector. Plain blocks are evaluated directly;
         AlgebraicGroups (loops) are resolved as one simultaneous
         system via self.algebraic_solver."""
+        # one integer increment, on the hot path, so a run can say how
+        # much of its cost was the diagram rather than the integrator
+        self._n_output_passes += 1
         out = np.zeros(self.total_num_outputs)
+        # hoisted: the override map is empty on every ordinary run, and
+        # checking it per block cost a method call per block per pass
         for step in self.eval_plan:
             if isinstance(step, AlgebraicGroup):
                 self._solve_group(step, t, x, out)
@@ -2379,7 +2423,9 @@ class System:
             return out[idx] - y
 
         y0 = group.last_y if group.last_y is not None else out[idx].copy()
-        y_sol = np.asarray(self.algebraic_solver.solve(residual, y0))
+        self._n_algebraic_solves += 1
+        counted = self._counting_residual(residual)
+        y_sol = np.asarray(self.algebraic_solver.solve(counted, y0))
         residual(y_sol)  # leave `out` at the converged values
         group.last_y = y_sol.copy()
 
@@ -2486,9 +2532,14 @@ class System:
         Jacobian instead of a finite-differenced one. The result is
         remembered on the system: `Simulator` uses it from then on.
 
+        A clocked block is not written down but HELD: it becomes the cut
+        between regions, and its output enters the fused expressions as
+        a parameter the engine rebinds at each tick (see
+        `khimsim.fusion`).
+
         Raises `FusionError`, naming the block or the feature, when the
-        diagram cannot be written down -- an algebraic loop, a clock, an
-        event, a table lookup.
+        diagram cannot be written down -- a nonlinear algebraic loop, an
+        event, a tick handler, a table lookup.
         """
         from .fusion import fuse
 
@@ -2543,8 +2594,10 @@ class System:
 
         n = self.total_num_states
         if n == 0:
-            return csr_matrix((0, 0), dtype=bool) if sparse else np.zeros(
-                (0, 0), dtype=bool
+            return (
+                csr_matrix((0, 0), dtype=bool)
+                if sparse
+                else np.zeros((0, 0), dtype=bool)
             )
 
         # dep[o] -- the states global output channel o can depend on, as
@@ -2656,9 +2709,7 @@ class System:
             cols = _bitset_columns(state_rows[row], n)
             columns.append(cols)
             indptr[row + 1] = indptr[row] + cols.size
-        indices = (
-            np.concatenate(columns) if columns else np.empty(0, dtype=np.intp)
-        )
+        indices = np.concatenate(columns) if columns else np.empty(0, dtype=np.intp)
         data_values = np.ones(indices.size, dtype=bool)
         matrix = csr_matrix((data_values, indices, indptr), shape=(n, n), dtype=bool)
         return matrix if sparse else matrix.toarray()
@@ -2724,7 +2775,33 @@ class System:
             all_events.append(event_function)
         return all_events
 
+    def _counting_residual(self, residual):
+        """Wrap a loop residual so its evaluations are counted.
+
+        The algebraic solvers are pluggable and none of them reports how
+        hard it worked, so the count is taken where the engine can see
+        it: on the function the solver calls.
+        """
+
+        def counted(y):
+            self._n_algebraic_nfev += 1
+            return residual(y)
+
+        return counted
+
+    def reset_stats(self):
+        """Zero the engine's own counters. Called once per run.
+
+        Counters only -- the compiled output plan is not state, it is
+        the compiled diagram, and clearing it here emptied it right
+        before every run.
+        """
+        self._n_output_passes = 0
+        self._n_algebraic_solves = 0
+        self._n_algebraic_nfev = 0
+
     def initialize(self):
+        self.reset_stats()
         for blk in self.blocks:
             blk.initialize()
 
@@ -3367,6 +3444,18 @@ class SolverResult:
                  where it fired during this call.
     y_events   : one array per watched event, holding the states (if any)
                  at each corresponding hit in t_events.
+    nfev       : right-hand-side evaluations the backend needed.
+    njev       : Jacobian evaluations (0 for the explicit methods).
+    nlu        : LU decompositions (0 for the explicit methods).
+
+    The three counters are what the backend actually did, as opposed to
+    what the model contains. They are the difference between "this run
+    was slow" and knowing WHY: an implicit method whose `nlu` is close
+    to its step count is refactorizing constantly, and an explicit one
+    with a huge `nfev` over a short span is being held down by
+    stability rather than accuracy -- which is the definition of a
+    stiff problem being integrated with the wrong method. A backend
+    that cannot report them leaves them at zero.
     """
 
     t: np.ndarray
@@ -3376,6 +3465,64 @@ class SolverResult:
     message: str = ""
     t_events: list = field(default_factory=list)
     y_events: list = field(default_factory=list)
+    nfev: int = 0
+    njev: int = 0
+    nlu: int = 0
+
+
+@dataclass
+class RunStats:
+    """What one `Simulator.run()` actually cost.
+
+    Two kinds of number, and the distinction is the point:
+
+    * `nfev`, `njev`, `nlu` come from the integrator and say how hard it
+      worked. scipy reports them per `solve_ivp` call and khimsim calls
+      it once per region and again after every event, so these are
+      SUMMED over the whole run -- a single call's counters would only
+      describe the last piece of the timeline.
+    * `output_passes` and `algebraic_solves` come from the engine and say
+      how much of the cost was the diagram rather than the integrator.
+
+    The ratios are what to read. `nlu` approaching `integrate_calls`
+    means the implicit method is refactorizing on nearly every restart,
+    which usually means the timeline is being cut too finely. An `nfev`
+    far above what the sample count justifies, on an explicit method,
+    means stability is setting the step size rather than accuracy --
+    a stiff problem on the wrong solver. `output_passes` far above
+    `nfev` means the events, not the dynamics, are the expense.
+
+    Every field is a plain count, and a backend that cannot report one
+    leaves it at zero.
+    """
+
+    #: integrator counters, summed over every solve_ivp call in the run
+    nfev: int = 0
+    njev: int = 0
+    nlu: int = 0
+    #: how many times the solver was invoked at all
+    integrate_calls: int = 0
+    #: timeline pieces the scheduler cut at clock ticks
+    regions: int = 0
+    #: integrations restarted because a terminal event fired
+    event_restarts: int = 0
+    #: whole-diagram output evaluations (`System._compute_outputs`)
+    output_passes: int = 0
+    #: algebraic-loop solves, and the residual evaluations they needed
+    algebraic_solves: int = 0
+    algebraic_nfev: int = 0
+    #: what the solver actually ran, once "auto" was resolved
+    method: str = ""
+
+    def __str__(self):
+        return (
+            f"nfev={self.nfev} njev={self.njev} nlu={self.nlu} "
+            f"integrate_calls={self.integrate_calls} regions={self.regions} "
+            f"event_restarts={self.event_restarts} "
+            f"output_passes={self.output_passes} "
+            f"algebraic_solves={self.algebraic_solves} "
+            f"algebraic_nfev={self.algebraic_nfev} method={self.method!r}"
+        )
 
 
 class Solver(ABC):
@@ -3619,6 +3766,9 @@ class ScipySolver(Solver):
             message=sol.message,
             t_events=sol.t_events,
             y_events=sol.y_events,
+            nfev=int(getattr(sol, "nfev", 0)),
+            njev=int(getattr(sol, "njev", 0)),
+            nlu=int(getattr(sol, "nlu", 0)),
         )
 
 
@@ -3633,6 +3783,10 @@ class SimulationResult:
     `y` holds one row per RECORDED channel: by default every output
     port of every block; pass run(record=[...]) with blocks, ports
     (block[i]) or block-name strings to store only those signals.
+
+    `res.stats` is what the run cost -- integrator evaluations, Jacobian
+    factorizations, region cuts, output passes. See `RunStats`; scipy's
+    counters used to be computed and thrown away.
 
     Lookup:
         res.t              time base (1-D array)
@@ -3660,11 +3814,13 @@ class SimulationResult:
     resolve: their boundary ports are followed to the inner blocks.
     """
 
-    def __init__(self, t, y, system, events=None, channels=None):
+    def __init__(self, t, y, system, events=None, channels=None, stats=None):
         self.t = t
         self.y = y
         self.system = system
         self.events = list(events) if events else []
+        #: what the run cost -- see `RunStats`
+        self.stats = stats if stats is not None else RunStats()
         if channels is None:
             channels = [
                 (blk, p) for blk in system.blocks for p in range(blk.num_outputs)
@@ -3998,7 +4154,12 @@ class Simulator:
             len(getattr(self, "events_log", [])),
         )
         result = SimulationResult(
-            t, y, self.system, events=getattr(self, "events_log", []), channels=channels
+            t,
+            y,
+            self.system,
+            events=getattr(self, "events_log", []),
+            channels=channels,
+            stats=getattr(self, "stats", None),
         )
         # remember on both the simulator and the system, so the user
         # can plot straight from either: sim.result / system.plot()
@@ -4067,14 +4228,27 @@ class Simulator:
         # accumulate in Python lists: appending to numpy arrays copies
         # the whole history at every sample (quadratic in run length)
         t_list, y_list = [], []
+        fused = getattr(sys, "_fused", None)
+        record_output = _fused_recorder(sys, fused)
+        refresh_held = _held_refresher(fused)
+        if refresh_held is not None:
+            refresh_held(t_start)
+
+        # no integrator on this path -- nfev/njev/nlu stay at zero, which
+        # is the honest answer rather than a missing field
+        stats = RunStats(method="none (no continuous states)")
+        self.stats = stats
 
         try:
             # regions are pulled lazily -- clock rescheduling from
             # handlers below is reflected in the next region
             for region in scheduler.iter_regions(t_start, t_final):
+                stats.regions += 1
                 for clk in region.clock_handlers:
                     sys.update_blocks(clk.blocks, region.t_start, X_null)
                     clk.call_handlers(region.t_start)
+                if refresh_held is not None and region.clock_handlers:
+                    refresh_held(region.t_start)
                 grid = np.arange(region.t_start, region.t_final, dt)
                 for t_cur in grid:
                     for i, ((blk, data, eh), ev_fn) in enumerate(
@@ -4099,13 +4273,16 @@ class Simulator:
                         # the handler may flip the mode the
                         # event function branches on
                         prev_vals[i] = ev_fn(t_cur, X_null)
-                    Y_cur = sys.output(t_cur, X_null)
+                    Y_cur = record_output(t_cur, X_null)
                     if rows is not None:
                         Y_cur = Y_cur[rows]
                     t_list.append(t_cur)
                     y_list.append(Y_cur)
         except StopSimulation:
             pass
+        stats.output_passes = sys._n_output_passes
+        stats.algebraic_solves = sys._n_algebraic_solves
+        stats.algebraic_nfev = sys._n_algebraic_nfev
         self.events_log = events_log
         t_array = np.array(t_list)
         y_array = np.array(y_list).T if y_list else np.empty((n_store, 0))
@@ -4129,6 +4306,25 @@ class Simulator:
         if fused is not None:
             log_sim.debug("integrating on the fused right-hand side")
 
+        # Recording went through the ordinary per-block output pass even
+        # when the integrand was fused, which meant a run paid the fused
+        # price for its derivatives and the unfused price for every
+        # sample it stored -- and there are more stored samples than
+        # solver steps.
+        #
+        # `fuse()` already refuses a diagram with discrete states,
+        # clocked updates, clock handlers, EVENT HANDLERS or a mass
+        # matrix, so a fused system cannot be one whose equations change
+        # mid-run. The one thing left that `sys.output` does and the
+        # fused expressions do not is an output OVERRIDE, which
+        # `analysis.trim`/`linearize` install to pin a port while they
+        # work. That is checked here rather than assumed away.
+        record_output = _fused_recorder(sys, fused)
+        refresh_held = _held_refresher(fused)
+
+        stats = RunStats(method=getattr(self.solver, "resolved_method", "") or "")
+        self.stats = stats
+
         # history: chunk lists, concatenated once at the end (appending
         # to numpy arrays would copy the whole history per segment).
         # The full state trajectory is NOT accumulated -- only t and
@@ -4139,6 +4335,10 @@ class Simulator:
         events_log = []
 
         X_initial = sys.initial()
+        if refresh_held is not None:
+            # a clock whose first tick is after t_start leaves the first
+            # region running on the blocks' initial held values
+            refresh_held(t_start)
 
         scheduler = Scheduler()
         scheduler.clocks = list(sys.clocks)
@@ -4155,7 +4355,7 @@ class Simulator:
             num_samples = sol.y.shape[1]
             y_sol = np.empty((n_store, num_samples))
             for i in range(num_samples):
-                full = sys.output(sol.t[i], sol.y[:, i])
+                full = record_output(sol.t[i], sol.y[:, i])
                 y_sol[:, i] = full[rows] if rows is not None else full
             t_chunks.append(sol.t)
             y_chunks.append(y_sol)
@@ -4164,6 +4364,7 @@ class Simulator:
             # regions pulled lazily: a clock rescheduled by a
             # handler below changes the next region's boundary
             for region in scheduler.iter_regions(t_start, t_final):
+                stats.regions += 1
                 # ---- clock updates at the START of the region ----
                 # (must run BEFORE region.t_final is read: a
                 # DynamicClock handler may move the boundary)
@@ -4171,6 +4372,10 @@ class Simulator:
                     log_sched.debug("tick %s at t=%g", clk.name, region.t_start)
                     sys.update_blocks(clk.blocks, region.t_start, X_initial)
                     clk.call_handlers(region.t_start)
+                if refresh_held is not None and region.clock_handlers:
+                    # the tick has been taken; the fused expressions run
+                    # on the value it left for the rest of this region
+                    refresh_held(region.t_start)
 
                 # ---- integrate the region, re-entering after events
                 log_sim.debug("region [%g, %g]", region.t_start, region.t_final)
@@ -4185,6 +4390,13 @@ class Simulator:
                         events=all_events or None,
                         max_step=dt_max,
                     )
+                    # scipy reports its counters per call; khimsim calls
+                    # it once per region and again after every event, so
+                    # the run's totals are the sum
+                    stats.integrate_calls += 1
+                    stats.nfev += sol.nfev
+                    stats.njev += sol.njev
+                    stats.nlu += sol.nlu
 
                     if not sol.success:
                         raise RuntimeError(
@@ -4204,6 +4416,7 @@ class Simulator:
 
                     # A termination event occurred.
                     if sol.status == 1:
+                        stats.event_restarts += 1
                         # guard against events that re-fire without
                         # any time progress (Zeno accumulation or a
                         # degenerate guard stuck at exactly zero)
@@ -4283,7 +4496,7 @@ class Simulator:
                                 )
 
                         # record the post-jump state
-                        y_post = sys.output(t_cur, X_initial)
+                        y_post = record_output(t_cur, X_initial)
                         if rows is not None:
                             y_post = y_post[rows]
                         t_chunks.append(np.array([t_cur]))
@@ -4291,7 +4504,10 @@ class Simulator:
         except StopSimulation:
             pass
 
-        log_sim.debug("END simulate_scipy(): %d events", len(events_log))
+        stats.output_passes = sys._n_output_passes
+        stats.algebraic_solves = sys._n_algebraic_solves
+        stats.algebraic_nfev = sys._n_algebraic_nfev
+        log_sim.debug("END simulate_scipy(): %s", stats)
 
         self.events_log = events_log
         if t_chunks:

@@ -27,13 +27,41 @@ going through the ordinary path, so nothing else changes.
 
 What can be fused
 -----------------
-Every block in the diagram has to be able to write itself down. Blocks
-that cannot -- a table lookup, a file source, the F-16's aerodynamic
-buildup -- make the whole diagram unfusible, and `fuse()` says which
-block and why rather than silently falling back. So do discrete states,
-event handlers, clocked updates and mass matrices. A clock by itself is
-fine: `Step` keeps one only so the solver lands on its discontinuity,
-which changes no equations.
+Every block in the continuous part of the diagram has to be able to
+write itself down. Blocks that cannot -- a table lookup, a file source,
+the F-16's aerodynamic buildup -- make the whole diagram unfusible, and
+`fuse()` says which block and why rather than silently falling back. So
+do event handlers, mass matrices and clock tick handlers. A clock by
+itself is fine: `Step` keeps one only so the solver lands on its
+discontinuity, which changes no equations.
+
+Clocked blocks: the continuous subgraph between them
+----------------------------------------------------
+A zero-order hold does change the equations -- but only AT a tick, and
+the scheduler already cuts the timeline there. Inside one region the
+held value is a constant, which is the whole premise of the split, so
+the continuous blocks *between* the clocked ones do have one fixed set
+of equations::
+
+    dx/dt = f(t, x, p)        p = the held values
+
+So the clocked blocks are the cut. They keep running through the
+ordinary per-block path, once per tick, and their outputs are compiled
+in as free parameters `p0, p1, ...`; everything between them is fused
+as before. At each region boundary the engine calls `refresh_held()`,
+which re-reads those outputs into a vector -- **no re-fusing, no second
+`lambdify`, the same compiled call handed different numbers**. The
+Jacobian is df/dx at fixed `p`, which is exactly right inside a region
+and never used across one, because the integrator restarts at every
+boundary anyway.
+
+A clocked block may stand in for a constant only if it really is one:
+no continuous states, an `output()` that does not read `u` (a discrete
+block samples in `update()` and reports the held value from `output()`,
+which is the contract `khimsim.discrete` already follows), and an
+output that does not vary with `t` -- probed at `fuse()` time rather
+than assumed, so a first-order hold is refused instead of silently
+integrated as a staircase.
 
 Algebraic loops
 ---------------
@@ -57,7 +85,7 @@ Requires sympy: ``pip install khimsim[symbolic]``.
 import numpy as np
 
 from ._logging import get_logger
-from .core import AlgebraicGroup, Block, PartialOutputs
+from .core import AlgebraicGroup, Block, PartialOutputs, _declares
 
 __all__ = ["FusedSystem", "FusionError", "fuse", "symbolic_registry"]
 
@@ -65,6 +93,125 @@ log = get_logger("analysis")
 
 #: past this many unknowns, a closed-form loop solution is worth a warning
 _LOOP_WARN = 12
+
+
+def _min(*args):
+    """`Min` for the lambdified expressions.
+
+    `min` inside a lambdified function resolves to `numpy.min`, which is
+    a REDUCTION over one array -- called with two scalars it raises
+    rather than comparing them. This is the two-argument comparison the
+    expression means, with the array form kept as a fallback.
+    """
+    try:
+        return min(args)
+    except (ValueError, TypeError):  # arrays: the comparison is ambiguous
+        return np.minimum.reduce(np.broadcast_arrays(*args))
+
+
+def _max(*args):
+    """`Max` for the lambdified expressions. See `_min`."""
+    try:
+        return max(args)
+    except (ValueError, TypeError):
+        return np.maximum.reduce(np.broadcast_arrays(*args))
+
+
+def _dirac_delta(value, *_):
+    """The derivative of a switch, as a Jacobian entry: zero.
+
+    `Sign`, `Abs`, `Saturation` and `DeadZone` all write themselves down
+    with `sign` or `Heaviside`, and differentiating either produces
+    `DiracDelta(u)` -- zero everywhere with an impulse at the switch.
+    Nothing in numpy is called that, so the compiled Jacobian raised
+    `NameError` the first time an implicit solver asked for it. An
+    explicit method never asks, which is why a diagram with a `Sign` in
+    it ran fine on RK45 and died on BDF.
+
+    Zero is the answer to give. It is the derivative almost everywhere,
+    it is what a finite-difference Jacobian reports anywhere but exactly
+    on the crossing, and an unbounded entry AT the crossing is no use to
+    a Newton step. A discontinuity that matters to the solver is a job
+    for an event handler, which stops on it exactly -- not for the
+    Jacobian, which only has to be right between them.
+    """
+    return np.zeros(np.shape(value)) if np.ndim(value) else 0.0
+
+
+#: Names the generated code resolves against, on top of numpy. These
+#: also become the printer's `user_functions`, which is what lets the
+#: generated source call them by name.
+_MODULES = [{"min": _min, "max": _max, "DiracDelta": _dirac_delta}, "numpy"]
+
+_printer_class = None
+
+
+def _scalar_printer():
+    """The code printer `lambdify` compiles the expressions with.
+
+    sympy's NumPy printer assumes it is generating ARRAY code, and pays
+    for that assumption on every branch:
+
+    ==========  ==========================================  =========
+    construct   what NumPyPrinter emits                     per call
+    ==========  ==========================================  =========
+    Heaviside   ``select([less(z, 0), True], [0, 1], ...)``  14.6 us
+    Piecewise   ``select([...], [...], default=nan)``        14.8 us
+    Min / Max   ``amin`` / ``amax`` over a built list         3.4 us
+    plain       arithmetic                                    0.8 us
+    ==========  ==========================================  =========
+
+    Each of those builds intermediate arrays and runs a ufunc to pick a
+    single float out of them. A fused right-hand side is a few
+    microseconds all told, so one `Step`, `DeadZone` or `Saturation` in
+    a diagram cost more than every other block in it put together -- a
+    10-state modal body fused to 5.4 us per call with a constant drive
+    and 27.2 us with a step.
+
+    khimsim never evaluates these on arrays. `solve_ivp` hands the
+    right-hand side one scalar `t` and one state vector, and `lambdify`
+    unpacks that vector into scalars before the expression runs, so
+    every leaf in it is a scalar at call time. So the branches are
+    printed the way the plain Python printer prints them -- a lazy
+    conditional and a two-argument comparison -- which is 18-20x faster
+    and identical in value. Handed an array anyway, the conditionals
+    raise `ValueError` rather than answering wrongly.
+    """
+    global _printer_class
+    if _printer_class is None:
+        from sympy.printing.numpy import NumPyPrinter
+        from sympy.printing.pycode import PythonCodePrinter
+
+        class _ScalarPrinter(NumPyPrinter):
+            # Piecewise covers Heaviside too: the NumPy printer rewrites
+            # one into the other before printing it.
+            _print_Piecewise = PythonCodePrinter._print_Piecewise
+            _print_Min = PythonCodePrinter._print_Min
+            _print_Max = PythonCodePrinter._print_Max
+            # `a < b` rather than `numpy.less(a, b)`; without this the
+            # conditional above still pays for a ufunc to decide it
+            _print_Relational = PythonCodePrinter._print_Relational
+
+        _printer_class = _ScalarPrinter
+
+    # These are the settings `lambdify` gives the printer it builds for
+    # itself, and they are NOT defaults -- handed a bare class it
+    # constructs one with none of them. `allow_unknown_functions` is the
+    # load-bearing one: differentiating `sign(x)` produces `DiracDelta`,
+    # which no printer has a rule for, and a strict printer raises
+    # instead of emitting the call lambdify would have. `user_functions`
+    # is what keeps `_MODULES` reachable by name.
+    #
+    # A fresh instance each time: a code printer accumulates per-run
+    # state (unsupported nodes, number symbols) as it prints.
+    return _printer_class(
+        {
+            "fully_qualified_modules": False,
+            "inline": True,
+            "allow_unknown_functions": True,
+            "user_functions": {name: name for name in _MODULES[0]},
+        }
+    )
 
 
 class FusionError(RuntimeError):
@@ -98,21 +245,42 @@ class FusedSystem:
         if not system.block_order:
             system.compile()
 
-        _refuse_unfusible(system)
-
         self.system = system
         self.n_states = system.total_num_states
         self.n_outputs = system.total_num_outputs
 
+        #: the clocked blocks, whose outputs enter as held parameters
+        self.held_blocks = _partition(system)
+
         self.t = sympy.Symbol("t", real=True)
         self.x = [sympy.Symbol(f"x{i}", real=True) for i in range(self.n_states)]
 
-        self.output_expr = _fuse_outputs(system, self.t, self.x, sympy)
+        self.p, held_syms = [], {}
+        for blk in self.held_blocks:
+            symbols = [
+                sympy.Symbol(f"p{len(self.p) + k}", real=True)
+                for k in range(blk.num_outputs)
+            ]
+            self.p.extend(symbols)
+            if symbols:
+                held_syms[id(blk)] = symbols
+        self.n_held = len(self.p)
+        self.held = np.zeros(self.n_held)
+        self._held_out = [blk for blk in self.held_blocks if blk.num_outputs]
+        if self.n_held:
+            self.refresh_held(0.0)
+
+        self.output_expr = _fuse_outputs(system, self.t, self.x, sympy, held_syms)
         self.derivative_expr = _fuse_derivatives(
             system, self.t, self.x, self.output_expr, sympy
         )
 
-        args = (self.t, self.x) if self.n_states else (self.t,)
+        args = [self.t]
+        if self.n_states:
+            args.append(self.x)
+        if self.n_held:
+            args.append(self.p)
+        args = tuple(args)
         self._output = _compile(sympy, args, self.output_expr, cse)
 
         if self.n_states:
@@ -125,10 +293,13 @@ class FusedSystem:
             self._jac_cols = np.empty(0, dtype=np.intp)
 
         log.debug(
-            "fused %d blocks -> %d derivative and %d output expression(s)",
+            "fused %d of %d blocks -> %d derivative and %d output "
+            "expression(s), %d held parameter(s)",
+            len(system.blocks) - len(self.held_blocks),
             len(system.blocks),
             self.n_states,
             self.n_outputs,
+            self.n_held,
         )
 
     def _build_jacobian(self, sympy, args, cse):
@@ -162,7 +333,13 @@ class FusedSystem:
         self._jac_rows = np.asarray(rows, dtype=np.intp)
         self._jac_cols = np.asarray(cols, dtype=np.intp)
         self._jacobian = (
-            sympy.lambdify(args, sympy.Matrix(entries), "numpy", cse=cse)
+            sympy.lambdify(
+                args,
+                sympy.Matrix(entries),
+                _MODULES,
+                printer=_scalar_printer(),
+                cse=cse,
+            )
             if entries
             else None
         )
@@ -186,24 +363,47 @@ class FusedSystem:
             return sympy.Matrix.zeros(0, 0)
         return sympy.Matrix(self.derivative_expr).jacobian(sympy.Matrix(self.x))
 
+    # ---- held parameters ---------------------------------------------------
+    def refresh_held(self, t):
+        """Re-read the clocked blocks' outputs into the parameter vector.
+
+        The engine calls this at every region boundary, once the tick
+        handlers have run, and the compiled expressions then treat those
+        values as constants for the whole region -- which is what a
+        zero-order hold is. Nothing is recompiled: the same lambdified
+        call is handed different numbers.
+        """
+        i = 0
+        for blk in self._held_out:
+            width = blk.num_outputs
+            self.held[i : i + width] = np.atleast_1d(
+                blk.evaluate_output(t, None, None, None)
+            )
+            i += width
+        return self.held
+
+    def _pack(self, t, x):
+        """The argument tuple these expressions were lambdified for."""
+        if self.n_states:
+            return (t, x, self.held) if self.n_held else (t, x)
+        return (t, self.held) if self.n_held else (t,)
+
     # ---- the compiled maps -------------------------------------------------
     def derivative(self, t, x):
         """dx/dt, from one call instead of one per block."""
         if self._derivative is None:
             return np.zeros(0)
-        return np.asarray(self._derivative(t, x), dtype=float).ravel()
+        return np.asarray(self._derivative(*self._pack(t, x)), dtype=float).ravel()
 
     def output(self, t, x):
         """The full global output vector, in `System.output`'s layout."""
-        if self.n_states:
-            return np.asarray(self._output(t, x), dtype=float).ravel()
-        return np.asarray(self._output(t), dtype=float).ravel()
+        return np.asarray(self._output(*self._pack(t, x)), dtype=float).ravel()
 
     def _jacobian_data(self, t, x):
         """The structural nonzeros of df/dx at (t, x), in row order."""
         if self._jacobian is None:
             return np.zeros(0)
-        return np.asarray(self._jacobian(t, x), dtype=float).ravel()
+        return np.asarray(self._jacobian(*self._pack(t, x)), dtype=float).ravel()
 
     def jacobian(self, t, x):
         """Exact df/dx -- differentiated, not finite-differenced.
@@ -242,6 +442,10 @@ class FusedSystem:
         Returns (max derivative difference, max output difference).
         """
         rng = np.random.default_rng(seed)
+        # the held values are read off the blocks, exactly as the engine
+        # does at a region boundary, so both sides see the same constants
+        if self.n_held:
+            self.refresh_held(float(t_span[0]))
         worst_dx = worst_y = 0.0
         for _ in range(samples):
             t = float(rng.uniform(*t_span))
@@ -264,9 +468,10 @@ class FusedSystem:
         return worst_dx, worst_y
 
     def __repr__(self):
+        held = f", {self.n_held} held" if self.n_held else ""
         return (
             f"FusedSystem({len(self.system.blocks)} blocks, "
-            f"{self.n_states} states, {self.n_outputs} outputs)"
+            f"{self.n_states} states, {self.n_outputs} outputs{held})"
         )
 
 
@@ -274,7 +479,9 @@ def _compile(sympy, args, exprs, cse):
     """lambdify a list of expressions into one array-returning callable."""
     if not exprs:
         return lambda *_: np.zeros(0)
-    return sympy.lambdify(args, sympy.Matrix(exprs), "numpy", cse=cse)
+    return sympy.lambdify(
+        args, sympy.Matrix(exprs), _MODULES, printer=_scalar_printer(), cse=cse
+    )
 
 
 def fuse(system, cse=True):
@@ -287,32 +494,33 @@ def fuse(system, cse=True):
 # ==============================================================================
 # the walk
 # ==============================================================================
-def _refuse_unfusible(system):
-    """Everything that makes a diagram impossible to write down, checked
-    up front so the error names the cause rather than the symptom."""
-    if system.total_num_discrete:
-        raise FusionError(
-            f"{system.total_num_discrete} discrete state(s): fusion covers "
-            f"the continuous right-hand side only"
-        )
+def _partition(system):
+    """Split the diagram into the continuous subgraph, which is fused,
+    and the clocked blocks, which are held constant across it.
 
-    # A clock on its own is not a problem -- `Step` keeps one purely so
-    # the solver lands on its discontinuity, and that changes no
-    # equations. A clock whose blocks actually *do* something on a tick
-    # does, and that is what update() means.
+    A clocked block used to make the whole diagram unfusible, on the
+    grounds that its equations change between samples. They do -- but
+    only AT a tick, and the scheduler already cuts the timeline there.
+    Inside one region a zero-order hold is a constant, which is the
+    entire premise of the region split, so the continuous blocks between
+    the holds do have one fixed set of equations: `dx/dt = f(t, x, p)`
+    with `p` the held values. Those are compiled in as free parameters
+    and rebound at each boundary -- no re-fusing, same compiled call.
+
+    Returns the held blocks, in `system.blocks` order. Everything that
+    still cannot be written down is refused here, by name.
+    """
     for clock in system.clocks:
-        for blk in clock.blocks:
-            if type(blk).update is not Block.update:
-                raise FusionError(
-                    f"{blk.name} updates on a clock tick, so its equations "
-                    f"change between samples; fusion assumes one set of them"
-                )
-        if getattr(clock, "handlers", None):
+        # `handlers` on a ListClock, `handler` on a DynamicClock -- both
+        # are arbitrary Python running mid-run, and a held value is only
+        # safe because nothing but update() can move it
+        if getattr(clock, "handlers", None) or getattr(clock, "handler", None):
             raise FusionError(
                 f"{clock.name} has tick handlers, which can change the model "
                 f"mid-run; fusion assumes it is fixed"
             )
 
+    held = []
     for blk in system.blocks:
         if blk.events:
             raise FusionError(
@@ -323,6 +531,75 @@ def _refuse_unfusible(system):
             raise FusionError(
                 f"{blk.name} has a mass matrix; fusion needs derivative() to "
                 f"be dx/dt already"
+            )
+        # A clock on its own is not what makes a block discrete -- `Step`
+        # keeps one purely so the solver lands on its discontinuity, and
+        # that changes no equations. Owning state that only a tick can
+        # change is, and that is what update() and num_discrete mean.
+        if type(blk).update is not Block.update or blk.num_discrete:
+            _demand_holdable(blk)
+            held.append(blk)
+    return held
+
+
+def _demand_holdable(block):
+    """A clocked block may stand in for a constant only if it really is
+    one between ticks."""
+    if block.num_states:
+        raise FusionError(
+            f"{block.name} updates on a tick and also carries "
+            f"{block.num_states} continuous state(s); a held value has to be "
+            f"constant across a region and a continuous state never is"
+        )
+    adapter = block._evaluate_output_adapt
+    if _declares(adapter, "u"):
+        raise FusionError(
+            f"{block.name}.output() reads its inputs, so its value follows "
+            f"the continuous signals inside a region rather than being held "
+            f"across it. A clocked block samples in update() and reports the "
+            f"held value from output(); see khimsim.discrete."
+        )
+    _probe_held(block, adapter)
+
+
+def _probe_held(block, adapter):
+    """Check that a clocked block's output really does ignore time.
+
+    Nothing in the type system separates a zero-order hold, whose
+    `output(t)` returns the last sample whatever `t` is, from a
+    first-order hold, which ramps between them. The difference decides
+    whether the value may be compiled in as a constant, so it is
+    measured rather than assumed: the block is evaluated at several
+    times spanning its own period, against the discrete state it has now.
+
+    That is a probe, not a proof -- but it catches the case that matters
+    at `fuse()` time instead of silently integrating the wrong model.
+    """
+    if not block.num_outputs or not _declares(adapter, "t"):
+        return
+    clock = getattr(block, "clock", None)
+    span = abs(float(getattr(clock, "period", 0.0) or 0.0)) or 1.0
+    times = (0.0, 0.31 * span, 0.77 * span, 13.5 * span)
+    try:
+        values = [
+            np.atleast_1d(
+                np.asarray(block.evaluate_output(t, None, None, None), dtype=float)
+            )
+            for t in times
+        ]
+    except Exception as exc:
+        raise FusionError(
+            f"{block.name}.output() could not be evaluated on its own "
+            f"({type(exc).__name__}: {exc}); fusion has to read a clocked "
+            f"block's held value without running the rest of the diagram"
+        ) from exc
+    for t, y in zip(times[1:], values[1:]):
+        if not np.array_equal(y, values[0]):
+            raise FusionError(
+                f"{block.name}.output() changes with time between ticks "
+                f"(t=0 -> {values[0]}, t={t:g} -> {y}); fusion holds a "
+                f"clocked block constant across a region, which is true of "
+                f"a zero-order hold and not of an interpolating one"
             )
 
 
@@ -383,9 +660,15 @@ def _inputs_of(data, out_exprs, sympy):
     ]
 
 
-def _fuse_outputs(system, t, x, sympy):
+def _fuse_outputs(system, t, x, sympy, held_syms):
     """Substitute along the evaluation order until every global output
-    channel is an expression in t and x alone."""
+    channel is an expression in t, x and the held parameters.
+
+    `held_syms` maps a clocked block to one symbol per output port. Such
+    a block is not written down at all: it is the cut, and its value
+    reaches the expressions below it as a free parameter that the engine
+    rebinds at each region boundary.
+    """
     out_exprs = [None] * system.total_num_outputs
     for step in system.eval_plan:
         if isinstance(step, AlgebraicGroup):
@@ -395,14 +678,19 @@ def _fuse_outputs(system, t, x, sympy):
         model = data.model
         if not model.has_outputs:
             continue
-        xb = [x[i] for i in data.state_index]
-        u = _inputs_of(data, out_exprs, sympy)
-        exprs = _demand(model, "output", t, xb, u, model.num_outputs)
         # a block split across two plan steps contributes each half
         # where it appears, exactly as the numeric pass does
         written = (
             step.ports if isinstance(step, PartialOutputs) else range(model.num_outputs)
         )
+        symbols = held_syms.get(id(model))
+        if symbols is not None:
+            for port in written:
+                out_exprs[data.output_index[port]] = symbols[port]
+            continue
+        xb = [x[i] for i in data.state_index]
+        u = _inputs_of(data, out_exprs, sympy)
+        exprs = _demand(model, "output", t, xb, u, model.num_outputs)
         for port in written:
             out_exprs[data.output_index[port]] = sympy.sympify(exprs[port])
     return [sympy.Integer(0) if e is None else e for e in out_exprs]

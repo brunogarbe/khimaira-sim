@@ -267,6 +267,46 @@ class ModalBody(Block):
     def output(self, t, x):
         return np.concatenate([self.displacement(x), x[: self.modes.n_modes]])
 
+    # ---- symbolic form, for System.fuse() ---------------------------------
+    # A modal body is linear: constant modal masses, frequencies and
+    # projection matrices, assembled once in __init__. So it can write
+    # itself down, and a diagram containing one no longer has to fall
+    # back to the per-block path. Nothing here imports sympy -- `x` and
+    # `u` arrive as symbols and expressions, and the arithmetic below is
+    # ordinary Python operators on them.
+    #
+    # Zero coefficients are SKIPPED rather than multiplied by zero. The
+    # projection matrix of a mode with a node at a station is exactly
+    # zero there, and leaving those terms in makes the expression (and
+    # the Jacobian differentiated from it) denser than the structure is.
+
+    def symbolic_derivative(self, t, x, u):
+        n = self.modes.n_modes
+        q, qd = x[:n], x[n:]
+        rows = list(qd)
+        n_forces = self.force_matrix.shape[0]
+        for i in range(n):
+            modal_force = sum(
+                float(self.force_matrix[k, i]) * u[k]
+                for k in range(n_forces)
+                if self.force_matrix[k, i] != 0.0
+            )
+            zeta, omega = float(self.zeta[i]), float(self.omega[i])
+            rows.append(modal_force - 2.0 * zeta * omega * qd[i] - omega**2 * q[i])
+        return rows
+
+    def symbolic_output(self, t, x, u):
+        n = self.modes.n_modes
+        deflections = [
+            sum(
+                float(self.output_matrix[k, i]) * x[i]
+                for i in range(n)
+                if self.output_matrix[k, i] != 0.0
+            )
+            for k in range(self.output_matrix.shape[0])
+        ]
+        return deflections + list(x[:n])
+
     def static_deflection(self, forces):
         """Where the modes say the body settles under a steady load:
         `sum phi_n phi_n^T F / omega_n^2`. Its shortfall against the
@@ -535,3 +575,32 @@ class LumpedChain(Block):
 
     def output(self, t, x):
         return np.asarray(x, dtype=float)
+
+    # ---- symbolic form, for System.fuse() ---------------------------------
+    # M, K and C are constants of the chain, so this writes down without
+    # sympy: `x` and `u` arrive as symbols and expressions and the
+    # arithmetic below is ordinary Python operators on them.
+    #
+    # K and C are TRIDIAGONAL, and the loop skips their zeros rather
+    # than emitting `0.0 * x[j]`. For a hundred masses that is the
+    # difference between about seven terms per row and a hundred, and
+    # the analytic Jacobian is differentiated from these expressions --
+    # so a dense expression would mean a dense Jacobian for a structure
+    # that only ever couples neighbours.
+
+    def symbolic_derivative(self, t, x, u):
+        _, K, C = self.matrices()
+        position, velocity = x[: self.n], x[self.n :]
+        rows = list(velocity)
+        for i in range(self.n):
+            force = u[i]
+            for j in range(self.n):
+                if K[i, j] != 0.0:
+                    force = force - float(K[i, j]) * position[j]
+                if C[i, j] != 0.0:
+                    force = force - float(C[i, j]) * velocity[j]
+            rows.append(force / float(self.mass[i]))
+        return rows
+
+    def symbolic_output(self, t, x, u):
+        return list(x)

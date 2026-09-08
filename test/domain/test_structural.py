@@ -396,3 +396,133 @@ def test_chain_parameters_are_checked():
         LumpedChain(masses=0)
     with pytest.raises(ValueError, match="every mass must be positive"):
         LumpedChain(masses=2, mass=[1.0, -1.0])
+
+
+# --------------------------------------------------------------------------
+# writing themselves down: System.fuse()
+# --------------------------------------------------------------------------
+# Both blocks are linear -- constant modal frequencies and projection
+# matrices for one, an assembled M/K/C for the other -- so both can hand
+# sympy their equations instead of making the whole diagram fall back to
+# the per-block path. The load-bearing check is `verify()`: the fused
+# form has to be the SAME model, so every difference is round-off.
+
+
+def _relative_error(fused):
+    """`verify()` reports absolute differences, and a chain with a 1e5
+    stiffness has derivatives of order 1e4 -- so scale by the size of
+    the answer before calling anything round-off."""
+    worst_dx, worst_y = fused.verify(samples=15, scale=0.01)
+    reference = np.max(np.abs(fused.derivative(0.5, 0.01 * np.ones(fused.n_states))))
+    return worst_dx / max(reference, 1.0), worst_y
+
+
+def test_a_modal_body_writes_itself_down():
+    pytest.importorskip("sympy")
+    beam = BeamModes(length=2.0, n_modes=5)
+    body = ModalBody(beam, force_stations=[2.0], damping=0.01, name="body")
+    sys = System()
+    sys.add(body)
+    drive = sys.add(Constant(50.0, name="tip"))
+    for port in range(body.num_inputs):
+        sys.connect(drive, 0, body, port)
+    sys.compile()
+
+    fused = sys.fuse()
+    assert fused.n_states == 2 * beam.n_modes
+    dx_rel, y_err = _relative_error(fused)
+    assert dx_rel < 1e-12, f"fused derivative differs by {dx_rel:.3g} relative"
+    assert y_err < 1e-12
+
+    # the first n rows are dq/dt = qd, exactly, and nothing else
+    n = beam.n_modes
+    for i in range(n):
+        assert fused.derivative_expr[i] == fused.x[n + i]
+
+
+def test_a_modal_body_keeps_its_modes_uncoupled():
+    """One oscillator per mode: dqd_n/dt may mention q_n, qd_n and the
+    forcing, and no other mode. If fusion ever coupled them the
+    analytic Jacobian would be dense and wrong about the structure."""
+    pytest.importorskip("sympy")
+    beam = BeamModes(length=2.0, n_modes=4)
+    body = ModalBody(beam, force_stations=[2.0], damping=0.02, name="body")
+    sys = System()
+    sys.add(body)
+    drive = sys.add(Constant(10.0, name="tip"))
+    for port in range(body.num_inputs):
+        sys.connect(drive, 0, body, port)
+    sys.compile()
+    fused = sys.fuse()
+
+    n = beam.n_modes
+    for i in range(n):
+        mentioned = fused.derivative_expr[n + i].free_symbols & set(fused.x)
+        assert mentioned <= {fused.x[i], fused.x[n + i]}, (
+            f"mode {i} picked up {mentioned - {fused.x[i], fused.x[n + i]}}"
+        )
+
+
+def test_a_lumped_chain_writes_itself_down():
+    pytest.importorskip("sympy")
+    sys = System()
+    chain = sys.add(
+        LumpedChain(masses=6, mass=0.1, stiffness=1e5, damping=0.5, name="chain")
+    )
+    drive = sys.add(Constant(10.0, name="tip"))
+    for port in range(chain.num_inputs):
+        sys.connect(drive, 0, chain, port)
+    sys.compile()
+
+    fused = sys.fuse()
+    dx_rel, y_err = _relative_error(fused)
+    assert dx_rel < 1e-12, f"fused derivative differs by {dx_rel:.3g} relative"
+    assert y_err == 0.0, "the chain's outputs are its states"
+
+
+def test_a_lumped_chain_stays_tridiagonal_when_fused():
+    """The chain only couples neighbours, and the analytic Jacobian is
+    differentiated from these expressions -- so emitting `0.0 * x[j]`
+    for the zeros of K and C would hand the implicit solvers a dense
+    matrix for a structure that is anything but."""
+    pytest.importorskip("sympy")
+    n = 12
+    sys = System()
+    chain = sys.add(LumpedChain(masses=n, mass=0.1, stiffness=1e5, name="chain"))
+    drive = sys.add(Constant(1.0, name="tip"))
+    for port in range(chain.num_inputs):
+        sys.connect(drive, 0, chain, port)
+    sys.compile()
+    fused = sys.fuse()
+
+    nnz = len(fused._jac_rows)
+    # n identity entries for dx/dt = v, plus at most 3 positions and 3
+    # velocities per acceleration row
+    assert nnz <= n + 6 * n, f"{nnz} nonzeros is denser than a tridiagonal chain"
+    assert nnz < (2 * n) ** 2 / 4, "the fused Jacobian went dense"
+
+
+def test_a_fused_chain_runs_to_the_same_trajectory():
+    pytest.importorskip("sympy")
+
+    def build():
+        s = System()
+        chain = s.add(
+            LumpedChain(masses=8, mass=0.1, stiffness=1e4, damping=1.0, name="chain")
+        )
+        drive = s.add(Step(step_time=0.01, step_value=10.0, name="tip"))
+        for port in range(chain.num_inputs):
+            s.connect(drive, 0, chain, port)
+        return s.compile(), chain
+
+    plain, chain_a = build()
+    other, chain_b = build()
+    other.fuse()
+
+    a = Simulator(plain).run(0.0, 0.2)
+    b = Simulator(other).run(0.0, 0.2)
+    ya = np.atleast_2d(np.asarray(a[chain_a]))
+    yb = np.atleast_2d(np.asarray(b[chain_b]))
+    assert ya.shape == yb.shape
+    assert np.max(np.abs(ya - yb)) < 1e-9 * max(1.0, float(np.max(np.abs(ya))))
+    assert a.stats.nfev == b.stats.nfev, "the solver did different work"

@@ -12,7 +12,12 @@ Example 03 -- System.fuse(): one expression instead of one call per block
        it in closed form once and the iteration disappears.
     2. A chain of N first-order lags, for N = 2 .. 40. Nothing clever,
        just block count.
-    3. A table lookup and a clocked hold, neither of which can be fused.
+    3. A SAMPLED-DATA loop: a zero-order hold driving a continuous plant.
+       The hold is not written down -- it is the cut -- and the
+       continuous subgraph around it is fused with the held value as a
+       parameter.
+    4. A table lookup and an interpolating hold, neither of which can be
+       fused.
 
 # WHY IT MATTERS
     khimsim evaluates a diagram the way it is drawn: a Python call per
@@ -31,8 +36,14 @@ Example 03 -- System.fuse(): one expression instead of one call per block
 # HOW IT IS SOLVED
     `system.fuse()` returns a `FusedSystem` and remembers it on the
     system, so `Simulator` picks it up with no further ceremony --
-    integration then runs on the fused right-hand side. Events, clocks and
-    output recording keep going through the ordinary path.
+    integration then runs on the fused right-hand side. Events and the
+    clocked blocks themselves keep going through the ordinary path.
+
+    A clocked block is the CUT. Its output is compiled in as a free
+    parameter, and the engine re-reads it once per region -- after the
+    tick, which is the only moment it can change. Inside a region a held
+    value is a constant, which is the whole premise of the region split,
+    so this is the same model and not an approximation of it.
 
     Needs sympy: uv sync --extra symbolic
 
@@ -47,9 +58,15 @@ Example 03 -- System.fuse(): one expression instead of one call per block
        solver takes identical steps on an identical right-hand side.
     4. The speedup grows with block count, which is the signature of
        removing per-block dispatch rather than doing less arithmetic.
-    5. A diagram that cannot be fused is refused BY NAME. Silently falling
+    5. The sampled-data loop runs 2x faster fused, on the SAME solver
+       steps and the same `nfev`, and the interpreted output pass drops
+       from once per stage to once per tick. Both runs land on the same
+       trajectory to round-off.
+    6. A diagram that cannot be fused is refused BY NAME. Silently falling
        back would be worse than failing: you would think you had the fast
-       path and the exact Jacobian, and have neither.
+       path and the exact Jacobian, and have neither. An INTERPOLATING
+       hold is the sharp case: it looks exactly like a zero-order hold
+       from outside, so its constancy is probed rather than assumed.
 """
 
 import argparse
@@ -59,9 +76,11 @@ from pathlib import Path
 import numpy as np
 
 from khimsim import (
+    Block,
     Gain,
     Integrator,
     LookupTable1D,
+    PeriodicClock,
     Simulator,
     Sine,
     Step,
@@ -132,15 +151,63 @@ def table_system():
     return s.compile()
 
 
-def clocked_system():
-    """Unfusible: a held sample is a discrete state, and the equations
-    change at every tick."""
+def sampled_loop(period=0.005):
+    """Fusible, with the hold as the cut.
+
+    A zero-order hold does change the equations -- but only AT a tick,
+    and the scheduler already stops there. Between two ticks the held
+    value is a constant, so the plant behind it has one fixed set of
+    equations and fuses like any other continuous subgraph.
+    """
+    s = System()
+    u = s.add(Sine(frequency=0.7, name="u"))
+    zoh = s.add(ZeroOrderHolder(period=period, initial_value=[0.0], name="zoh"))
+    plant = s.add(TransferFunction([1.0], [1.0, 0.8, 1.0], name="plant"))
+    lag = s.add(TransferFunction([1.0], [0.3, 1.0], name="lag"))
+    k = s.add(Gain(K=1.5, name="k"))
+    s.connect(u, 0, zoh, 0)
+    s.connect(zoh, 0, plant, 0)
+    s.connect(plant, 0, lag, 0)
+    s.connect(lag, 0, k, 0)
+    return s.compile(), k
+
+
+class RampingHold(Block):
+    """Unfusible: it holds, but it does not hold STILL.
+
+    A first-order hold latches the sample and then ramps away from it
+    between ticks. From outside it is indistinguishable from a
+    `ZeroOrderHolder` -- same ports, same clock, same discrete state --
+    and compiling its output in as a constant would silently integrate a
+    staircase instead of a ramp. So `fuse()` measures the difference
+    rather than trusting the shape of the class.
+    """
+
+    def __init__(self, period=0.1, slope=1.0, name=None):
+        clock = PeriodicClock(period=period, name=f"{name}_clock")
+        super().__init__(
+            num_inputs=1, num_outputs=1, num_discrete=1, clock=clock, name=name
+        )
+        self.slope = float(slope)
+        self.xd = np.zeros(1)
+        self.t_tick = 0.0
+        self.clock.bind(self)
+
+    def update(self, t, u):
+        self.t_tick = t
+        self.xd = np.atleast_1d(np.asarray(u, dtype=float))
+
+    def output(self, t):
+        return self.xd + self.slope * (t - self.t_tick)
+
+
+def ramping_hold_system():
     s = System()
     u = s.add(Sine(name="u"))
-    zoh = s.add(ZeroOrderHolder(period=0.1, name="zoh"))
+    foh = s.add(RampingHold(period=0.1, name="foh"))
     i = s.add(Integrator(name="i"))
-    s.connect(u, 0, zoh, 0)
-    s.connect(zoh, 0, i, 0)
+    s.connect(u, 0, foh, 0)
+    s.connect(foh, 0, i, 0)
     return s.compile()
 
 
@@ -252,18 +319,59 @@ def create_system_and_simulate(show_plot=False):
     assert same_grid, "the fused run took different steps"
     assert traj_err == 0.0, f"fused trajectory differs by {traj_err:.3g}"
 
-    # ---- 5. what it refuses -------------------------------------------------
-    print("\n5. what fusion refuses, and why it says so out loud")
+    # ---- 5. the continuous subgraph between the clocked blocks -------------
+    sys_c, out_c = sampled_loop()
+    t0 = time.perf_counter()
+    res_c = Simulator(sys_c).run(t_start=0.0, t_final=1.0)
+    wall_c = time.perf_counter() - t0
+
+    sys_d, out_d = sampled_loop()
+    fused_sampled = sys_d.fuse()
+    t0 = time.perf_counter()
+    res_d = Simulator(sys_d).run(t_start=0.0, t_final=1.0)
+    wall_d = time.perf_counter() - t0
+
+    yc = np.asarray(res_c[out_c]).ravel()
+    yd = np.asarray(res_d[out_d]).ravel()
+    sampled_err = float(np.max(np.abs(yc - yd)))
+    held = ", ".join(b.name for b in fused_sampled.held_blocks)
+
+    print("\n5. a sampled-data loop: the hold is the cut, not a refusal")
+    print(f"   held block(s): {held} -> parameter(s) {fused_sampled.p}")
+    print(f"   dx/dt = {list(fused_sampled.derivative_expr)}")
+    print(
+        f"   unfused {wall_c * 1e3:7.1f} ms   {res_c.stats.output_passes:6d} output passes"
+    )
+    print(
+        f"   fused   {wall_d * 1e3:7.1f} ms   {res_d.stats.output_passes:6d} output passes"
+    )
+    print(
+        f"   -> {wall_c / wall_d:.1f}x, on {res_d.stats.regions} regions "
+        f"and the same {res_d.stats.nfev} RHS evaluations"
+    )
+    print(f"   max |trajectory difference| = {sampled_err:.3e}")
+    assert fused_sampled.n_held == 1, "the hold should be the only parameter"
+    assert res_c.stats.nfev == res_d.stats.nfev, "the solver did different work"
+    assert sampled_err < ROUNDOFF, f"the held run differs by {sampled_err:.3g}"
+    # the point of the exercise: the interpreted pass survives only at
+    # the ticks, where the sample is actually taken
+    assert res_d.stats.output_passes < res_c.stats.output_passes / 5, (
+        f"the output pass was not removed from the inner loop: "
+        f"{res_c.stats.output_passes} -> {res_d.stats.output_passes}"
+    )
+
+    # ---- 6. what it refuses -------------------------------------------------
+    print("\n6. what fusion refuses, and why it says so out loud")
     refusals = []
     for label, build in (
         ("a table lookup", table_system),
-        ("a clocked hold", clocked_system),
+        ("an interpolating hold", ramping_hold_system),
     ):
         try:
             build().fuse()
         except FusionError as exc:
             refusals.append((label, str(exc)))
-            print(f"   {label:16} {exc}")
+            print(f"   {label:22} {exc}")
         else:  # pragma: no cover - would be a real bug
             raise AssertionError(f"{label} should not be fusible")
     assert len(refusals) == 2
