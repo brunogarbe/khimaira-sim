@@ -98,7 +98,9 @@ __all__ = [
 ]
 
 #: the four signals that make up a flow station, in port order
+#: Flow-station component order: mass flow, total temperature, total pressure, fuel-air ratio.
 STATION = ("W", "Tt", "pt", "FAR")
+#: Units corresponding to STATION are kg/s, K, Pa, and dimensionless.
 STATION_UNITS = ("kg/s", "K", "Pa", None)
 
 #: lower heating value of kerosene, J/kg
@@ -831,23 +833,26 @@ class Burner(Block):
 
 class Nozzle(Block):
     """Convergent nozzle: gross thrust, and the flow the throat will pass.
-
+    
     Two regimes, chosen by comparing the sonic static pressure with ambient.
     Unchoked, the flow expands to ambient and the whole of the thrust is
     momentum, `W v`. Choked, the throat sits at M = 1 with the exit still
-    above ambient, and the unexpanded pressure contributes a second term:
-
+    above ambient, and the unexpanded pressure contributes a second term::
+    
         Fg = Cfg * (W v + (ps_exit - ps_amb) A)
-
+    
     The flow the throat can pass at its area is the other half of the job
     and is what closes the engine: `w_err` compares it with the flow
     actually arriving, and driving that to zero is what sets the engine's
     mass flow. This is the component that makes an engine's flow determinate
     at all -- everything upstream is a ratio.
-
-    Inputs  : station in (4), ps_amb [Pa]
-    Outputs : Fg [N], w_err, ps_exit [Pa], Ts_exit [K], v_exit [m/s],
-              mach_exit, W_pass [kg/s]
+    
+    Inputs
+        station in (4), ps_amb [Pa]
+    
+    Outputs
+        Fg [N], w_err, ps_exit [Pa], Ts_exit [K], v_exit [m/s],
+        mach_exit, W_pass [kg/s]
     """
 
     def __init__(self, area, cfg=0.99, gas=DRY_AIR, name=None):

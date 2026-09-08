@@ -66,6 +66,7 @@ __all__ = [
 
 log = get_logger("manipulator")
 
+#: Reference gravity vector in m/s^2, along negative z.
 GRAVITY_EARTH = np.array([0.0, 0.0, -9.80665])
 
 #: joint types the reader understands. `continuous` is a revolute joint
@@ -712,29 +713,33 @@ def load_urdf(source, gravity=None) -> RigidBodyTree:
 # ==========================================================================
 class Manipulator(Block):
     """A :class:`RigidBodyTree` as a block: torques in, motion out.
-
+    
     States are ``[q, qd]``. The output is a pure function of them, so this
     composes into a feedback diagram without closing an algebraic loop --
     the same discipline the vehicle chassis follows.
-
+    
     Joint damping and viscous friction come from the URDF and are applied
     HERE rather than inside :meth:`RigidBodyTree.inverse_dynamics`, which
     stays the pure rigid-body map. Coulomb friction uses a ``tanh`` around
     zero speed instead of a hard ``sign``, so a joint at rest does not
     chatter; the cost is that true stiction is not modelled.
-
+    
     Joint limits are carried on the model but NOT enforced: an end stop is
     a contact, and the natural way to add one here is a zero-crossing event
     on ``q - upper``.
-
+    
     Parameters
     ----------
-    tree : the model. `load_urdf` builds one.
-    q0, qd0 : initial configuration and joint rates.
-    end_effector : body whose position is published; the last body by
+    tree
+        the model. `load_urdf` builds one.
+    q0, qd0
+        initial configuration and joint rates.
+    end_effector
+        body whose position is published; the last body by
         default.
-    damping, friction : override the URDF values (per joint or scalar).
-
+    damping, friction
+        override the URDF values (per joint or scalar).
+    
     Inputs
         one torque (or force, for a prismatic joint) per moving joint.
     Outputs

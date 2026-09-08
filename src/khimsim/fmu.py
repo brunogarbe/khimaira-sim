@@ -77,34 +77,38 @@ class _FMURealAccess:
 
 
 class FMUCoSimulation(_FMURealAccess, Block):
-    """
-    Wraps an FMI Co-Simulation FMU (FMI 2.0 / 3.0) as a clocked block.
-
+    """Wraps an FMI Co-Simulation FMU (FMI 2.0 / 3.0) as a clocked block.
+    
     The FMU advances itself with its own internal solver: at every tick of
     the block's clock (period = the co-simulation communication step) the
     held outputs are refreshed and doStep() is called. Between ticks the
     outputs hold, exactly like a ZeroOrderHolder -- so the block has no
     direct feedthrough and can sit inside feedback loops.
-
+    
     Timing convention: at tick t the ports expose the FMU's state AT t
     (outputs are read BEFORE stepping), and the inputs sampled at t drive
     the step over [t, t + period). This matches the sampling semantics of
     the other clocked blocks (ZOH, discrete controllers).
-
+    
     Ports: every Real/Float64 variable with causality "input"/"output" is
     mapped, in modelDescription order, keeping the FMI names and units --
     so named-port wiring works: `src.y >> motor.torque_in`.
-
+    
     Parameters
     ----------
-    path         : the .fmu file
-    period       : communication step = tick period of the internal clock
-    clock        : share an existing Clock instead (period is then unused)
-    start_values : {variable name: value} Real parameters/initial values,
+    path
+        the .fmu file
+    period
+        communication step = tick period of the internal clock
+    clock
+        share an existing Clock instead (period is then unused)
+    start_values
+        {variable name: value} Real parameters/initial values,
                    applied during FMU initialization
-    start_time   : experiment start time announced to the FMU; must equal
+    start_time
+        experiment start time announced to the FMU; must equal
                    the Simulator's t_start (default 0.0)
-
+    
     Notes
     -----
     * The FMU is instantiated lazily in initialize(); running the same
@@ -218,44 +222,33 @@ class FMUCoSimulation(_FMURealAccess, Block):
 
 
 class FMUModelExchange(_FMURealAccess, Block):
-    """
-    Wraps an FMI 2.0 Model Exchange FMU as a CONTINUOUS block: the FMU
-    supplies the states, derivatives and outputs, and khimsim's solver
-    integrates them exactly like any hand-written Block -- adaptive steps,
-    solver-grade accuracy, no communication-step staircase.
-
-    Contrast with FMUCoSimulation: outputs here are live algebraic
-    functions of (t, x, u), so a zero-state FMU passes its inputs through
-    with NO delay (and correctly reports direct feedthrough); an FMU with
-    states is integrated together with the rest of the diagram in one
-    global state vector.
-
-    Ports: every Real variable with causality "input"/"output" is mapped,
-    in modelDescription order, keeping FMI names and units (named-port
-    wiring works). start_values sets Real parameters/initial values during
-    FMU initialization; the FMU's initial continuous states (after its
-    initialization-mode event iteration) become the block's x0.
-
-    Events: fully hybrid.
-    * Every FMI EVENT INDICATOR is registered as a khimsim zero-crossing
-      event, so the solver stops exactly on the FMU's discontinuities;
-      the handler runs the FMI event-mode protocol (newDiscreteStates
-      iteration) and splices any changed continuous states back into the
-      global state vector.
-    * FMI TIME EVENTS (eventInfo.nextEventTime) are located through a
-      synthesized guard g(t) = t_next - t: the next instant is only known
-      at runtime, after the previous event, so it cannot be scheduled on
-      a khimsim Clock -- but as a zero-crossing it needs no advance
-      notice.
-    * An FMU requesting termination (terminateSimulation) raises
-      StopSimulation, ending the run cleanly with history intact.
-
-    Limitations (deliberate, for now):
-    * FMI 2.0 only.
-    * Only CONTINUOUS-variability Real inputs become ports (setting a
-      discrete input requires event mode per the FMI state machine).
-    * Step events (completedIntegratorStep) are not surfaced by the scipy
-      solver backend.
+    """Import an FMI 2.0 Model Exchange FMU as a continuous block.
+    
+    The FMU supplies states, derivatives and outputs; khimsim's solver advances
+    those states together with the rest of the system. Outputs are evaluated
+    from the current time, states and inputs. A zero-state FMU can therefore
+    have direct feedthrough without a communication-step delay.
+    
+    Real input and output variables become ports in model-description order,
+    preserving FMI names and units. Only continuous-variability Real inputs
+    are supported. Use `start_values` for Real parameters and initial values.
+    The FMU's continuous states after initialization become the block's `x0`.
+    
+    Event handling
+    --------------
+    * FMI event indicators become zero-crossing guards. Their handlers run
+      the FMI event-mode iteration and apply changed continuous states.
+    * FMI time events use a guard based on the next event time reported by
+      the FMU. The next time can change after an event.
+    * An FMU termination request raises :class:`khimsim.core.StopSimulation`.
+    
+    Limitations
+    -----------
+    Only FMI 2.0 is supported. Discrete inputs requiring FMI event mode are
+    not mapped as ordinary inputs. Step events through
+    `completedIntegratorStep` are not surfaced by the SciPy backend.
+    
+    See :class:`FMUCoSimulation` for FMUs advanced by their own solver.
     """
 
     def __init__(self, path, start_values=None, start_time=0.0, name=None):

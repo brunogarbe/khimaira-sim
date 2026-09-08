@@ -1,32 +1,23 @@
-"""
-SimulatorClaude: a Simulator that owes nothing to scipy.
+"""Independent NumPy implementations of integration and event root finding.
 
-Same aim and interface as khimsim.Simulator, but every numerical routine
-that Simulator borrows from scipy is implemented here from scratch:
+:class:`ClaudeSolver` provides adaptive Dormand-Prince RK45, fixed-step
+RK4 and Euler integration, with cubic-Hermite dense output.
+:func:`brentq` locates event roots.
+:class:`ClaudeAlgebraicSolver` is a damped-Newton algebraic solver.
 
-* ClaudeSolver          -- ODE integration backend:
-                             "RK45"  adaptive Dormand-Prince 5(4) with
-                                     PI-free step control (default)
-                             "RK4"   classic fixed-step Runge-Kutta
-                             "Euler" fixed-step forward Euler
-                           with cubic-Hermite dense output and full
-                           solve_ivp-compatible EVENT semantics (terminal
-                           events, direction filters, root location).
-* brentq                -- Brent's method root finder (event location).
-* ClaudeAlgebraicSolver -- damped-Newton resolver for algebraic loops
-                           (numpy only), a drop-in for the default
-                           fsolve-based one:
-                               System(algebraic_solver=ClaudeAlgebraicSolver())
+:class:`SimulatorClaude` shares the base Simulator's region, clock and
+event orchestration while replacing its integration backend. To also
+replace algebraic-loop solving, supply ClaudeAlgebraicSolver to System.
 
-SimulatorClaude subclasses Simulator, so the hybrid region/clock/event
-engine loop is shared -- that loop contains no scipy calls; scipy enters
-only through the default ScipySolver backend, which this module replaces.
+Typical use::
 
-Usage is identical to Simulator:
+    sim = SimulatorClaude(system)
+    result = sim.run(0.0, 10.0, dt_max=0.01)
+    fixed = SimulatorClaude(system, method="RK4")
 
-    sim = SimulatorClaude(sys)                    # adaptive RK45
-    res = sim.run(0.0, 10.0, dt_max=0.01)
-    sim = SimulatorClaude(sys, method="RK4")      # fixed step = dt_max
+Adaptive tolerances apply to RK45. For fixed-step methods, `dt_max`
+controls the integration step. These independent implementations are
+useful for cross-checking the SciPy-backed simulation path.
 """
 
 import numpy as np
@@ -172,17 +163,19 @@ def _initial_step(fun, t0, y0, f0, t_bound, max_step, rtol, atol):
 # The scipy-free Solver backend
 # ==============================================================================
 class ClaudeSolver(Solver):
-    """
-    ODE integration backend implemented from scratch (numpy only).
-
-    method : "RK45"  adaptive Dormand-Prince 5(4), FSAL, error-controlled
-                     steps (rtol/atol) -- the default, equivalent in use
-                     to ScipySolver's default;
-             "RK4" / "Euler"  fixed-step methods; the step is max_step
-                     (i.e. Simulator.run's dt_max) or (t1-t0)/1000 when
-                     dt_max is not given.
-    rtol, atol : adaptive error control tolerances ("RK45" only).
-
+    """ODE integration backend implemented from scratch (numpy only).
+    
+    method
+        "RK45"  adaptive Dormand-Prince 5(4), FSAL, error-controlled
+        steps (rtol/atol) -- the default, equivalent in use
+        to ScipySolver's default;
+        "RK4" / "Euler"  fixed-step methods; the step is max_step
+        (i.e. Simulator.run's dt_max) or (t1-t0)/1000 when
+        dt_max is not given.
+    
+    rtol, atol
+        adaptive error control tolerances ("RK45" only).
+    
     Event handling mirrors scipy.solve_ivp exactly -- sign-change
     detection between accepted steps (up = g0 <= 0 <= g1, down = g0 >= 0
     >= g1, filtered by each event's .direction), root location on the
@@ -407,19 +400,18 @@ class ClaudeAlgebraicSolver(AlgebraicSolver):
 # The Simulator
 # ==============================================================================
 class SimulatorClaude(Simulator):
-    """
-    Drop-in replacement for Simulator whose integration path uses NO scipy:
+    """Drop-in replacement for Simulator whose integration path uses NO scipy:
     the adaptive RK45 integrator, dense output, event root finding and
     (optionally, via ClaudeAlgebraicSolver on the System) algebraic-loop
     resolution are all implemented in this module.
-
-    Parameters mirror Simulator:
-    ----------
+    
+    Configuration
+    -------------
     system : System (compiled or not -- run() compiles if needed)
     solver : a Solver instance; defaults to ClaudeSolver(method, rtol, atol)
     method : "RK45" (adaptive, default), "RK4" or "Euler" (fixed step)
     rtol, atol : forwarded to the default ClaudeSolver
-
+    
     Everything else -- run(), record=..., SimulationResult, the hybrid
     region/clock/event loop, the no-states sampled path -- is inherited
     unchanged from Simulator (that machinery is scipy-free; scipy enters

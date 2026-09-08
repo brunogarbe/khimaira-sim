@@ -121,7 +121,7 @@ plt.show()
 ```
 src/khimsim/     40 modules: the engine, then blocks written against it
 test/            1339 tests, grouped by what a failure would tell you
-examples/        60 standalone scripts, by domain
+examples/        70 standalone scripts, by domain
 docs/            sphinx sources; notes/ is the long-form prose
 ```
 
@@ -147,37 +147,26 @@ Several record a measured error bound rather than a claim.
 
 ## Building the Documentation
 
+The Sphinx site combines MyST Markdown tutorials and theory, API reference pages
+from public exports, and a catalog of every example. Eight fast examples execute
+as a Sphinx-Gallery collection; tutorial snippets run with the doctest builder.
+
 ```bash
 uv sync --inexact --group docs
-uv run --no-sync sphinx-build -b html docs docs/_build/html
+uv run --no-sync python tools/check_docs.py
 ```
 
-Then open `docs/_build/html/index.html`.
+Open `docs/_build/html/index.html`. The check fails on Sphinx diagnostics,
+missing public API entries, stale example metadata, failing gallery/tutorial
+assertions, or broken local HTML links. CI builds with only core and docs
+dependencies on Linux and Windows. `--inexact` preserves already installed
+extras; `--no-sync` prevents a later command from pruning them.
 
-Both flags earn their place. `--inexact` keeps a plain sync from
-*uninstalling* whatever extras are already in the environment -- syncing one
-group otherwise prunes everything outside it, which quietly removes the
-whole `validation` extra. `--no-sync` then stops `uv run` doing the same
-prune on its way to the command.
-
-`make html` and `.\make.bat html` do the same thing and are wired to
-`docs` -> `docs/_build`, but both need `sphinx-build` on `PATH`, so activate
-the environment first.
-
-What a build does:
-
-* **`sphinx.ext.apidoc` regenerates `docs/api/`** from `src/khimsim` -- 40
-  module pages, from the docstrings. Neither `docs/api/` nor `docs/_build/`
-  is tracked; the checked-in copy that used to be there had drifted into
-  naming three modules that no longer existed and missing twenty-three that
-  did.
-* **`myst-parser` renders `docs/notes/`** -- the same markdown files that
-  read on the repository become pages of the site, ordered by `index.rst`.
-
-It currently ends with ~207 warnings. They are pre-existing: docstring
-reStructuredText that docutils dislikes, plus ambiguous cross-references
-caused by the lazy-import `__init__` re-exporting every name under two
-paths. The build is not `-W` clean, so do not gate CI on that yet.
+Narrative sources live under `docs/start`, `tutorials`, `guides`, `theory` and
+`development`. Edit Python docstrings for API content and
+`examples/manifest.json` for example metadata. `docs/_generated` and
+`docs/_build` are generated; do not edit or commit them. See
+[documentation development](docs/development/index.md) for conventions.
 
 ---
 

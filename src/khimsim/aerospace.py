@@ -50,17 +50,20 @@ __all__ = ["RigidBody6DOF", "StandardAtmosphere"]
 
 class StandardAtmosphere(Block):
     """The 1976 standard atmosphere as a block.
-
-    Inputs  : [altitude above sea level, m]
-    Outputs : [temperature K, pressure Pa, density kg/m^3, speed of
-              sound m/s]
-
+    
+    Inputs
+        [altitude above sea level, m]
+    
+    Outputs
+        [temperature K, pressure Pa, density kg/m^3, speed of
+        sound m/s]
+    
     The column itself is `khimsim.atmosphere.standard_atmosphere`, which
     carries every ISA layer to 51 km. This block used to fit two layers
     and stop at 20 km, and disagreed with the library's other atmosphere
     by 9% in density at 15 km -- the kind of difference that gets blamed
     on the aerodynamics.
-
+    
     `dT` offsets the temperature for a hot or cold day, leaving the
     pressure column standard.
     """
@@ -80,17 +83,21 @@ class StandardAtmosphere(Block):
 
 
 class RigidBody6DOF(Block):
-    """
-    Rigid Body 6 Degrees of Freedom equations of motion block.
+    """Rigid Body 6 Degrees of Freedom equations of motion block.
     States (13 elements):
+    
       [0:3]  - Position p_xyz (m) in Inertial Frame
       [3:6]  - Velocity v_body (m/s) in Body Frame [u, v, w]
       [6:10] - Attitude Quaternion q_wxyz [q0, q1, q2, q3]
       [10:13]- Angular Rates omega_body (rad/s) in Body Frame [p, q, r]
+    
     Inputs:
+    
       [0:3]  - External forces F_body [Fx, Fy, Fz] (N)
       [3:6]  - External moments M_body [Mx, My, Mz] (Nm)
+    
     Outputs:
+    
       [0:3]  - Position p_xyz (m)
       [3:6]  - Body velocity v_body (m/s)
       [6:10] - Quaternion q_wxyz

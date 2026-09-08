@@ -35,3 +35,6 @@ examples/**/*.html
 examples/**/*.svg
 # examples/data/ex02_block_diagram_svg.py writes this into the CWD
 /block_diagram.svg
+
+# Generated Sphinx API, catalog, and gallery sources/output
+docs/_generated/

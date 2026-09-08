@@ -36,9 +36,9 @@ __all__ = ["ChirpGenerator", "FreeSpaceLoss"]
 
 
 class ChirpGenerator(Block):
-    """
-    Stateless Linear Frequency Modulated (LFM) pulsed radar waveform source block.
+    """Stateless Linear Frequency Modulated (LFM) pulsed radar waveform source block.
     Outputs:
+    
       [0]: chirp (instantaneous signal value)
     """
 
@@ -67,13 +67,15 @@ class ChirpGenerator(Block):
 
 
 class FreeSpaceLoss(Block):
-    """
-    Free space path loss attenuation block.
+    """Free space path loss attenuation block.
     Supports both one-way Friis transmission loss and two-way radar equation loss.
     Inputs:
+    
       [0]: Pt (transmitted power, W)
       [1]: d (distance to target, m)
+    
     Outputs:
+    
       [0]: Pr (received power, W)
     """
 

@@ -1,5 +1,4 @@
-"""
-High-fidelity F-16 aerodynamics: the NASA TP-1538 (Nguyen 1979) lookup-table
+"""High-fidelity F-16 aerodynamics: the NASA TP-1538 (Nguyen 1979) lookup-table
 model, as reproduced in Stevens & Lewis and the open `nlplant.c` / AeroBench
 simulations.
 
@@ -11,8 +10,8 @@ evaluated by calling their output() (bilinear / linear interpolation with
 edge clipping), so the same interpolation code that wires into a diagram also
 drives the aircraft here.
 
-Table axes (degrees): alpha in [-10, 45] (12 pts), |beta| in [0, 30] (7 pts),
-elevator in [-24, 24] (5 pts). Cl and Cn are odd in beta (evaluated at |beta|
+Table axes (degrees): alpha in [-10, 45] (12 pts), ``|beta|`` in [0, 30] (7 pts),
+elevator in [-24, 24] (5 pts). Cl and Cn are odd in beta (evaluated at ``|beta|``
 with the sign restored); the control-derivative tables (dlda, dldr, dnda,
 dndr) are taken even in beta.
 """

@@ -10,8 +10,8 @@ This document provides architectural details, conventions, and design patterns o
 khimaira-sim/
 ├── src/khimsim/          40 modules -- see below
 ├── test/                 grouped by what a failure tells you; test/README.md
-├── examples/             60 standalone scripts by domain; examples/README.md
-├── docs/                 sphinx sources; api/ is generated, notes/ is prose
+├── examples/             70 standalone scripts by domain; examples/README.md
+├── docs/                 Sphinx + MyST; _generated/ is derived, tutorials/theory are prose
 └── references/           papers the models came from (not tracked)
 ```
 

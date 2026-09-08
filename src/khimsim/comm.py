@@ -46,12 +46,14 @@ __all__ = ["MultipathChannel", "QAMDemodulator", "QAMModulator"]
 
 
 class QAMModulator(Block):
-    """
-    Discrete-time Square QAM Modulator block.
+    """Discrete-time Square QAM Modulator block.
     Maps an integer symbol [0, M-1] to a complex coordinate [I, Q].
     Inputs:
+    
       [0]: symbol (integer)
+    
     Outputs:
+    
       [0]: I (in-phase component)
       [1]: Q (quadrature component)
     """
@@ -85,13 +87,15 @@ class QAMModulator(Block):
 
 
 class QAMDemodulator(Block):
-    """
-    Discrete-time Square QAM Demodulator block.
+    """Discrete-time Square QAM Demodulator block.
     Maps complex coordinates [I, Q] to the nearest integer symbol [0, M-1].
     Inputs:
+    
       [0]: I (in-phase component)
       [1]: Q (quadrature component)
+    
     Outputs:
+    
       [0]: symbol (integer)
     """
 

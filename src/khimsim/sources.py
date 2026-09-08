@@ -177,15 +177,16 @@ class Constant(Block):
 
 class Step(Block):
     """Step input block.
-
+    
     Generates a step signal supporting single/multiple output ports and single/multiple
     step time transitions per port. The step times are fixed at construction, so the
     transitions are scheduled exactly with a one-shot ListClock.
-
+    
     Attributes:
+    
             step_time (float | Iterable[float]): The time transition(s) where the step(s) occur.
-            step_value (float | Iterable[float] | Iterable[Iterable[float]]): The value(s) of the step(s).
-            initial_value (float | Iterable[float] | None): The initial value(s) of the output before any step.
+            step_value (float ``| Iterable[float] |`` Iterable[Iterable[float]]): The value(s) of the step(s).
+            initial_value (float ``| Iterable[float] |`` None): The initial value(s) of the output before any step.
             port_times (list[list[float]]): Time transitions for each output port.
             port_values (list[list[float]]): Value transitions (including initial value) for each output port.
             clock (ListClock): The bound clock scheduling transition events.
@@ -372,15 +373,15 @@ class Step(Block):
 
 class Sine(Block):
     """Sine wave generator block.
-
+    
     Generates one or more sine waves of the form:
         y = amplitude * sin(frequency * t + phase) + bias
-
+    
     Attributes:
-            amplitude (np.ndarray): The amplitude of each sine wave output.
-            frequency (np.ndarray): The frequency (rad/s) of each sine wave.
-            phase (np.ndarray): The phase offset (rad) of each sine wave.
-            bias (np.ndarray): The bias/offset value of each sine wave.
+            amplitude (numpy.ndarray): The amplitude of each sine wave output.
+            frequency (numpy.ndarray): The frequency (rad/s) of each sine wave.
+            phase (numpy.ndarray): The phase offset (rad) of each sine wave.
+            bias (numpy.ndarray): The bias/offset value of each sine wave.
     """
 
     def __init__(
@@ -474,15 +475,15 @@ class Sine(Block):
 
 class FromFile(Block):
     """Reads signal data from a text file and interpolates values at the current time.
-
+    
     The file format should have columns separated by space, tab, or comma.
     The first column must be time, and subsequent columns are output signal values.
-
+    
     Attributes:
             filepath (str): Path to the loaded text file.
-            time_data (np.ndarray): The time array loaded from the first column.
-            val_data (np.ndarray): The output signal array loaded from the remaining columns.
-            initial_value (np.ndarray): The initial value(s) before the file's start time.
+            time_data (numpy.ndarray): The time array loaded from the first column.
+            val_data (numpy.ndarray): The output signal array loaded from the remaining columns.
+            initial_value (numpy.ndarray): The initial value(s) before the file's start time.
     """
 
     def __init__(
@@ -574,13 +575,13 @@ class FromFile(Block):
 
 class Ramp(Block):
     """Generates a ramp signal starting at a specified time.
-
+    
     Supports multi-dimensional output ports if any parameter is a vector.
-
+    
     Attributes:
-            slope (np.ndarray): The slope of the ramp(s).
-            start_time (np.ndarray): The starting time(s) of the ramp(s).
-            initial_value (np.ndarray): The initial value(s) before the start time.
+            slope (numpy.ndarray): The slope of the ramp(s).
+            start_time (numpy.ndarray): The starting time(s) of the ramp(s).
+            initial_value (numpy.ndarray): The initial value(s) before the start time.
     """
 
     def __init__(
@@ -674,10 +675,10 @@ class Ramp(Block):
 
 class Repeating(Block):
     """Generates a repeating sequence by periodic modulo lookup.
-
+    
     Attributes:
-            times (np.ndarray): The time points defining the sequence period.
-            values (np.ndarray): The output signal values at the corresponding time points.
+            times (numpy.ndarray): The time points defining the sequence period.
+            values (numpy.ndarray): The output signal values at the corresponding time points.
             period (float): The sequence period length.
     """
 
@@ -761,12 +762,12 @@ class Repeating(Block):
 
 class Random(Block):
     """Generates discrete random (Gaussian) noise updated at clock ticks.
-
+    
     Attributes:
-            mean (np.ndarray): The mean value(s) of the normal distribution.
-            std (np.ndarray): The standard deviation(s) of the normal distribution.
-            rng (np.random.Generator): The random number generator instance.
-            y_hold (np.ndarray): The current state/output value of the random noise.
+            mean (numpy.ndarray): The mean value(s) of the normal distribution.
+            std (numpy.ndarray): The standard deviation(s) of the normal distribution.
+            rng (numpy.random.Generator): The random number generator instance.
+            y_hold (numpy.ndarray): The current state/output value of the random noise.
     """
 
     def __init__(
@@ -932,17 +933,17 @@ class _PulseEdgeClock(Clock):
 
 class Pulse(Block):
     """Generates a periodic pulse train.
-
+    
     period, duty_cycle and phase_delay are all fixed at construction, so
-    both edges of every pulse are known in advance. A _PulseEdgeClock
+    both edges of every pulse are known in advance. A Clock
     schedules exact stops at them.
-
+    
     Attributes:
             period (float): The pulse period.
             duty_cycle (float): The pulse duty cycle.
             phase_delay (float): The pulse phase delay.
-            amplitude (np.ndarray): The pulse amplitude(s).
-            clock (_PulseEdgeClock): Bound edge-clock if duty_cycle is between (0, 1).
+            amplitude (numpy.ndarray): The pulse amplitude(s).
+            clock (Clock): Bound edge-clock if duty_cycle is between (0, 1).
     """
 
     def __init__(
@@ -1117,14 +1118,14 @@ class Equation(Block):
 
 class Square(Block):
     """Generates a periodic square wave.
-
+    
     Attributes:
             period (float): The wave period.
             duty_cycle (float): The wave duty cycle (fraction of period when wave is high).
             phase_delay (float): Phase delay in seconds.
-            amplitude (np.ndarray): Amplitude of each square wave output.
-            bias (np.ndarray): Bias/offset of each square wave output.
-            clock (_PulseEdgeClock): Bound edge-clock if duty_cycle is between (0, 1).
+            amplitude (numpy.ndarray): Amplitude of each square wave output.
+            bias (numpy.ndarray): Bias/offset of each square wave output.
+            clock (Clock): Bound edge-clock if duty_cycle is between (0, 1).
     """
 
     def __init__(
@@ -1243,14 +1244,14 @@ class Square(Block):
 
 class Triangular(Block):
     """Generates a periodic triangular wave.
-
+    
     Attributes:
             period (float): The wave period.
             phase_delay (float): Phase delay in seconds.
             width (float): Duty cycle / rising width fraction of the triangle (0 to 1).
-            amplitude (np.ndarray): Amplitude of each triangular wave output.
-            bias (np.ndarray): Bias/offset of each triangular wave output.
-            clock (_PulseEdgeClock): Bound edge-clock if width is between (0, 1).
+            amplitude (numpy.ndarray): Amplitude of each triangular wave output.
+            bias (numpy.ndarray): Bias/offset of each triangular wave output.
+            clock (Clock): Bound edge-clock if width is between (0, 1).
     """
 
     def __init__(
@@ -1389,14 +1390,14 @@ class Triangular(Block):
 
 class Sawtooth(Block):
     """Generates a periodic sawtooth wave.
-
+    
     Attributes:
             period (float): The wave period.
             phase_delay (float): Phase delay in seconds.
             width (float): Duty cycle / rising width fraction of the sawtooth (0 to 1).
-            amplitude (np.ndarray): Amplitude of each sawtooth wave output.
-            bias (np.ndarray): Bias/offset of each sawtooth wave output.
-            clock (_PulseEdgeClock): Bound edge-clock if width is between (0, 1).
+            amplitude (numpy.ndarray): Amplitude of each sawtooth wave output.
+            bias (numpy.ndarray): Bias/offset of each sawtooth wave output.
+            clock (Clock): Bound edge-clock if width is between (0, 1).
     """
 
     def __init__(
@@ -1540,17 +1541,17 @@ class Sawtooth(Block):
 
 class Chirp(Block):
     """Generates a frequency sweep (chirp) signal.
-
+    
     theta(t) = 2 * pi * (f0 * t + 0.5 * (f1 - f0) / t1 * t^2) + phase
     y = amplitude * sin(theta(t)) + bias
-
+    
     Attributes:
             f0 (float): Start frequency in Hz.
             f1 (float): End frequency in Hz.
             t1 (float): Sweep time in seconds.
-            amplitude (np.ndarray): Amplitude of each chirp output.
-            phase (np.ndarray): Initial phase offset of each chirp output in radians.
-            bias (np.ndarray): Bias/offset of each chirp output.
+            amplitude (numpy.ndarray): Amplitude of each chirp output.
+            phase (numpy.ndarray): Initial phase offset of each chirp output in radians.
+            bias (numpy.ndarray): Bias/offset of each chirp output.
     """
 
     def __init__(
@@ -1653,11 +1654,11 @@ class Chirp(Block):
 
 class _StairClock(Clock):
     """Ticks at transition times of a repeating sequence staircase.
-
+    
     Attributes:
-            durations (np.ndarray): The durations of each staircase level.
+            durations (numpy.ndarray): The durations of each staircase level.
             period (float): Total period of one sequence cycle.
-            offsets (np.ndarray): Transition times within one period cycle.
+            offsets (numpy.ndarray): Transition times within one period cycle.
             name (str): Name of the clock.
             counter (int): Current tick counter.
     """
@@ -1701,13 +1702,13 @@ class _StairClock(Clock):
 
 class RepeatingStair(Block):
     """Generates a repeating sequence staircase.
-
+    
     Attributes:
-            durations (np.ndarray): Durations of each staircase level.
-            values (np.ndarray): Values of the staircase at each level.
+            durations (numpy.ndarray): Durations of each staircase level.
+            values (numpy.ndarray): Values of the staircase at each level.
             period (float): Total period of one sequence cycle.
-            offsets (np.ndarray): Transition times within one period cycle.
-            clock (_StairClock): Bound stair clock scheduling transitions.
+            offsets (numpy.ndarray): Transition times within one period cycle.
+            clock (Clock): Bound stair clock scheduling transitions.
     """
 
     def __init__(
@@ -1795,9 +1796,9 @@ class RepeatingStair(Block):
 
 class BandLimitedWhiteNoise(Random):
     """Generates band limited white noise with specified PSD and sample time.
-
+    
     Attributes:
-            psd (np.ndarray): Power Spectral Density / Noise power of the noise.
+            psd (numpy.ndarray): Power Spectral Density / Noise power of the noise.
             sample_time (float): Correlation / sample time of the noise.
     """
 

@@ -195,15 +195,22 @@ class BeamModes:
 # ==============================================================================
 class ModalBody(Block):
     """A flexible body as a handful of damped modal oscillators.
-
-    States  : [q (n_modes), q_dot (n_modes)]
-    Inputs  : forces at the input stations (N)
-    Outputs : displacements at the output stations (m), then the modal
-              coordinates
-
+    
+    States
+        [q (n_modes), q_dot (n_modes)]
+    
+    Inputs
+        forces at the input stations (N)
+    
+    Outputs
+        displacements at the output stations (m), then the modal
+        coordinates
+    
+    ::
+    
         q_n'' + 2 zeta_n omega_n q_n' + omega_n^2 q_n = sum_k phi_n(x_k) F_k
         w(x) = sum_n phi_n(x) q_n
-
+    
     Two states per mode, no matter how big the structure is. What the
     truncation costs is the *static* contribution of the modes left out:
     a load pushing on a station will produce slightly too little

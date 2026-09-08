@@ -55,11 +55,14 @@ __all__ = [
 ]
 
 #: standard gravitational parameter of Earth, m^3/s^2
+#: Earth gravitational parameter in m^3/s^2.
 EARTH_MU = 3.986004418e14
 #: equatorial radius, m
+#: Earth reference equatorial radius in m.
 EARTH_RADIUS = 6378137.0
 #: second zonal harmonic -- the oblateness term, and by a wide margin the
 #: largest perturbation on a low Earth orbit
+#: Earth second zonal harmonic coefficient (dimensionless).
 EARTH_J2 = 1.08262668e-3
 
 
@@ -218,20 +221,27 @@ def elements_to_state(a, e, inclination, raan, argp, nu, mu=EARTH_MU):
 # ==============================================================================
 class TwoBody(Block):
     """Point-mass orbital motion, with a port for everything else.
-
-    States  : [r (3, m), v (3, m/s)]
-    Inputs  : [perturbing acceleration (3, m/s^2)]
-    Outputs : [r (3), v (3), radius, speed, specific energy, specific
-              angular momentum magnitude]
-
-        dv/dt = -mu r / |r|^3 + a_perturbing
-
+    
+    States
+        [r (3, m), v (3, m/s)]
+    
+    Inputs
+        [perturbing acceleration (3, m/s^2)]
+    
+    Outputs
+        [r (3), v (3), radius, speed, specific energy, specific
+        angular momentum magnitude]
+    
+    ::
+    
+        dv/dt = -mu r / ``|r|``^3 + a_perturbing
+    
     The perturbation port is the whole design: the propagator models the
     central body and nothing else, and `J2Gravity`, `AtmosphericDrag`, a
     thruster or a third body each contribute their own acceleration
     through a `Sum`. What is being modelled is then visible in the
     diagram instead of hidden behind constructor flags.
-
+    
     The reported specific energy and angular momentum are the two
     integrals a two-body propagator must conserve, so they are the
     cheapest possible check that a run is behaving.
@@ -400,12 +410,17 @@ class ExponentialAtmosphere(Block):
 
 class AtmosphericDrag(Block):
     """Drag from the co-rotating atmosphere.
-
-    Inputs  : [r (3), v (3), density (kg/m^3)]
-    Outputs : [acceleration (3, m/s^2)]
-
-        a = -1/2 rho |v_rel| v_rel / B,   B = m / (Cd A)
-
+    
+    Inputs
+        [r (3), v (3), density (kg/m^3)]
+    
+    Outputs
+        [acceleration (3, m/s^2)]
+    
+    ::
+    
+        a = -1/2 rho ``|v_rel|`` v_rel / B,   B = m / (Cd A)
+    
     `B` is the ballistic coefficient, which is the only thing that
     matters -- mass, area and drag coefficient never appear separately.
     The relative velocity subtracts the atmosphere's rotation with the
@@ -448,22 +463,29 @@ class AtmosphericDrag(Block):
 # ==============================================================================
 class SpacecraftAttitude(Block):
     """Rigid-body attitude: Euler's equations plus a quaternion.
-
-    States  : [q (4, scalar first), omega (3, rad/s body)]
-    Inputs  : [external torque (3, N m body), reaction torque from
-              internal devices (3, N m on the body)]
-    Outputs : [q (4), omega (3), body angular momentum (3), kinetic
-              energy (J), quaternion norm]
-
+    
+    States
+        [q (4, scalar first), omega (3, rad/s body)]
+    
+    Inputs
+        [external torque (3, N m body), reaction torque from
+        internal devices (3, N m on the body)]
+    
+    Outputs
+        [q (4), omega (3), body angular momentum (3), kinetic
+        energy (J), quaternion norm]
+    
+    ::
+    
         I domega/dt = tau_ext + tau_reaction - omega x (I omega + h_w)
-
+    
     Both torque triples are *on the body* and both add, which is what
     makes `ReactionWheel` wire straight in: a wheel reports the torque it
     applies to its spacecraft, already negated, so there is no sign to
     remember at the connection. `wheel_momentum` is a constant bias in
     the gyroscopic term, for a spacecraft carrying stored momentum it is
     not otherwise tracking.
-
+    
     The `omega x I omega` term is the gyroscopic coupling, and it is what
     makes a torque-free asymmetric body tumble rather than spin steadily
     about an arbitrary axis. The quaternion is renormalized in the
@@ -561,12 +583,17 @@ class SpacecraftAttitude(Block):
 
 class ReactionWheel(Block):
     """One momentum wheel on one axis.
-
-    States  : [wheel speed (rad/s)]
-    Inputs  : [commanded torque (N m)]
-    Outputs : [reaction torque on the body (N m), wheel speed, stored
-              momentum (N m s), saturation fraction]
-
+    
+    States
+        [wheel speed (rad/s)]
+    
+    Inputs
+        [commanded torque (N m)]
+    
+    Outputs
+        [reaction torque on the body (N m), wheel speed, stored
+        momentum (N m s), saturation fraction]
+    
     The reaction torque is the negative of what the wheel accelerates
     with, which is the whole point: a wheel produces control torque by
     storing momentum, and it can only keep doing that until it runs out

@@ -99,24 +99,29 @@ def _call(fn, t, x, u, dim_state, dim_input):
 
 class DynamicalSystem(Block):
     """A block defined the SimuPy way: callables + dimensions.
-
+    
     Parameters
     ----------
-    state_equation_function : callable or None
+    state_equation_function
+        callable or None
         ``dx/dt = f(t, x, u)`` when ``dt == 0``; ``x[k+1] = f(t, x, u)``
         when ``dt > 0``. Drops ``u`` when ``dim_input == 0``.
-    output_equation_function : callable or None
+    output_equation_function
+        callable or None
         ``y = g(t, x)`` if ``dim_state > 0``, else ``y = g(t, u)``.
         Defaults to :func:`full_state_output` for stateful systems.
-    event_equation_function : callable or None
+    event_equation_function
+        callable or None
         Zero-crossing function; returns a scalar or a vector of length
         ``num_events``.
-    update_equation_function : callable or None
+    update_equation_function
+        callable or None
         Applied at a zero crossing; its return value replaces the state.
     dim_state, dim_input, dim_output : int
     num_events : int
         Length of ``event_equation_function``'s return value.
-    event_directions : int or sequence of int
+    event_directions
+        int or sequence of int
         Crossing direction per event (``0`` = either way, as in SimuPy;
         ``+1``/``-1`` restrict it). khimsim extension, used by
         :class:`SwitchedSystem` to keep a guard that rests at zero after a
@@ -124,7 +129,8 @@ class DynamicalSystem(Block):
     dt : float
         ``0`` for continuous time; ``> 0`` makes it a discrete-time block
         sampled by a :class:`~khimsim.core.PeriodicClock` of that period.
-    initial_condition : array_like or None
+    initial_condition
+        array_like or None
     """
 
     def __init__(
@@ -640,33 +646,38 @@ def lambdify_with_vector_args(time_symbol, vector_groups, expr, shape=None):
 
 class SymbolicDynamicalSystem(DynamicalSystem):
     """A block whose equations are sympy expressions.
-
+    
     The expressions are validated, have `constants_values` substituted into
     them, and are compiled to numeric callables once at construction; from
     then on the block is an ordinary :class:`DynamicalSystem`.
-
+    
     Parameters
     ----------
-    state_equation : sequence of sympy expressions
+    state_equation
+        sequence of sympy expressions
         ``dx/dt`` when ``dt == 0``, ``x[k+1]`` when ``dt > 0``. One entry
         per state.
-    state : sequence of sympy symbols
+    state
+        sequence of sympy symbols
         The state vector, usually ``sympy.physics.mechanics.dynamicsymbols``.
-    input_ : sequence of sympy symbols
+    input_
+        sequence of sympy symbols
         The input vector. Trailing underscore as in SimuPy, since ``input``
         is a builtin.
-    output_equation : sequence of sympy expressions
+    output_equation
+        sequence of sympy expressions
         Defaults to `state` (full-state output). For a stateful system it
         may not reference `input_`: as in SimuPy, a system with state has
         no direct feedthrough.
     constants_values : dict
         ``{symbol: value}`` substituted into every equation. Any symbol left
         over after substitution is an error.
-    time_symbol : sympy Symbol
+    time_symbol
+        sympy Symbol
         The independent variable, ``dynamicsymbols._t`` by default.
     dt, initial_condition, name, clock
         As for :class:`DynamicalSystem`.
-
+    
     Attributes
     ----------
     state_jacobian_equation_function : callable

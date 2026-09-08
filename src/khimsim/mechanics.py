@@ -1,8 +1,7 @@
-"""
-Constrained multibody mechanisms as khimsim blocks.
+"""Constrained multibody mechanisms as khimsim blocks.
 
 A mechanism with kinematic constraints is a differential-algebraic equation
-(DAE):
+(DAE)::
 
     M(q) q'' = Q(t, q, q') + G(q)^T lambda      (equations of motion)
     g(q) = 0                                     (holonomic constraints)
@@ -11,7 +10,7 @@ with q the (possibly redundant) generalized coordinates, M the mass matrix,
 Q the applied generalized forces, g the constraint vector, G = dg/dq its
 Jacobian, and lambda the Lagrange multipliers (the constraint forces are
 G^T lambda). khimsim integrates ODEs, so ConstrainedMechanism reduces the
-index-3 DAE to an ODE the usual way:
+index-3 DAE to an ODE the usual way::
 
   * differentiate g(q)=0 twice -> the ACCELERATION constraint
         G q'' = -Gdot q'      (Gdot q' is the directional derivative of G
@@ -40,30 +39,39 @@ __all__ = ["ConstrainedMechanism"]
 
 
 class ConstrainedMechanism(Block):
-    """
-    A constrained multibody mechanism.
-
+    """A constrained multibody mechanism.
+    
     Parameters
     ----------
-    mass      : the (n x n) mass matrix -- a constant array, or a callable
+    mass
+        the (n x n) mass matrix -- a constant array, or a callable
                 q -> M(q) for configuration-dependent inertia.
-    forces    : callable (t, q, qd) -> Q, the applied generalized forces
+    forces
+        callable (t, q, qd) -> Q, the applied generalized forces
                 (n,). Default: no applied force (zeros).
-    constraint: callable q -> g(q), the holonomic constraints (m,). Omit for
+    constraint
+        callable q -> g(q), the holonomic constraints (m,). Omit for
                 an unconstrained system (m = 0).
-    jacobian  : callable q -> G(q) = dg/dq, shape (m, n). Omitted ->
+    jacobian
+        callable q -> G(q) = dg/dq, shape (m, n). Omitted ->
                 central finite differences of `constraint`.
-    q0, qd0   : initial positions / velocities (n,). q0 SHOULD satisfy
+    q0, qd0
+        initial positions / velocities (n,). q0 SHOULD satisfy
                 g(q0)=0 and qd0 should satisfy G(q0) qd0 = 0 (consistent
                 initial conditions); Baumgarte will pull small violations
                 back but cannot invent the manifold.
-    alpha,beta: Baumgarte velocity / position feedback gains (use alpha ~
+    alpha,beta
+        Baumgarte velocity / position feedback gains (use alpha ~
                 beta for critical damping of the constraint error). Larger
                 = stiffer correction; too large stiffens the ODE.
-    names     : optional per-coordinate labels for the position outputs.
-    fd_eps    : finite-difference step for the Jacobian / its time
+    names
+        optional per-coordinate labels for the position outputs.
+    fd_eps
+        finite-difference step for the Jacobian / its time
                 derivative when `jacobian` is not supplied.
-
+    
+    Notes
+    -----
     Outputs (in order): q[0..n-1], qd[0..n-1], lambda[0..m-1]. The Lagrange
     multipliers give the constraint forces (G^T lambda), e.g. the rod
     tension in a pendulum.

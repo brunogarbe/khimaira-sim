@@ -1,8 +1,7 @@
-"""
-Ground vehicle dynamics: tires, wheels, a planar chassis and a driver.
+"""Ground vehicle dynamics: tires, wheels, a planar chassis and a driver.
 
 Scope is the handling/ride core of a vehicle-dynamics library -- the part
-that is physics rather than plumbing:
+that is physics rather than plumbing::
 
     SteeringManeuver -> delta ------------------------------+
     LongitudinalDriver -> accel/brake -> Wheel -> omega ->  |
@@ -19,6 +18,8 @@ WHY IT IS SPLIT THIS WAY
     port, so if the wheel's outputs declared the tire force as an input the
     compiler would see a cycle and hand the pair to the algebraic solver --
     every step, for a loop that does not actually exist.
+
+::
 
     So the split follows the real dependency: `Wheel` integrates omega and
     its output is a pure function of that state (no feedthrough), while
@@ -106,31 +107,37 @@ def fiala_lateral(alpha, Fz, mu, C_alpha):
 
 class FialaTire(Block):
     """A tire that computes its own slip from the hub kinematics.
-
+    
     Like the blockset's "Fiala Wheel", this block owns the slip
     calculation as well as the force generation: give it the wheel speed,
     the hub velocity and the normal load and it returns the contact-patch
     forces. Keeping the algebra here -- and out of :class:`Wheel` -- is
     what keeps the wheel/tire pair from looking like an algebraic loop.
-
+    
     Combined slip is FRICTION-CIRCLE LIMITING, not Fiala's own combined
     derivation: the two pure-slip forces are computed independently and,
     if their vector sum exceeds ``mu Fz``, both are scaled back onto the
     circle. It is continuous, cheap, and correct at the limit and in the
     linear region; it is approximate in between, where a full combined
     brush model or Magic Formula would differ.
-
+    
     Parameters
     ----------
-    C_kappa, C_alpha : longitudinal and cornering stiffness (N, N/rad).
-    mu : peak friction coefficient.
-    Re : effective rolling radius (m). Must match the :class:`Wheel`.
-    pneumatic_trail : trail at zero slip (m) for the aligning moment.
+    C_kappa, C_alpha
+        longitudinal and cornering stiffness (N, N/rad).
+    mu
+        peak friction coefficient.
+    Re
+        effective rolling radius (m). Must match the :class:`Wheel`.
+    pneumatic_trail
+        trail at zero slip (m) for the aligning moment.
         ``Mz = -t Fy`` with ``t`` falling linearly to zero at the critical
         slip angle -- a standard simplification, not Fiala's Mz.
-    v_low : speed below which the slip denominators are regularised (m/s).
-    steered : when True the block takes a steer-angle input.
-
+    v_low
+        speed below which the slip denominators are regularised (m/s).
+    steered
+        when True the block takes a steer-angle input.
+    
     Inputs
         ``omega`` (rad/s), ``vx`` (m/s, body frame), ``vy_axle`` (m/s,
         lateral velocity of this axle), ``Fz`` (N), and ``delta`` (rad)
@@ -288,24 +295,28 @@ class FialaTire(Block):
 # ==========================================================================
 class Wheel(Block):
     """Wheel rotational dynamics: ``J omega' = tau_drive - tau_brake - Fx Re``.
-
+    
     Its output is a pure function of its state, deliberately: the tire
     force it consumes never reaches its outputs, so the compiler does not
     mistake the wheel/tire pair for an algebraic loop.
-
+    
     Brake torque always opposes rotation, through a ``tanh`` around zero
     speed rather than a hard ``sign``. That regularisation is what keeps a
     locked wheel from chattering; it also means this block models
     approach-to-lock but not true stick-slip, for which the brake torque
     would have to switch mode on a located zero crossing.
-
+    
     Parameters
     ----------
-    J : rotational inertia (kg m^2).
-    Re : effective rolling radius (m). Must match the :class:`FialaTire`.
-    omega0 : initial wheel speed (rad/s).
-    omega_eps : width of the tanh around zero speed (rad/s).
-
+    J
+        rotational inertia (kg m^2).
+    Re
+        effective rolling radius (m). Must match the :class:`FialaTire`.
+    omega0
+        initial wheel speed (rad/s).
+    omega_eps
+        transition scale of the tanh around zero speed (rad/s).
+    
     Inputs
         ``tau_drive`` (Nm), ``tau_brake`` (Nm, magnitude), ``Fx`` (N).
     Outputs
@@ -354,7 +365,7 @@ class Wheel(Block):
 # ==========================================================================
 class VehicleBody3DOF(Block):
     """Planar (bicycle) vehicle body: longitudinal, lateral and yaw.
-
+    
     States are ``[vx, vy, r, psi, X, Y, ax, ay]``. The last two are the
     accelerations passed through a first-order lag of time constant
     `tau_load`, standing in for the suspension: that is what lets the
@@ -362,22 +373,31 @@ class VehicleBody3DOF(Block):
     current tire forces, which is what would otherwise make load transfer
     an algebraic loop. Everything this block outputs is a function of its
     states, so no loop can close through it.
-
+    
     Front tire forces come in the FRONT WHEEL frame and are resolved by
     the steer angle here; rear forces are already in the body frame.
-
+    
     Parameters
     ----------
-    mass : vehicle mass (kg).
-    Izz : yaw inertia (kg m^2).
-    a, b : distance from CG to the front and rear axle (m).
-    h_cg : CG height (m), which sets the longitudinal load transfer.
-    Cd, frontal_area, rho : aerodynamic drag.
-    Crr : rolling resistance coefficient.
-    tau_load : suspension lag on the load transfer (s).
-    v_low : speed below which slip denominators are regularised (m/s).
-    x0 : initial ``[vx, vy, r, psi, X, Y]`` (accelerations start at zero).
-
+    mass
+        vehicle mass (kg).
+    Izz
+        yaw inertia (kg m^2).
+    a, b
+        distance from CG to the front and rear axle (m).
+    h_cg
+        CG height (m), which sets the longitudinal load transfer.
+    Cd, frontal_area, rho
+        aerodynamic drag.
+    Crr
+        rolling resistance coefficient.
+    tau_load
+        suspension lag on the load transfer (s).
+    v_low
+        speed below which slip denominators are regularised (m/s).
+    x0
+        initial ``[vx, vy, r, psi, X, Y]`` (accelerations start at zero).
+    
     Inputs
         ``Fxf``, ``Fyf`` (N, front wheel frame), ``Fxr``, ``Fyr`` (N, body
         frame), ``delta`` (rad).
@@ -550,12 +570,12 @@ class VehicleBody3DOF(Block):
 
 class VehicleBody4Wheel(Block):
     """Planar body with four corners, so load transfers sideways as well.
-
+    
     Same three degrees of freedom as :class:`VehicleBody3DOF` -- there is
     still no roll DOF -- but the weight is carried at four contact patches
     instead of two axles, which buys three things the bicycle model simply
     cannot express:
-
+    
     * **Roll couple distribution.** `roll_couple_front` splits the lateral
       transfer between the axles, and that is the classic handling-balance
       knob: stiffen the front and the car understeers. It only works with
@@ -566,25 +586,27 @@ class VehicleBody4Wheel(Block):
       moment through the track, which is also how torque vectoring works.
     * **Inside wheel lift.** A corner's load is clamped at zero, so hard
       cornering unloads the inside wheels the way it actually does.
-
+    
     Roll is quasi-static: the lateral transfer follows the lagged lateral
     acceleration, with no roll angle state and no roll inertia. Transient
     roll and its phase lag need a fourth degree of freedom.
-
+    
     Front tire forces arrive in the FRONT WHEEL frame (both front wheels
     take the same steer angle -- parallel steer, not Ackermann); rear
     forces are already in the body frame. Tire aligning moments are not
     summed into the yaw equation: they matter for steering feel, and this
     block models vehicle motion.
-
+    
     Parameters
     ----------
     mass, Izz, a, b, h_cg, Cd, frontal_area, rho, Crr, tau_load, v_low, x0
         As for :class:`VehicleBody3DOF`.
-    track_front, track_rear : wheel centre-to-centre spacing (m).
-    roll_couple_front : fraction of the lateral load transfer taken by the
+    track_front, track_rear
+        wheel centre-to-centre spacing (m).
+    roll_couple_front
+        fraction of the lateral load transfer taken by the
         front axle, in [0, 1]. 0.5 splits it evenly.
-
+    
     Inputs
         ``Fx_fl``, ``Fy_fl``, ``Fx_fr``, ``Fy_fr`` (front wheel frame),
         ``Fx_rl``, ``Fy_rl``, ``Fx_rr``, ``Fy_rr`` (body frame), ``delta``.
@@ -795,21 +817,24 @@ class VehicleBody4Wheel(Block):
 # ==========================================================================
 class LongitudinalDriver(Block):
     """PI speed tracker that splits its command into throttle and brake.
-
+    
     Outputs are normalised demands in ``[0, 1]``; scale them to torques
     with a :class:`~khimsim.math.Gain`. The integrator is clamped while a
     demand is saturated, so a long acceleration at full throttle does not
     wind up and then overshoot.
-
+    
     Parameters
     ----------
-    Kp, Ki : gains on the speed error (1 per m/s, 1 per m).
-    brake_ratio : brake demand per unit of negative command -- braking is
+    Kp, Ki
+        gains on the speed error (1 per m/s, 1 per m).
+    brake_ratio
+        brake demand per unit of negative command -- braking is
         far more authoritative than the engine, so the same error should
         not ask for the same effort in both directions.
-    deadband : speed error (m/s) inside which neither pedal is applied,
+    deadband
+        speed error (m/s) inside which neither pedal is applied,
         which stops the driver dithering between them at steady speed.
-
+    
     Inputs
         ``v_ref`` (m/s), ``vx`` (m/s).
     Outputs

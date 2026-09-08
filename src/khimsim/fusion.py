@@ -796,6 +796,7 @@ def _fuse_derivatives(system, t, x, out_exprs, sympy):
 # dependency, stays out of the numeric libraries. A block class maps to
 # one builder taking (block, "output" | "derivative", t, x, u).
 
+#: Map Block classes to symbolic adapter functions; populated lazily.
 symbolic_registry = {}
 
 

@@ -75,7 +75,9 @@ __all__ = [
 ]
 
 # Standard-day reference conditions, used for corrected flow and speed.
+#: Reference temperature in K.
 T_REF = 288.15  # K
+#: Reference pressure in Pa.
 P_REF = 101325.0  # Pa
 
 R_UNIVERSAL = 8314.46  # J / (kmol K)
@@ -359,6 +361,7 @@ def _poly_log_integral(coeffs, Tz):
 
 
 #: default working fluid -- share one instance, the models are stateless
+#: Default dry-air Walsh-Fletcher gas model.
 DRY_AIR = WalshFletcherGas()
 
 

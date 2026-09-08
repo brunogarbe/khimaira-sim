@@ -223,17 +223,24 @@ class Valve(Block):
 # ==============================================================================
 class Reactor(Block):
     """A jacketed continuous stirred-tank reactor: `A -> B`, exothermic.
-
-    States  : [C_A (kmol/m^3), temperature (K)]
-    Inputs  : [feed flow (m^3/s), feed concentration, feed temperature,
-              jacket temperature]
-    Outputs : [C_A, T, conversion, reaction rate, heat released (W)]
-
+    
+    States
+        [C_A (kmol/m^3), temperature (K)]
+    
+    Inputs
+        [feed flow (m^3/s), feed concentration, feed temperature,
+        jacket temperature]
+    
+    Outputs
+        [C_A, T, conversion, reaction rate, heat released (W)]
+    
+    ::
+    
         dCa/dt = q/V (Caf - Ca) - k(T) Ca
         dT/dt  = q/V (Tf - T) + (-dH) k(T) Ca / (rho cp)
                  + UA (Tj - T) / (V rho cp)
         k(T)   = k0 exp(-E / (R T))
-
+    
     The Arrhenius temperature dependence in the rate and the heat of
     reaction in the energy balance are a positive feedback loop: hotter
     means faster means hotter. Whether that runs away or settles is
@@ -241,16 +248,16 @@ class Reactor(Block):
     reaction makes it, which is why this model is the textbook example of
     multiple steady states and of a system whose open-loop stability
     depends on where you sit on its own curve.
-
+    
     Units, and the one that bites
     -----------------------------
     Concentration is **kmol/m^3** throughout this module, so
     `heat_of_reaction` is **J/kmol**, not J/mol. Both the energy balance
-    and the `Q_reaction` output require that:
-
+    and the `Q_reaction` output require that::
+    
         [dH] * kmol/(m^3 s) / (J/(m^3 K))  = K/s   -> [dH] = J/kmol
         [dH] * kmol/(m^3 s) * m^3          = W     -> [dH] = J/kmol
-
+    
     A literature value in J/mol is therefore 1000x too small here. That
     is not hypothetical: the default USED to be `5.0e4`, the Seborg
     CSTR's 50 kJ/mol carried over without the conversion, while its
@@ -261,13 +268,13 @@ class Reactor(Block):
     expression the block does; a formula checked against itself cannot
     catch a wrong constant. `test_the_adiabatic_temperature_rise_is_physical`
     checks the magnitude instead.
-
+    
     The useful sanity check is the adiabatic temperature rise, which is
     what the reactor would do with the cooling switched off and all the
-    feed converted:
-
+    feed converted::
+    
         dT_adiabatic = dH * Caf / (rho * cp)
-
+    
     For the defaults that is about 209 K, which is a plausible exotherm.
     If it comes out at a fraction of a kelvin, the units are wrong.
     """

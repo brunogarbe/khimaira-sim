@@ -81,15 +81,24 @@ ATMOSPHERIC = 101325.0
 @dataclass(frozen=True)
 class Fluid:
     """Working fluid properties.
-
-    density        : kg/m^3
-    bulk_modulus   : Pa, of the pure liquid
-    viscosity      : Pa s (dynamic)
-    air_fraction   : volume fraction of entrained air at atmospheric
-                     pressure, 0 for degassed oil
-    polytropic     : exponent for the entrained air, 1.0 isothermal to
-                     1.4 adiabatic
-
+    
+    density
+        kg/m^3
+    
+    bulk_modulus
+        Pa, of the pure liquid
+    
+    viscosity
+        Pa s (dynamic)
+    
+    air_fraction
+        volume fraction of entrained air at atmospheric
+        pressure, 0 for degassed oil
+    
+    polytropic
+        exponent for the entrained air, 1.0 isothermal to
+        1.4 adiabatic
+    
     Entrained air is the difference between a hydraulic model that
     behaves and one that does not. A few tenths of a percent of air
     collapses the effective stiffness near atmospheric pressure by an
@@ -567,14 +576,19 @@ class Pump(Block):
 
 class HydraulicMotor(Block):
     """Positive-displacement motor: a pump read from the shaft side.
-
-    Inputs  : [p_in, p_out, shaft speed (rad/s)] and, when
-              `variable=True`, the displacement fraction
-    Outputs : [Q drawn (m^3/s), shaft torque produced (N m)]
-
+    
+    Inputs
+        [p_in, p_out, shaft speed (rad/s)] and, when
+        `variable=True`, the displacement fraction
+    
+    Outputs
+        [Q drawn (m^3/s), shaft torque produced (N m)]
+    
+    ::
+    
         Q = D omega + k_leak dp
         T = D dp eta_m - viscous friction
-
+    
     The efficiencies act the other way round from the pump: leakage adds
     to the flow the motor must be fed, and mechanical losses subtract
     from the torque it delivers.

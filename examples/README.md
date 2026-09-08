@@ -1,10 +1,11 @@
 # Examples
 
-Every script is standalone: run it directly and it prints its own numbers and
-writes its own figures.
+The 70 scripts are standalone demonstrations, grouped by subject. The Sphinx
+site generates a complete catalog from `manifest.json`, including dependencies,
+approximate runtimes and verification type; eight fast examples execute in its gallery.
 
 ```bash
-uv run python examples/continuous/ex01_source_integrator.py
+uv run --no-sync python examples/continuous/ex01_source_integrator.py
 ```
 
 Figures (`.png`, `.html`, `.svg`) are written next to the script and are not
@@ -16,6 +17,9 @@ committed — each run rewrites them.
 |---|---|---|
 | nothing extra | `uv sync` | most of `core/`, `continuous/`, `discrete/`, `discontinuous/`, `analysis/ex01–02` |
 | drawing | `uv sync --extra examples` | anything that plots — matplotlib, plotly, pyvista, schemdraw |
+| symbolic capability | `uv sync --inexact --extra symbolic` | symbolic equations and fusion |
+| FMU capability | `uv sync --inexact --extra fmu` | FMU import example |
+| result export | `uv sync --inexact --extra export` | pandas, Excel and xarray outputs |
 | design tools | `uv sync --extra design` | `control/ex03` (do-mpc), `analysis/ex04` (SALib), `structural/ex02` (pymoo) |
 | other people's solvers | `uv sync --extra validation` | every script below marked *checked against* |
 
@@ -78,3 +82,10 @@ The ones marked *checked against* above are the reason the `validation` extra
 exists: rather than asserting a recorded value, they run somebody else's
 implementation alongside and print the discrepancy — and where a discrepancy
 is real, they characterise how it scales rather than explaining it away.
+
+## Documentation metadata
+
+Update `manifest.json` when adding or renaming a script. The documentation build
+checks that every script appears exactly once. Gallery entries must run with only
+the core and docs dependencies; other examples are published as source with their
+required extras. Runtime figures are approximate measurements, not time limits.

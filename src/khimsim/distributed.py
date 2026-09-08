@@ -187,11 +187,16 @@ class DistributedSystem:
     def link(self, source, boundary, channel=0):
         """Feed a partition block output into a BoundaryInput of another
         partition.
-
-        source   : a PortRef `block[port]` naming the driving output
-        boundary : the BoundaryInput block that receives it (must already be
-                   added to some partition's System and wired locally)
-        channel  : which channel of a multi-width boundary to drive (0)
+        
+        source
+            a PortRef `block[port]` naming the driving output
+        
+        boundary
+            the BoundaryInput block that receives it (must already be
+            added to some partition's System and wired locally)
+        
+        channel
+            which channel of a multi-width boundary to drive (0)
         """
         if isinstance(source, Block):
             source = source[0]
@@ -288,33 +293,45 @@ class DistributedResult:
 # DistributedSimulator
 # ==============================================================================
 class DistributedSimulator:
-    """
-    Co-simulation driver. Runs each partition with its own Simulator/Solver
+    """Co-simulation driver. Runs each partition with its own Simulator/Solver
     and couples them by waveform relaxation until the boundary signals
     converge (or `max_sweeps` is reached).
-
-    coupling   : a CouplingStrategy (default GaussSeidelCoupling)
-    max_sweeps : relaxation-iteration cap
-    tol        : convergence tolerance on the max boundary-signal change
-    executor   : optional concurrent.futures Executor; with JacobiCoupling
-                 the partitions of a sweep run through it (real speedup needs
-                 a ProcessPoolExecutor and picklable partitions; a
-                 ThreadPoolExecutor is correct but GIL-bound)
-    grid       : number of points for the convergence-residual sampling
-    window     : macro-step H for WINDOWED co-simulation. None (default) ->
-                 full-interval waveform relaxation. When set, the interval is
-                 marched in windows of size H, each solved with `window_sweeps`
-                 relaxation passes and the partitions' continuous state carried
-                 across windows. Small H bounds the coupling error and lets
-                 long horizons run without needing many global sweeps. NOTE:
-                 windowing carries CONTINUOUS state only; a partition holding
-                 internal discrete/mode state that resets in initialize()
-                 (ZOH, an FSM block, an FMU) is not continued across windows --
-                 keep such blocks inside a single partition and use
-                 full-interval relaxation for it.
-    window_sweeps : relaxation passes per window (1 = plain staggered ZOH
-                 co-simulation, O(H) coupling error; more = windowed waveform
-                 relaxation, higher accuracy per window).
+    
+    coupling
+        a CouplingStrategy (default GaussSeidelCoupling)
+    
+    max_sweeps
+        relaxation-iteration cap
+    
+    tol
+        convergence tolerance on the max boundary-signal change
+    
+    executor
+        optional concurrent.futures Executor; with JacobiCoupling
+        the partitions of a sweep run through it (real speedup needs
+        a ProcessPoolExecutor and picklable partitions; a
+        ThreadPoolExecutor is correct but GIL-bound)
+    
+    grid
+        number of points for the convergence-residual sampling
+    
+    window
+        macro-step H for WINDOWED co-simulation. None (default) ->
+        full-interval waveform relaxation. When set, the interval is
+        marched in windows of size H, each solved with `window_sweeps`
+        relaxation passes and the partitions' continuous state carried
+        across windows. Small H bounds the coupling error and lets
+        long horizons run without needing many global sweeps. NOTE:
+        windowing carries CONTINUOUS state only; a partition holding
+        internal discrete/mode state that resets in initialize()
+        (ZOH, an FSM block, an FMU) is not continued across windows --
+        keep such blocks inside a single partition and use
+        full-interval relaxation for it.
+    
+    window_sweeps
+        relaxation passes per window (1 = plain staggered ZOH
+        co-simulation, O(H) coupling error; more = windowed waveform
+        relaxation, higher accuracy per window).
     """
 
     def __init__(

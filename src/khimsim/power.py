@@ -313,8 +313,9 @@ class PowerFlowResult:
 
     @property
     def losses(self):
-        """Total real power lost in the network: everything injected has
-        to go somewhere, and what is not consumed is heat in the lines."""
+        """Total real power lost in the network; everything injected has
+        to go somewhere, and what is not consumed is heat in the lines.
+        """
         return float(np.sum(self.p))
 
     def summary(self):
@@ -330,17 +331,19 @@ class PowerFlowResult:
 
 def power_flow(grid, tolerance=1e-10, max_iterations=30, flat_start=True):
     """Newton-Raphson power flow in polar coordinates.
-
+    
     Solves for the bus voltages that make the injections match what was
     scheduled: angle everywhere but the slack, magnitude at the PQ buses.
     The Jacobian is analytic, built from the complex derivatives
-
-        dS/d|V| = diag(V) conj(Y diag(V/|V|)) + conj(diag(YV)) diag(V/|V|)
+    
+    ::
+    
+        dS/d``|V|`` = diag(V) conj(Y diag(V/``|V|``)) + conj(diag(YV)) diag(V/``|V|``)
         dS/dth  = j diag(V) (conj(diag(YV)) - conj(Y diag(V)))
-
+    
     which is the compact way to write the four blocks of the textbook
     Jacobian without writing four loops.
-
+    
     Newton is used rather than one of the decoupled approximations
     because it is quadratic and because the decoupled ones are only valid
     on high-voltage networks where resistance is small -- an assumption
@@ -492,7 +495,7 @@ class Network(Block):
 # ==============================================================================
 class SynchronousMachine(Block):
     """A generator, at one of the three orders that are actually used.
-
+    
     ==== ====================================== =========================
     ord  states                                 what it represents
     ==== ====================================== =========================
@@ -500,28 +503,30 @@ class SynchronousMachine(Block):
     4    + E'q, E'd                             field and q-axis transient
     6    + E''q, E''d                           damper windings as well
     ==== ====================================== =========================
-
+    
     Order 2 is the classical model: no exciter can act on it, because
     there is no field flux to act on. Order 4 is the two-axis model, and
     the first one an AVR means anything to. Order 6 adds the dampers,
     which is what the first cycle of a fault actually looks like.
-
+    
     The rotor equations are
-
+    
+    ::
+    
         T'do dE'q/dt  = -E'q + Efd - (Xd - X'd) Id
         T'qo dE'd/dt  = -E'd + (Xq - X'q) Iq
         T''do dE''q/dt = -E''q + E'q - (X'd - X''d) Id
         T''qo dE''d/dt = -E''d + E'd + (X'q - X''q) Iq
-
-    and the swing equation is written in power, with speed in per unit:
-
+    
+    and the swing equation is written in power, with speed in per unit::
+    
         d(delta)/dt = 2 pi f (omega - 1)
         2H d(omega)/dt = Pm - Pe - D (omega - 1)
-
+    
     `Pe` is the air-gap power `v_d Id + v_q Iq + Ra (Id^2 + Iq^2)`, so the
     stator loss is charged where it happens rather than being folded into
     the terminal power.
-
+    
     **Which sixth-order machine this is.** The rotor equations above are
     the **Anderson-Fouad** (equivalently Sauer & Pai) form, carrying the
     subtransient voltage directly as a state. That is not the only
@@ -535,12 +540,14 @@ class SynchronousMachine(Block):
     amount first order in `T''do` -- about 2% of a rotor swing on the
     parameters in `examples/power/ex02`, which measures it rather than
     taking anyone's word for it.
-
+    
     **The stator, and where the algebraic loop went.** The stator relation
-
+    
+    ::
+    
         v_d = -Ra Id + X''q Iq + E''d
         v_q = -Ra Iq - X''d Id + E''q
-
+    
     is one complex admittance `1/(Ra + jX'')` exactly when `X''d = X''q`,
     and then the machine's injection into a network that has already
     absorbed that admittance is `E''/(Ra + jX'')` -- a function of the
@@ -550,10 +557,13 @@ class SynchronousMachine(Block):
     which is linear at fixed rotor angle. Nothing is approximated either
     way. Note that order 4 is usually salient (`X'q` is rarely `X'd`) and
     order 6 usually is not.
-
-    Inputs  : V_re, V_im [pu], Efd [pu], Pm [pu]
-    Outputs : I_re, I_im [pu], omega [pu], delta [rad],
-              Pe [pu], Vt [pu], Id [pu], Iq [pu]
+    
+    Inputs
+        V_re, V_im [pu], Efd [pu], Pm [pu]
+    
+    Outputs
+        I_re, I_im [pu], omega [pu], delta [rad],
+        Pe [pu], Vt [pu], Id [pu], Iq [pu]
     """
 
     def __init__(
@@ -627,10 +637,10 @@ class SynchronousMachine(Block):
 
     @property
     def norton_reactance(self):
-        """What the stator shows the network: the reactance to hand
+        """What the stator shows the network; the reactance to hand
         `Grid.machine()` so that the bus matrix and this block are
         describing the same circuit.
-
+        
         The mean of the two axes. For a machine with no saliency at this
         order that is simply the reactance; for a salient one it is the
         part of the stator that can be written as a shunt, and the rest

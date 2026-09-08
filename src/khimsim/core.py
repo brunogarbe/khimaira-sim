@@ -1,5 +1,4 @@
-"""
-The engine: blocks, the graph they form, and how it gets integrated.
+"""The engine: blocks, the graph they form, and how it gets integrated.
 
 Everything else in khimsim is blocks written against what is defined
 here. This module is the simulator itself -- how a diagram is described,
@@ -7,21 +6,23 @@ what `compile()` works out about it, and what `run()` then does.
 
 The pieces
 ----------
-`Block`     one element. Owns its ports, its continuous states, its
-            discrete states, and whichever of `derivative()`, `output()`
-            and `update()` make sense for it. Its own docstring covers
-            the parameter-adapter convention (declare only the arguments
-            you need) and the clocked-block contract.
-`System`    the diagram: blocks, connections, and everything `compile()`
-            derives from them -- evaluation order, algebraic loops,
-            Jacobian sparsity, mass matrices.
-`Clock`     when sampled blocks wake. `PeriodicClock`, `ListClock` and
-            `DynamicClock` differ only in how they answer "when next".
-`Scheduler` cuts the timeline at clock ticks so each region is
-            integrated with its sampled inputs genuinely constant.
-`Simulator` drives the whole thing and hands back a `SolverResult`.
-`SubSystem` a compiled `System` wrapped up as a `Block`, so a diagram
-            can be an element of a larger one.
+:class:`Block`
+    Ports, local states, outputs, derivatives and sampled updates.
+
+:class:`System`
+    Connections, evaluation order, algebraic groups and structure metadata.
+
+:class:`Clock`
+    Periodic, listed or dynamically scheduled updates.
+
+:class:`Scheduler`
+    Lazily generated regions bounded by clock ticks.
+
+:class:`Simulator`
+    Integration and event orchestration, returning SimulationResult.
+
+:class:`SubSystem`
+    A System wrapped as a reusable block.
 
 What compile() works out
 ------------------------
@@ -159,12 +160,16 @@ _ACTIVE_SYSTEMS: list = []
 # EventHandler: pairs a zero-crossing condition with its handler
 # --------------------------------------------------------------------------
 class EventHandler:
-    """
-    event     : callable declaring any subset of (t, x, xd, u) -> float;
-                fires when the value crosses zero.
-    handler   : callable, same flexible signature; returns the new local
-                state x (or None for 'unchanged').
-    direction : solve_ivp semantics -- +1 rising, -1 falling, 0 both.
+    """event
+        callable declaring any subset of (t, x, xd, u) -> float;
+        fires when the value crosses zero.
+    
+    handler
+        callable, same flexible signature; returns the new local
+        state x (or None for 'unchanged').
+    
+    direction
+        solve_ivp semantics -- +1 rising, -1 falling, 0 both.
     """
 
     def __init__(self, block, event, handler, direction=0, name=None):
@@ -708,46 +713,39 @@ class PortBundle:
 # Block: base class for every simulation element
 # --------------------------------------------------------------------------
 class Block(ABC):
-    """
-    Base class for all blocks.
-
-    A block owns:
-    - num_inputs / num_outputs : width of its input/output signal vectors
-    - num_states               : number of *continuous* states (ODE, dx/dt)
-    - num_discrete             : number of *discrete* states (updated only at
-                                 Clock ticks or events, held constant otherwise)
-
-    Subclasses override whichever of the following make sense for them, and
-    each may declare ONLY the parameters it actually needs -- named exactly
-    from {t, x, xd, u} in any order/subset -- e.g.:
-    def output(self, t, x, u):   ...   # continuous block
-    def output(self, t, xd):     ...   # discrete block
-    def output(self, t):         ...   # stateless block
-    def output(self, t, x, xd, u): ... # hybrid block needing everything
-    The engine always drives blocks with the full (t, x, xd, u); Block
-    inspects each override once (at construction) and builds an adapter
-    that forwards only the subset the subclass declared. See:
-    derivative()   continuous dynamics       dx/dt = f(...)
-    output()       output map                y     = g(...)
-    update()       difference equation       xd+   = h(...)
-    Events: add_event(condition, handler, direction) or the events=
-    constructor argument with (condition, handler[, direction]) tuples.
-
+    """Base class for simulation blocks.
+    
+    A block declares the widths of its input, output, continuous-state and
+    discrete-state vectors. Override methods using any subset of the argument
+    names ``t``, ``x``, ``xd`` and ``u``; the adapter forwards only the
+    arguments the method declares. State and input arrays are local to the block.
+    
+    Method contracts::
+    
+        derivative(...)  # continuous dynamics dx/dt
+        output(...)      # current output values
+        update(...)      # mutate held discrete values at a clock tick
+    
+    Register zero crossings with ``add_event(condition, handler, direction)``.
+    A handler can return a replacement local continuous state.
+    
     Clocked blocks
     --------------
     Two things are easy to get wrong here, and both fail silently.
-
+    
     1. Passing `clock=` to __init__ records the clock; it does NOT
-       schedule anything. The block must also bind itself:
-
+       schedule anything. The block must also bind itself::
+    
            super().__init__(..., clock=clock)
            self.clock.bind(self)
-
+    
+    ::
+    
        Without the bind, update() is simply never called and the block
        holds its initial output for the whole run -- which looks like a
        plausible trajectory, not like an error. `ZeroOrderHolder` does
        this at the end of its __init__.
-
+    
     2. The engine does not carry discrete state in the system vector. It
        calls update() at each tick and DISCARDS the return value, and
        both _compute_outputs() and update_blocks() pass xd=None. A block
@@ -1388,21 +1386,24 @@ class Scheduler:
     def iter_regions(self, t_start: float, t_end: float):
         """Lazily yield Regions bounded by clock ticks, pulling the
         next boundary on demand rather than precomputing them all.
-
+        
         Each Region carries the clocks whose tick falls at its START,
         so the Simulator applies their updates before integrating.
-
+        
         The boundary of every region is recomputed from the clocks'
         CURRENT state as it is produced, interleaved with the caller's
         loop body. Two consequences:
+        
           * a clock rescheduled by a handler between ticks (see
             DynamicClock) is honoured on the very next region -- an
             eager precomputed list cannot do this;
           * memory is O(1) in the number of regions, and a handler
             raising StopSimulation stops region PRODUCTION, not just
             consumption.
+        
         For all static clocks (Periodic/List/pulse) the emitted
-        sequence is identical to the former eager behaviour."""
+        sequence is identical to the former eager behaviour.
+        """
         tolerance = 1e-8
 
         # rewind every clock: cursors persist on the Clock objects,
@@ -1727,8 +1728,8 @@ class ScaledAlgebraicSolver(AlgebraicSolver):
     def scale(self, y):
         """Per-unknown weight: relative for the large signals, absolute
         for the small ones.
-
-        Dividing by |y| alone looks right and is not: the mismatch
+        
+        Dividing by ``|y|`` alone looks right and is not: the mismatch
         signals a loop like this exists to zero *converge to zero*, so
         their own magnitude is a weight that vanishes underneath them
         and the normalised residual never settles. Flooring the weight
@@ -1935,6 +1936,7 @@ class System:
         """Wire output port(s) of one block to input port(s) of
         another. Ports may be scalars or equal-length lists (wired
         pairwise); a scalar broadcasts against a list:
+        
             sys.connect(s1, [0, 1, 2], s2, [4, 5, 6])
             sys.connect(src, 0, sum3, [0, 1, 2])
         """
@@ -3428,26 +3430,40 @@ class SubSystem(Block):
 
 @dataclass
 class SolverResult:
-    """
-    Uniform result of one Solver.integrate() call, independent of backend.
-
-    t, y       : time samples and matching state trajectory, shape
-                 (n_states, n_samples), covering from t_span[0] up to
-                 t_span[1] or the first terminal event, whichever is
-                 first.
-    status     : 0 reached t_span[1]; 1 stopped by a terminal event;
-                 -1 integration failure (scipy solve_ivp convention).
-    success    : False only when the integrator failed outright
-                 (status == -1); True for both a clean finish and a
-                 terminal event.
-    t_events   : one array per watched event, holding the times (if any)
-                 where it fired during this call.
-    y_events   : one array per watched event, holding the states (if any)
-                 at each corresponding hit in t_events.
-    nfev       : right-hand-side evaluations the backend needed.
-    njev       : Jacobian evaluations (0 for the explicit methods).
-    nlu        : LU decompositions (0 for the explicit methods).
-
+    """Uniform result of one Solver.integrate() call, independent of backend.
+    
+    t, y
+        time samples and matching state trajectory, shape
+        (n_states, n_samples), covering from t_span[0] up to
+        t_span[1] or the first terminal event, whichever is
+        first.
+    
+    status
+        0 reached t_span[1]; 1 stopped by a terminal event;
+        -1 integration failure (scipy solve_ivp convention).
+    
+    success
+        False only when the integrator failed outright
+        (status == -1); True for both a clean finish and a
+        terminal event.
+    
+    t_events
+        one array per watched event, holding the times (if any)
+        where it fired during this call.
+    
+    y_events
+        one array per watched event, holding the states (if any)
+        at each corresponding hit in t_events.
+    
+    nfev
+        right-hand-side evaluations the backend needed.
+    
+    njev
+        Jacobian evaluations (0 for the explicit methods).
+    
+    nlu
+        LU decompositions (0 for the explicit methods).
+    
     The three counters are what the backend actually did, as opposed to
     what the model contains. They are the difference between "this run
     was slow" and knowing WHY: an implicit method whose `nlu` is close
@@ -3773,45 +3789,30 @@ class ScipySolver(Solver):
 
 
 class SimulationResult:
-    """
-    Container returned by Simulator.run().
-
-    Backward compatible with the old (t, y) tuple -- it unpacks:
-
-        t, y = sim.run(...)
-
-    `y` holds one row per RECORDED channel: by default every output
-    port of every block; pass run(record=[...]) with blocks, ports
-    (block[i]) or block-name strings to store only those signals.
-
-    `res.stats` is what the run cost -- integrator evaluations, Jacobian
-    factorizations, region cuts, output passes. See `RunStats`; scipy's
-    counters used to be computed and thrown away.
-
-    Lookup:
-        res.t              time base (1-D array)
-        res.y              recorded matrix, shape (n_channels, len(t))
-        res[plant]         block's recorded trajectory (1-D for a single
-                           port, else 2-D, one row per port)
-        res[plant[0]]      one port's trajectory (1-D)
-        res["plant"]       lookup by block name (must be unique)
-        res.labels         channel names, "<block>.<port>"
-        res.events         [(t, block_name, handler_name), ...]
-
-    Export:
-        to_pandas()        DataFrame (index t, one column per channel)
-        to_csv(path)       plain CSV, no pandas needed
-        to_excel(path)     .xlsx via pandas/openpyxl
-        to_xarray()        xarray.Dataset (coord t)
-        to_dict()          plain-Python structure
-        to_json(path=None) JSON string, or write to a file
-
-    Plotting:
-        plot(*signals, ax=None, **kw)   matplotlib Axes, labelled lines
-        plot_plotly(*signals)           plotly Figure
-
-    Blocks that were SubSystems (flattened at compile time) still
-    resolve: their boundary ports are followed to the inner blocks.
+    """Recorded outputs returned by :meth:`Simulator.run`.
+    
+    The object also unpacks as `t, y`. Time is a one-dimensional array;
+    `y` has one row per recorded output channel and one column per time.
+    By default all output ports are recorded. Pass blocks, ports or unique
+    block names to `run(record=[...])` to select channels.
+    
+    Lookup examples::
+    
+        result.t             # time base
+        result.y             # shape (n_channels, len(t))
+        result[plant]        # one-dimensional for a single-output block
+        result[plant[0]]     # one port
+        result["plant"]      # unique block name
+        result.labels       # channel names
+        result.events       # (time, block_name, handler_name) tuples
+        result.stats        # integrator and engine work counters
+    
+    CSV, dictionary and JSON export do not require pandas. DataFrame and Excel
+    export require pandas (and openpyxl for Excel); xarray export requires
+    xarray. Plotting uses matplotlib or Plotly through their respective methods.
+    
+    Subsystem handles resolve through their boundary ports to the inner blocks.
+    Only recorded channels can be retrieved.
     """
 
     def __init__(self, t, y, system, events=None, channels=None, stats=None):
@@ -4064,18 +4065,20 @@ class _SignalHandle:
 
 
 class Simulator:
-    """
-    Parameters
+    """Parameters
     ----------
-    system : System (compiled or not -- run() compiles if needed)
-    solver : Solver instance driving the integration (default:
+    system
+        System (compiled or not -- run() compiles if needed)
+    solver
+        Solver instance driving the integration (default:
              ScipySolver(method, rtol, atol)). Pass a custom Solver
              subclass to use a different/custom integration backend.
-    method, rtol, atol : forwarded to the default ScipySolver; ignored
+    method, rtol, atol
+        forwarded to the default ScipySolver; ignored
              when `solver` is given explicitly.
     """
 
-    #: sign values with |g| below this count as "at the event" when
+    #: sign values with ``|g|`` below this count as "at the event" when
     #: checking for simultaneous events at a located crossing
     EVENT_TOL = 1e-9
     #: numerical fuzz for comparing/merging tick times

@@ -37,14 +37,18 @@ __all__ = ["LookupTable1D", "LookupTable2D", "MapTable"]
 
 
 class LookupTable1D(Block):
-    """
-    1-D lookup table: y = piecewise-linear interpolation of the input over
+    """1-D lookup table: y = piecewise-linear interpolation of the input over
     (breakpoints, values).
-
-    breakpoints   : strictly increasing 1-D grid of input values
-    values        : table output at each breakpoint (same length)
-    extrapolation : 'clip'   -- hold the end values outside the grid (default)
-                    'linear' -- extend the end segments' slopes
+    
+    breakpoints
+        strictly increasing 1-D grid of input values
+    
+    values
+        table output at each breakpoint (same length)
+    
+    extrapolation
+        'clip'   -- hold the end values outside the grid (default)
+        'linear' -- extend the end segments' slopes
     """
 
     def __init__(self, breakpoints, values, extrapolation="clip", name=None):
@@ -86,16 +90,22 @@ class LookupTable1D(Block):
 
 
 class LookupTable2D(Block):
-    """
-    2-D lookup table: z = bilinear interpolation of (u0, u1) over a
+    """2-D lookup table: z = bilinear interpolation of (u0, u1) over a
     rectangular grid.
-
-    x_breakpoints : strictly increasing grid for the first input u0
-    y_breakpoints : strictly increasing grid for the second input u1
-    table         : 2-D array of outputs, shape (len(x), len(y)) --
-                    table[i, j] = z at (x_breakpoints[i], y_breakpoints[j])
-    extrapolation : 'clip'   -- clamp inputs to the grid edges (default)
-                    'linear' -- extend the boundary cells' gradients
+    
+    x_breakpoints
+        strictly increasing grid for the first input u0
+    
+    y_breakpoints
+        strictly increasing grid for the second input u1
+    
+    table
+        2-D array of outputs, shape (len(x), len(y)) --
+        table[i, j] = z at (x_breakpoints[i], y_breakpoints[j])
+    
+    extrapolation
+        'clip'   -- clamp inputs to the grid edges (default)
+        'linear' -- extend the boundary cells' gradients
     """
 
     def __init__(
@@ -149,9 +159,8 @@ class LookupTable2D(Block):
 
 
 class MapTable(Block):
-    """
-    N-D lookup with SEVERAL outputs sharing one grid.
-
+    """N-D lookup with SEVERAL outputs sharing one grid.
+    
     `LookupTable1D` and `LookupTable2D` return one value. Turbomachinery
     performance maps do not: a compressor map reads corrected flow, pressure
     ratio AND efficiency off the same (corrected speed, R-line) point, and a
@@ -159,33 +168,42 @@ class MapTable(Block):
     ratio, corrected speed) point. Splitting those into separate tables
     would interpolate the same cell three times and, worse, let the three
     tables drift out of step if one is ever re-gridded.
-
-    breakpoints   : one strictly increasing 1-D grid per input axis --
-                    `[speeds, rlines]` for a 2-D map. A bare 1-D array is
-                    accepted for a single-axis map.
-    values        : the tabulated outputs, as either
-                    - a dict {name: array}, which also names the output
-                      ports, in insertion order (the usual choice);
-                    - a sequence of arrays, one per output; or
-                    - one array shaped `grid` (a single output) or
-                      `grid + (n_outputs,)`.
-                    Every array must have exactly the grid's shape.
-    names, units  : output port metadata; `names` overrides the dict keys.
-    extrapolation : 'clip'   -- clamp the inputs to the grid (default)
-                    'linear' -- let the interpolator run off the grid
-                    'error'  -- raise instead. Off-grid lookups usually mean
-                    an engine balance has wandered somewhere unphysical, and
-                    silently clamping hides that; 'error' is how you find out
-                    where. See `evaluate` for a one-off check.
-    method        : any `RegularGridInterpolator` method. The default
-                    'linear' has a discontinuous derivative at every cell
-                    boundary, which is exactly the kind of kink a Newton
-                    solver sitting on top of the map struggles with, so
-                    'cubic' or 'pchip' is often the better choice for maps
-                    that a solver iterates on -- at the cost of needing more
-                    breakpoints per axis (4 for cubic) and of overshoot
-                    ('pchip' will not overshoot; 'cubic' will).
-
+    
+    breakpoints
+        one strictly increasing 1-D grid per input axis --
+        `[speeds, rlines]` for a 2-D map. A bare 1-D array is
+        accepted for a single-axis map.
+    
+    values
+        the tabulated outputs, as either
+        - a dict {name: array}, which also names the output
+        ports, in insertion order (the usual choice);
+        - a sequence of arrays, one per output; or
+        - one array shaped `grid` (a single output) or
+        `grid + (n_outputs,)`.
+        Every array must have exactly the grid's shape.
+    
+    names, units
+        output port metadata; `names` overrides the dict keys.
+    
+    extrapolation
+        'clip'   -- clamp the inputs to the grid (default)
+        'linear' -- let the interpolator run off the grid
+        'error'  -- raise instead. Off-grid lookups usually mean
+        an engine balance has wandered somewhere unphysical, and
+        silently clamping hides that; 'error' is how you find out
+        where. See `evaluate` for a one-off check.
+    
+    method
+        any `RegularGridInterpolator` method. The default
+        'linear' has a discontinuous derivative at every cell
+        boundary, which is exactly the kind of kink a Newton
+        solver sitting on top of the map struggles with, so
+        'cubic' or 'pchip' is often the better choice for maps
+        that a solver iterates on -- at the cost of needing more
+        breakpoints per axis (4 for cubic) and of overshoot
+        ('pchip' will not overshoot; 'cubic' will).
+    
     The block form takes one input port per axis and one output port per
     tabulated quantity. `evaluate()` gives the same lookup without any
     diagram, which is what a component model wants when it owns a map

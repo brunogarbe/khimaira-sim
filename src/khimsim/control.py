@@ -38,9 +38,9 @@ __all__ = ["KalmanFilter", "SaturationDynamic"]
 
 
 class SaturationDynamic(Block):
-    """
-    Limits the input signal between dynamically changing minimum and maximum limits.
+    """Limits the input signal between dynamically changing minimum and maximum limits.
     Inputs:
+    
       [0]: u (input signal)
       [1]: limit_min
       [2]: limit_max

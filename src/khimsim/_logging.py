@@ -79,10 +79,13 @@ def set_log_level(level, subsystem=None):
     """Set the logging level for the whole library or one subsystem WITHOUT
     touching handlers -- use this when the application configures its own
     logging handlers and only wants khimsim's verbosity changed.
-
-    level     : int, or a name like "DEBUG" / "INFO" / "WARNING"
-    subsystem : None (whole library) or one of SUBSYSTEMS (any `khimsim.*`
-                child name is accepted)
+    
+    level
+        int, or a name like "DEBUG" / "INFO" / "WARNING"
+    
+    subsystem
+        None (whole library) or one of SUBSYSTEMS (any `khimsim.*`
+        child name is accepted)
     """
     get_logger(subsystem).setLevel(_coerce_level(level))
 

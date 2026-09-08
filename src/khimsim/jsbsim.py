@@ -389,7 +389,8 @@ class JSBSimModel:
     # ---- what it needs -----------------------------------------------------
     @property
     def terms(self):
-        """Every function, pre-functions first: the evaluation order."""
+        """Every function, pre-functions first; the evaluation order.
+        """
         return self.prefunctions + [t for terms in self.axes.values() for t in terms]
 
     @property
@@ -410,9 +411,9 @@ class JSBSimModel:
 
     @property
     def required_properties(self):
-        """What has to be supplied from outside: sorted, so the port
+        """What has to be supplied from outside; sorted, so the port
         order of the block is stable across runs.
-
+        
         Alpha and beta are always in the list when the deck has wind
         axes, even if no term reads them -- the wind-to-body rotation
         needs them regardless, and a deck written entirely in degrees
@@ -649,16 +650,19 @@ def _wind_to_body(alpha, beta):
 
 class JSBSimAerodynamics(Block):
     """The forces and moments of an imported deck.
-
-    Inputs  : the deck's `required_properties`, in sorted order -- state
-              and control values it cannot work out for itself
-    Outputs : [Fx, Fy, Fz, L, M, N] in body axes, pounds and pound-feet
-
+    
+    Inputs
+        the deck's `required_properties`, in sorted order -- state
+        and control values it cannot work out for itself
+    
+    Outputs
+        [Fx, Fy, Fz, L, M, N] in body axes, pounds and pound-feet
+    
     The port list is *derived from the file*: an aircraft whose deck
     never mentions flaps has no flap port. `model.required_properties`
     is the same list, and `block.inputs` carries the names, so a
     mis-wired deck is a wiring error rather than a silently zero term.
-
+    
     Undeclared properties are an error by default. `strict=False`
     substitutes zero and records them in `.missing` instead, which is
     useful while exploring a deck and dangerous afterwards.
@@ -958,7 +962,7 @@ class JSBSimAircraft(Block):
         )
         self.ground_elevation_ft = float(ground_elevation_ft)
 
-        #: the deck properties this block cannot supply: the controls
+        #: Deck properties supplied as control inputs.
         self.control_ports = [
             prop for prop in model.required_properties if prop not in self.STATE_DERIVED
         ]

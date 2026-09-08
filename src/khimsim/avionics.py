@@ -68,7 +68,9 @@ __all__ = [
 
 log = get_logger("avionics")
 
+#: ARINC 429 high-speed bit rate in bit/s.
 ARINC429_HIGH_SPEED = 100_000.0  # bit/s
+#: ARINC 429 low-speed bit rate in bit/s.
 ARINC429_LOW_SPEED = 12_500.0  # bit/s
 
 ARINC429_WORD_BITS = 32
@@ -213,7 +215,7 @@ class Arinc429Label:
 
     `rate_hz` is the nominal refresh rate. The transmitter serialises all
     of its labels onto the single wire, so the achievable rate is bounded
-    by the bit rate; :attr:`Arinc429Transmitter.utilisation` reports how
+    by the bit rate; :meth:`Arinc429Transmitter.scheduled_utilisation` reports how
     close to that bound the configured set actually is.
     """
 
@@ -242,26 +244,21 @@ class Arinc429Label:
 
 
 class Arinc429Transmitter(Block):
-    """An ARINC 429 line driver: one input per label, one wire out.
-
-    Labels are interleaved onto the single wire in rate order, one word at
-    a time. A word occupies 32 bit times and is followed by a gap of at
-    least 4 bit times, so at 100 kbit/s a word costs 320 us + 40 us and no
-    more than ~2777 words/s fit on the line, whatever the requested rates.
-
-    Two clocks drive it, which is what gives the model real transport
-    latency: `start_clock` latches the input and begins the word, and
-    `done_clock` fires 32 bit times later, when the last bit is on the
-    wire and a receiver could actually have it. Receivers bind to
-    `done_clock` -- see :func:`wire_arinc429`.
-
-    Inputs
-        one engineering value per label, in the order given.
-    Outputs
-        0  ``word``  the 32-bit word currently on the wire (as a float;
-           32 bits is exact in double precision)
-        1  ``label`` the label of that word, in decimal
-        2  ``busy``  1 while a word is being clocked out, 0 in the gap
+    """An ARINC 429 line driver with one input per label and one wire output.
+    
+    Labels are interleaved in rate order. A word occupies 32 bit times followed
+    by at least four gap bit times. At 100 kbit/s, each word therefore consumes
+    at least 360 microseconds, allowing approximately 2777 words per second.
+    
+    The start clock latches an input and begins transmission. The done clock
+    fires 32 bit times later, when a receiver can use the completed word.
+    Receivers bind to the done clock; see :func:`wire_arinc429`.
+    
+    Inputs are engineering values in label order. Outputs are:
+    
+    * Port 0: the 32-bit word, represented exactly as a float.
+    * Port 1: its label in decimal.
+    * Port 2: busy flag, one during transmission and zero in a gap.
     """
 
     WORD, LABEL, BUSY = 0, 1, 2
@@ -557,12 +554,12 @@ class MilStd1553Message:
             self.name = f"{self.direction}_RT{self.rt}SA{self.subaddress}"
 
     def duration(self, word_time: float, response_time: float) -> float:
-        """Time the message occupies the bus, gap excluded.
-
-        BC2RT  command + N data, the RT responds with its status word.
-        RT2BC  command, the RT responds with status + N data.
-        RT2RT  receive command + transmit command, the source RT answers
-               with status + N data, then the sink RT answers with status.
+        """Return bus occupation time, excluding the gap.
+        
+        * BC2RT: command and N data words, followed by the RT status.
+        * RT2BC: command, followed by RT status and N data words.
+        * RT2RT: receive and transmit commands, source RT status and N data
+          words, followed by the receiving RT status.
         """
         if self.direction == "BC2RT":
             words = 1 + self.word_count + 1
@@ -629,7 +626,7 @@ class MilStd1553BusController(Block):
     Each minor frame the controller walks its message list, occupying the
     bus for each message's real duration and leaving the inter-message
     gap. If the list does not fit in the frame, the overshoot is counted
-    in :attr:`overruns` and reported -- which is the question a schedule
+    in ``overruns`` and reported -- which is the question a schedule
     simulation is usually asked to answer.
 
     Inputs

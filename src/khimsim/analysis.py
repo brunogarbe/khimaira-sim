@@ -102,19 +102,27 @@ def trim(
     tol: float = 1e-6,
     target_weight: float = 1.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    Find a steady-state operating point (x_trim, u_trim): dx/dt = 0 with
+    """Find a steady-state operating point (x_trim, u_trim): dx/dt = 0 with
     the listed output targets met.
-
-    inputs        : [(block, output_port), ...] free inputs -- these ports
-                    are FORCED to the candidate values during the solve
-                    (any source block works; no rewiring needed)
-    u_guess       : initial guess for the free inputs (zeros by default)
-    y_targets     : [(block, output_port, target_value), ...]
-    tol           : max |residual| accepted; RuntimeError above it
-    target_weight : relative weight of target residuals vs. dx residuals
-                    (only matters when no exact trim exists)
-
+    
+    inputs
+        [(block, output_port), ...] free inputs -- these ports
+        are FORCED to the candidate values during the solve
+        (any source block works; no rewiring needed)
+    
+    u_guess
+        initial guess for the free inputs (zeros by default)
+    
+    y_targets
+        [(block, output_port, target_value), ...]
+    
+    tol
+        max ``|residual|`` accepted; RuntimeError above it
+    
+    target_weight
+        relative weight of target residuals vs. dx residuals
+        (only matters when no exact trim exists)
+    
     Solved as a least-squares problem on the stacked residual
     [dx; w*(y - target)] -- when a consistent trim exists both groups are
     driven to zero exactly (machine precision), unlike a penalty method.
@@ -196,14 +204,13 @@ def linearize(
     t: float = 0.0,
     eps: float = 1e-6,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Linearize around (x0, u0) by central differences:
-
+    """Linearize around (x0, u0) by central differences::
+    
         dx/dt ~ A (x - x0) + B (u - u0)
         y     ~ C (x - x0) + D (u - u0)   + y0
-
+    
     inputs/outputs select which ports form B, D and C, D. The finite-
-    difference step is scaled per variable: eps * max(1, |value|).
+    difference step is scaled per variable: eps * max(1, ``|value|``).
     Returns (A, B, C, D) as plain arrays -- feed them to
     continuous.StateSpace or python-control's ss() for design work.
     """
@@ -303,21 +310,29 @@ def sensitivity(
     simulator_cls=None,
     **run_kwargs,
 ):
-    """
-    Central-difference sensitivities d y(t) / d p of a whole simulation.
-
-    factory : callable(**params) -> System. Called once per evaluation
-              with the (nominal or perturbed) parameter values; building
-              a FRESH system per run makes any constructor parameter --
-              gains, time constants, initial values, table data --
-              differentiable without a reset protocol.
-    params  : {name: nominal_value} parameters to differentiate against.
-    record  : forwarded to run(); use block-NAME strings (the factory
-              builds new block objects each call, so names are the stable
-              identifiers).
-    rel_step: relative perturbation; the step is rel_step*max(|p|, 1).
-    simulator_cls : Simulator by default (SimulatorClaude also works).
-
+    """Central-difference sensitivities d y(t) / d p of a whole simulation.
+    
+    factory
+        ``callable(**params)`` -> System. Called once per evaluation
+        with the (nominal or perturbed) parameter values; building
+        a FRESH system per run makes any constructor parameter --
+        gains, time constants, initial values, table data --
+        differentiable without a reset protocol.
+    
+    params
+        {name: nominal_value} parameters to differentiate against.
+    
+    record
+        forwarded to run(); use block-NAME strings (the factory
+        builds new block objects each call, so names are the stable
+        identifiers).
+    
+    rel_step
+        relative perturbation; the step is rel_step*max(``|p|``, 1).
+    
+    simulator_cls
+        Simulator by default (SimulatorClaude also works).
+    
     Perturbed runs are interpolated onto the nominal run's time base, so
     adaptive-step grids pose no problem. Returns a SensitivityResult.
     """
@@ -472,10 +487,10 @@ def zeros(model, input=0, output=0):
 
 def damp(model):
     """Per-mode (pole, natural frequency, damping ratio, time constant).
-
-    Natural frequency is |lambda| and damping ratio is -Re/|lambda|, so a
+    
+    Natural frequency is ``|lambda|`` and damping ratio is -Re/``|lambda|``, so a
     real pole reads as zeta = 1 and an undamped pair as zeta = 0. Time
-    constant is 1/|Re| (inf on the imaginary axis).
+    constant is 1/``|Re|`` (inf on the imaginary axis).
     """
     lam = poles(model)
     wn = np.abs(lam)
@@ -546,15 +561,24 @@ def bode(model, w=None, input=0, output=0, unwrap=True):
 
 class Margins:
     """Stability margins of one open-loop channel.
-
-    gain_margin      : linear factor the loop gain can grow by (inf when
-                       the phase never reaches -180 deg)
-    gain_margin_db   : the same in dB
-    phase_margin     : degrees of extra lag the loop tolerates (inf when
-                       the gain never reaches 1)
-    w_gain_crossover : where |G| = 1, the phase margin is read there
-    w_phase_crossover: where the phase is -180 deg, the gain margin is
-                       read there
+    
+    gain_margin
+        linear factor the loop gain can grow by (inf when
+        the phase never reaches -180 deg)
+    
+    gain_margin_db
+        the same in dB
+    
+    phase_margin
+        degrees of extra lag the loop tolerates (inf when
+        the gain never reaches 1)
+    
+    w_gain_crossover
+        where ``|G|`` = 1, the phase margin is read there
+    
+    w_phase_crossover
+        where the phase is -180 deg, the gain margin is
+        read there
     """
 
     __slots__ = (
@@ -647,10 +671,16 @@ def margins(model, w=None, input=0, output=0):
 # ---- time response -----------------------------------------------------
 class StepInfo:
     """Shape of a step response: the numbers a spec is written in.
-
-    rise_time     : `rise_band` low to high fraction of the final value
-    settling_time : last time |y - y_final| leaves `settling_band`
-    overshoot     : percent above the final value
+    
+    rise_time
+        `rise_band` low to high fraction of the final value
+    
+    settling_time
+        last time ``|y - y_final|`` leaves `settling_band`
+    
+    overshoot
+        percent above the final value
+    
     peak, peak_time, steady_state
     """
 

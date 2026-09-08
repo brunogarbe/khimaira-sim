@@ -168,13 +168,18 @@ class Conduction(Block):
 
 class Convection(Block):
     """Newton cooling from a surface to a fluid.
-
-    Inputs  : [T_surface, T_fluid] and, when `variable=True`, the film
-              coefficient h in W/(m^2 K)
-    Outputs : [Q, W leaving the surface]
-
+    
+    Inputs
+        [T_surface, T_fluid] and, when `variable=True`, the film
+        coefficient h in W/(m^2 K)
+    
+    Outputs
+        [Q, W leaving the surface]
+    
+    ::
+    
         Q = h A (T_s - T_f)
-
+    
     `variable=True` is how a correlation is wired in: compute h from the
     flow somewhere else -- a `LookupTable2D` on Reynolds and Prandtl, or
     an expression -- and feed it here, rather than burying one
@@ -205,13 +210,18 @@ class Convection(Block):
 
 class Radiation(Block):
     """Grey-body exchange between two surfaces.
-
-    Inputs  : [T_a, T_b] (K, absolute -- this is the one place where
-              using celsius is not merely unconventional but wrong)
-    Outputs : [Q, W flowing a to b]
-
+    
+    Inputs
+        [T_a, T_b] (K, absolute -- this is the one place where
+        using celsius is not merely unconventional but wrong)
+    
+    Outputs
+        [Q, W flowing a to b]
+    
+    ::
+    
         Q = sigma eps A F (T_a^4 - T_b^4)
-
+    
     `view_factor` is the fraction of a's radiation that reaches b; 1.0 is
     a surface fully enclosed by the other, which is the usual case for a
     body radiating to space or to a large room.

@@ -47,10 +47,14 @@ __all__ = [
 ]
 
 #: sea-level static pressure, Pa, and temperature, K
+#: Reference sea-level pressure in Pa.
 P_SEA_LEVEL = 101325.0
+#: Reference sea-level temperature in K.
 T_SEA_LEVEL = 288.15
 #: specific gas constant for dry air, J/(kg K), and its ratio of heats
+#: Specific gas constant of air in J/(kg K).
 R_AIR = 287.05287
+#: Ratio of specific heats for air (dimensionless).
 GAMMA_AIR = 1.4
 
 _G = 9.80665

@@ -43,16 +43,20 @@ __all__ = ["DifferentialDrive", "PurePursuit"]
 
 
 class DifferentialDrive(Block):
-    """
-    Continuous-time Kinematic Differential Drive chassis model.
+    """Continuous-time Kinematic Differential Drive chassis model.
     States:
+    
       [0]: x position (m)
       [1]: y position (m)
       [2]: theta heading (rad)
+    
     Inputs:
+    
       [0]: omega_R (right wheel speed, rad/s)
       [1]: omega_L (left wheel speed, rad/s)
+    
     Outputs:
+    
       [0]: x (m)
       [1]: y (m)
       [2]: theta (rad)
@@ -93,11 +97,13 @@ class DifferentialDrive(Block):
 
 
 class PurePursuit(Block):
-    """
-    Path tracking Pure Pursuit guidance controller.
+    """Path tracking Pure Pursuit guidance controller.
     Inputs:
+    
       [0:3]: pose [x, y, theta]
+    
     Outputs:
+    
       [0]: v (linear velocity command)
       [1]: omega (angular velocity command)
     """

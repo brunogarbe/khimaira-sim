@@ -254,4 +254,7 @@ docs = [
     # >=5 because Sphinx 9 is the floor above and myst-parser 4.x caps at
     # sphinx<9.
     "myst-parser>=5.1.0",
+    "pydata-sphinx-theme>=0.21.0",
+    "sphinx-gallery>=0.21.0",
+    "matplotlib>=3.11.0",
 ]

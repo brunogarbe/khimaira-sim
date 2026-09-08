@@ -453,19 +453,22 @@ def _reduce(G, B, P, basis, tol):
 # ==============================================================================
 class Circuit(Block):
     """A netlist as a khimsim block.
-
+    
     Inputs are the netlist's named source values and switch gates, in
     first-mention order; outputs are its probes, in declaration order.
     States are the reduced coordinates of the capacitor voltages and
     inductor currents -- `capacitor_voltage()` and `inductor_current()`
     read the physical quantities back out.
-
+    
     Parameters
     ----------
-    netlist : the circuit
-    diode_iterations : how many times the conducting set may be revised
+    netlist
+        the circuit
+    diode_iterations
+        how many times the conducting set may be revised
         per evaluation before the block gives up and keeps the last one
-    tol : rank tolerance for the SVD and for the index-1 test
+    tol
+        rank tolerance for the SVD and for the index-1 test
     """
 
     def __init__(self, netlist, diode_iterations=20, tol=1e-9, name=None):

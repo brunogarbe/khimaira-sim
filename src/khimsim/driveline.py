@@ -238,14 +238,19 @@ class FinalDrive(Gear):
 
 class Differential(Block):
     """An open differential: torque split, speeds averaged.
-
-    Inputs  : [input torque (N m), omega_left, omega_right]
-    Outputs : [torque_left, torque_right, omega_in (rad/s), speed
-              difference]
-
+    
+    Inputs
+        [input torque (N m), omega_left, omega_right]
+    
+    Outputs
+        [torque_left, torque_right, omega_in (rad/s), speed
+        difference]
+    
+    ::
+    
         omega_in    = ratio * (omega_l + omega_r) / 2
         tau_l = tau_r = ratio * tau_in * efficiency / 2
-
+    
     An *open* differential, which is the honest default: it can only send
     equal torque to both sides, so one wheel on ice takes the other with
     it. `bias` above 1 makes it limited-slip by letting the slower side
@@ -369,20 +374,25 @@ class Clutch(Block):
 class TorqueConverter(Block):
     """A fluid coupling with a stator: the thing that lets an engine idle
     against a stopped car.
-
-    Inputs  : [omega_pump (rad/s), omega_turbine (rad/s)]
-    Outputs : [pump torque (N m), turbine torque (N m), speed ratio,
-              torque ratio]
-
+    
+    Inputs
+        [omega_pump (rad/s), omega_turbine (rad/s)]
+    
+    Outputs
+        [pump torque (N m), turbine torque (N m), speed ratio,
+        torque ratio]
+    
+    ::
+    
         tau_pump    = K(sr) * omega_pump^2
         tau_turbine = TR(sr) * tau_pump,   sr = omega_t / omega_p
-
+    
     Both curves are functions of the speed ratio and both come from the
-    manufacturer, so they are `LookupTable1D`s here rather than fitted
+    manufacturer, so they are ``LookupTable1D`` objects here rather than fitted
     formulas. The defaults are a generic single-stage converter: about
     2:1 torque multiplication at stall, falling to 1:1 at the coupling
     point around sr = 0.9, past which the stator freewheels.
-
+    
     Above the coupling point it becomes a fluid coupling and the torque
     ratio stays at 1; the capacity factor keeps falling, which is why a
     converter without a lock-up clutch always slips a little.
