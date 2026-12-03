@@ -8,7 +8,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from khimsim import System, Simulator, Sine, Integrator, Constant, Gain
+from blocksim import System, Simulator, Sine, Integrator, Constant, Gain
 
 
 @pytest.fixture(autouse=True)

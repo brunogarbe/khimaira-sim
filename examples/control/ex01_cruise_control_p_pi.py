@@ -42,7 +42,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from khimsim import (
+from blocksim import (
     System,
     Simulator,
     Constant,
@@ -51,7 +51,7 @@ from khimsim import (
     TransferFunction,
     PIDController,
 )
-from khimsim.auxiliar import check_signal_similarity
+from blocksim.auxiliar import check_signal_similarity
 
 # Simulation Parameters
 K, TAU = 2.0, 0.5  # plant gain and time constant
@@ -169,7 +169,7 @@ def _plot(t, y_p, t2, y_pi, e_ss, show_plot=False):
 
 if __name__ == "__main__":
     # Initialize the parser
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
 
     # Enable the gui plot (default is to save plot in a png file)
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")

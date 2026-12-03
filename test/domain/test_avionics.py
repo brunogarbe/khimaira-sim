@@ -1,4 +1,4 @@
-"""Tests for the avionics data buses (khimsim.avionics): ARINC 429 word
+"""Tests for the avionics data buses (blocksim.avionics): ARINC 429 word
 coding, transmit scheduling and receiver hold/staleness; MIL-STD-1553B
 message timing, frame construction, BC2RT / RT2BC / RT2RT transfers and
 frame-overrun detection."""
@@ -6,8 +6,8 @@ frame-overrun detection."""
 import numpy as np
 import pytest
 
-from khimsim import Constant, Ramp, Simulator, Sine, System
-from khimsim.avionics import (
+from blocksim import Constant, Ramp, Simulator, Sine, System
+from blocksim.avionics import (
     ARINC429_HIGH_SPEED,
     ARINC429_LOW_SPEED,
     Arinc429Label,

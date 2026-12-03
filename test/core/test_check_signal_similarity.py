@@ -4,7 +4,7 @@ error conditions."""
 import numpy as np
 import pytest
 
-from khimsim.auxiliar import check_signal_similarity as sim
+from blocksim.auxiliar import check_signal_similarity as sim
 
 
 # ==============================================================================

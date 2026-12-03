@@ -3,7 +3,7 @@ Example -- where the hydraulic line model stops being true
 ==========================================================
 
 # THE MODEL
-    `khimsim.hydraulics.Line` is Hagen-Poiseuille and says so:
+    `blocksim.hydraulics.Line` is Hagen-Poiseuille and says so:
 
         R = 128 mu L / (pi d^4),   Q = dp / R
 
@@ -45,7 +45,7 @@ Example -- where the hydraulic line model stops being true
     with.
 
 # VERIFICATION
-    * laminar: khimsim and Darcy-Weisbach agree to round-off, which is
+    * laminar: blocksim and Darcy-Weisbach agree to round-off, which is
       the algebraic identity above
     * the Reynolds number reaches 2300 at a definite pressure drop for a
       given line, and that pressure is reported as the model's ceiling
@@ -59,7 +59,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim.hydraulics import OIL, Line, orifice_flow
+from blocksim.hydraulics import OIL, Line, orifice_flow
 
 LENGTH, DIAMETER = 2.0, 0.008
 ROUGHNESS = 0.0  # drawn tubing
@@ -72,7 +72,7 @@ def _reference():
         import fluids
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise ImportError(
-            "this example checks khimsim's line and orifice against `fluids`: "
+            "this example checks blocksim's line and orifice against `fluids`: "
             "uv sync --extra validation"
         ) from exc
     return fluids
@@ -230,7 +230,7 @@ def _plot(drops, real, reynolds, show_plot=False):
         return
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
-    axes[0].loglog(reynolds, drops / 1e5, "o-", label="khimsim Line (laminar law)")
+    axes[0].loglog(reynolds, drops / 1e5, "o-", label="blocksim Line (laminar law)")
     axes[0].loglog(reynolds, real / 1e5, "s--", label="Darcy-Weisbach (fluids)")
     axes[0].axvline(LAMINAR_LIMIT, color="grey", ls=":", lw=1, label="Re = 2300")
     axes[0].set_xlabel("Reynolds number")
@@ -253,7 +253,7 @@ def _plot(drops, real, reynolds, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

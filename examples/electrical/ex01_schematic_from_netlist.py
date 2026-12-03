@@ -5,7 +5,7 @@ Example -- the schematic drawn from the netlist that is simulated
 # THE MODEL
     A three-stage RC ladder into a load: a source, series resistors, a
     capacitor shunting each intermediate node, and a resistor to ground
-    at the end. Written as a `khimsim.electrical.Netlist`, solved by
+    at the end. Written as a `blocksim.electrical.Netlist`, solved by
     `Circuit`, and drawn by `schemdraw`.
 
     The drawing is GENERATED from the netlist. No coordinate in the
@@ -56,8 +56,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Simulator, System
-from khimsim.electrical import GROUND, Circuit, Netlist
+from blocksim import Simulator, System
+from blocksim.electrical import GROUND, Circuit, Netlist
 
 SUPPLY = 10.0
 SERIES = (1000.0, 2200.0, 4700.0)  # R1, R2, R3
@@ -307,7 +307,7 @@ def _plot(drawing, result, index, nodes, exact, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

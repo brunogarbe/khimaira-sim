@@ -4,7 +4,7 @@ auto-discovery, expression wiring and SimulationResult."""
 import numpy as np
 import pytest
 
-from khimsim import (
+from blocksim import (
     System,
     SubSystem,
     Simulator,
@@ -149,7 +149,7 @@ def test_connect_broadcast_scalar_to_list():
 
 
 def test_connect_list_length_mismatch():
-    from khimsim import WiringError as WE
+    from blocksim import WiringError as WE
 
     sys = System()
     c = sys.add(Constant([1.0, 2.0, 3.0], name="c"))
@@ -177,7 +177,7 @@ def test_slice_broadcast_source():
 
 
 def test_slice_length_mismatch():
-    from khimsim import WiringError as WE
+    from blocksim import WiringError as WE
 
     c = Constant([1.0, 2.0, 3.0])
     g = Gain([1.0, 1.0, 1.0])
@@ -383,7 +383,7 @@ def test_result_lookups():
 
 
 def test_result_multi_output_block_is_2d():
-    from khimsim import SecondOrderIntegrator
+    from blocksim import SecondOrderIntegrator
 
     sys = System()
     src = sys.add(Constant(1.0, name="src"))
@@ -527,6 +527,6 @@ def test_result_plot_plotly():
 
 
 def test_simulator_result_alias():
-    from khimsim import SimulatorResult
+    from blocksim import SimulatorResult
 
     assert SimulatorResult is SimulationResult

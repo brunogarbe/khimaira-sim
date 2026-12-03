@@ -4,8 +4,8 @@ RELAXED STATIC STABILITY (an unstable bare-airframe pitch root)."""
 
 import numpy as np
 
-from khimsim import F16, F16Hifi
-from khimsim.table import LookupTable1D, LookupTable2D
+from blocksim import F16, F16Hifi
+from blocksim.table import LookupTable1D, LookupTable2D
 
 LON = [0, 1, 4, 7]  # longitudinal states: vt, alpha, theta, Q
 
@@ -122,7 +122,7 @@ def test_hifi_lateral_modes():
 # open-loop divergence (the instability is real, not a linearization artefact)
 # ==============================================================================
 def test_hifi_open_loop_pitch_diverges():
-    from khimsim import System, Simulator, Constant
+    from blocksim import System, Simulator, Constant
 
     ac, x0, ctrl = _trim()
     A, _ = ac.linearize(x0, ctrl)

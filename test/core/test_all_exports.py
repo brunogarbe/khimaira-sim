@@ -3,15 +3,15 @@ import pathlib
 
 import pytest
 
-import khimsim
+import blocksim
 
 # Every public module in the package, found rather than listed. A
 # hand-written list is a list that goes stale: this file exists to catch a
 # name exported by two modules, and it missed one for exactly as long as
 # the module holding that name was not written down here.
-_HERE = pathlib.Path(khimsim.__file__).parent
+_HERE = pathlib.Path(blocksim.__file__).parent
 MODULES = sorted(
-    f"khimsim.{path.stem}"
+    f"blocksim.{path.stem}"
     for path in _HERE.glob("*.py")
     if not path.stem.startswith("_")
 )
@@ -40,7 +40,7 @@ def test_no_export_collisions():
 
 
 def test_port_unit_mismatch_warning():
-    from khimsim import Block, System
+    from blocksim import Block, System
 
     b1 = Block(num_outputs=1, outputs=[("y", "m/s")])
     b2 = Block(num_inputs=1, inputs=[("u", "rad/s")])

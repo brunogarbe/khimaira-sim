@@ -1,13 +1,13 @@
-"""Tests for khimsim.vehicle: the Fiala tire, wheel dynamics, the planar
+"""Tests for blocksim.vehicle: the Fiala tire, wheel dynamics, the planar
 chassis, the longitudinal driver and the steer profiles -- then the whole
 car checked against closed-form bicycle-model handling theory."""
 
 import numpy as np
 import pytest
 
-from khimsim import Simulator
-from khimsim.core import AlgebraicGroup
-from khimsim.vehicle import (
+from blocksim import Simulator
+from blocksim.core import AlgebraicGroup
+from blocksim.vehicle import (
     GRAVITY,
     FialaTire,
     VehicleBody4Wheel,

@@ -1,21 +1,21 @@
-# Khimsim - AI Context & Developer Guide
+# BlockSim - AI Context & Developer Guide
 
-This document provides architectural details, conventions, and design patterns of the `khimsim` package. It is designed to help AIs and developers understand the codebase quickly and modify or extend it safely.
+This document provides architectural details, conventions, and design patterns of the `blocksim` package. It is designed to help AIs and developers understand the codebase quickly and modify or extend it safely.
 
 ---
 
 ## Repository Structure
 
 ```
-khimaira-sim/
-├── src/khimsim/          40 modules -- see below
+python-blocksim/
+├── src/blocksim/          40 modules -- see below
 ├── test/                 grouped by what a failure tells you; test/README.md
 ├── examples/             70 standalone scripts by domain; examples/README.md
 ├── docs/                 Sphinx + MyST; _generated/ is derived, tutorials/theory are prose
 └── references/           papers the models came from (not tracked)
 ```
 
-`src/khimsim/` in four layers. Only the first is the engine; everything
+`src/blocksim/` in four layers. Only the first is the engine; everything
 else is blocks written against it.
 
 **The engine**
@@ -23,12 +23,12 @@ else is blocks written against it.
 | | |
 |---|---|
 | `core.py` | `Block`, `System`, `Simulator`, clocks, `Scheduler`, `SubSystem`, the solvers, events, algebraic-loop condensation. Its module docstring is the map. |
-| `_logging.py` | The subsystem loggers. The only thing `import khimsim` loads eagerly. |
+| `_logging.py` | The subsystem loggers. The only thing `import blocksim` loads eagerly. |
 | `auxiliar.py` | Shared helpers, including `check_signal_similarity`. |
-| `fusion.py`, `symbolic.py` | `System.fuse()` -- sympy substitution down to one expression per state. Needs `khimsim[symbolic]`. |
+| `fusion.py`, `symbolic.py` | `System.fuse()` -- sympy substitution down to one expression per state. Needs `blocksim[symbolic]`. |
 | `analysis.py` | `trim`, `linearize`, `lqr`/`lqe`, margins, gramians, `sensitivity`. |
 | `gemini.py`, `simulator_claude.py` | Two independent simulators kept as cross-checks. See `gemini.py`'s docstring for why three implementations is not redundancy. |
-| `distributed.py`, `fmu.py` | Co-simulation, and the FMU bridge (`khimsim[fmu]`). |
+| `distributed.py`, `fmu.py` | Co-simulation, and the FMU bridge (`blocksim[fmu]`). |
 
 **General-purpose blocks**
 
@@ -56,7 +56,7 @@ first -- several record measured error bounds rather than claims.
 
 ## Core Architecture
 
-The simulation engine is implemented in [core.py](src/khimsim/core.py).
+The simulation engine is implemented in [core.py](src/blocksim/core.py).
 
 ### 1. Flexible Method Signatures via `_build_adapter`
 To keep block implementation clean, subclasses of `Block` do not need to accept all simulation parameters. Instead, they specify only the parameters they need in their `derivative`, `output`, and `update` methods. 

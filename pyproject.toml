@@ -1,5 +1,5 @@
 [project]
-name = "khimsim"
+name = "blocksim"
 version = "0.1.0"
 description = "Hybrid dynamical system (block diagram) simulation: continuous ODEs, multi-rate discrete clocks, zero-crossing events and algebraic loops in one model"
 readme = "README.md"
@@ -29,7 +29,7 @@ classifiers = [
 
 # The engine itself: a graph, arrays, and an integrator. Nothing here is
 # optional -- every other library in this file is something an *example*
-# reaches for, and `import khimsim` must not pay for any of it.
+# reaches for, and `import blocksim` must not pay for any of it.
 dependencies = [
     "networkx>=3.6.1",
     "numpy>=2.5.1",
@@ -37,9 +37,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/brunogarbe/khimaira-sim"
-Repository = "https://github.com/brunogarbe/khimaira-sim"
-Issues = "https://github.com/brunogarbe/khimaira-sim/issues"
+Homepage = "https://github.com/brunogarbe/python-blocksim"
+Repository = "https://github.com/brunogarbe/python-blocksim"
+Issues = "https://github.com/brunogarbe/python-blocksim/issues"
 
 # ==============================================================================
 # Optional dependencies
@@ -50,7 +50,7 @@ Issues = "https://github.com/brunogarbe/khimaira-sim/issues"
 #                  (`symbolic`, `fmu`). Guarded by a lazy import that
 #                  raises with the install command.
 #   examples    -- what the scripts under examples/ draw and measure with.
-#   validation  -- an independent implementation to check khimsim against.
+#   validation  -- an independent implementation to check blocksim against.
 #                  The test suite already works this way; these let an
 #                  example do the same against a whole other package.
 #
@@ -92,12 +92,12 @@ viz = [
 
 # ---- what the shipped examples need ------------------------------------
 examples = [
-    "khimsim[viz]",
+    "blocksim[viz]",
     # circuit and one-line schematics next to the netlist that produced them
     "schemdraw>=0.23",
 ]
 
-# ---- designing something and testing it against a khimsim model --------
+# ---- designing something and testing it against a blocksim model --------
 design = [
     "casadi>=3.8.0",
     "do-mpc>=5.1.2",
@@ -125,13 +125,13 @@ validation = [
     "skyfield>=1.55",
     "sgp4>=2.27",
     "spiceypy>=8.2.0",
-    # power -- the same model class as khimsim.power, down to the
+    # power -- the same model class as blocksim.power, down to the
     # GENROU / IEEET1 / TGOV1 lineage
     "andes>=2.0.0",
     # electrical
     "lcapy>=1.26",
     # propulsion / thermo / process -- cantera has the dissociation that
-    # khimsim.propulsion.Burner deliberately does not model
+    # blocksim.propulsion.Burner deliberately does not model
     "cantera>=3.2.0",
     "thermo>=0.6.1",
     "chemicals>=1.5.2",
@@ -145,21 +145,21 @@ validation = [
     # robotics / manipulator
     "roboticstoolbox-python>=1.4.2",
     "spatialmath-python>=1.1.17",
-    # radar -- consumes detections, so khimsim feeds it and it tracks
+    # radar -- consumes detections, so blocksim feeds it and it tracks
     "stonesoup>=1.9.1",
     # driveline / vehicle
     "commonroad-vehicle-models>=3.0.2",
 ]
 
 all = [
-    "khimsim[symbolic,fmu,export,viz,examples,design,validation]",
+    "blocksim[symbolic,fmu,export,viz,examples,design,validation]",
 ]
 
 # Deliberately NOT listed, so nobody re-adds them and loses an afternoon:
 #
 #   CoolProp     no Windows wheel past cp312 and no abi3 wheel, so it
 #                cannot install on >=3.13. It is the best reference for
-#                khimsim.thermo; `thermo` + `chemicals` are the fallback.
+#                blocksim.thermo; `thermo` + `chemicals` are the fallback.
 #   fastsim      declares <3.13.
 #   pin, pykep,  ship cp313 wheels but no Windows wheels at all.
 #   pybullet
@@ -218,7 +218,7 @@ extend-exclude = ["docs/_build"]
 # silenced to make the run look clean -- fix them, do not add ignores.
 [tool.mypy]
 python_version = "3.13"
-files = ["src/khimsim"]
+files = ["src/blocksim"]
 ignore_missing_imports = true
 
 [build-system]

@@ -6,7 +6,7 @@ performance map actually needs."""
 import numpy as np
 import pytest
 
-from khimsim import Constant, LookupTable2D, MapTable, Simulator, System
+from blocksim import Constant, LookupTable2D, MapTable, Simulator, System
 
 # a compressor-map-shaped grid: (corrected speed, R-line) -> (Wc, PR, eff)
 NC = np.array([0.5, 0.7, 0.85, 1.0, 1.1])

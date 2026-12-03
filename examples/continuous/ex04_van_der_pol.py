@@ -38,7 +38,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from khimsim import Block, System, Simulator
+from blocksim import Block, System, Simulator
 
 
 class VanDerPol(Block):
@@ -145,7 +145,7 @@ def _plot(t, x, v, show_plot=False):
 
 if __name__ == "__main__":
     # Initialize the parser
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
 
     # Enable the gui plot (default is to save plot in a png file)
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")

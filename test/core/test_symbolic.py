@@ -1,4 +1,4 @@
-"""Tests for the equation-first block API (khimsim.symbolic): continuous and
+"""Tests for the equation-first block API (blocksim.symbolic): continuous and
 discrete DynamicalSystem, SystemFromCallable, LTISystem, event-driven state
 jumps (bouncing ball), SwitchedSystem, the BlockDiagram facade, and the
 sympy-backed SymbolicDynamicalSystem / SymbolicMemorylessSystem."""
@@ -6,8 +6,8 @@ sympy-backed SymbolicDynamicalSystem / SymbolicMemorylessSystem."""
 import numpy as np
 import pytest
 
-from khimsim import System, Simulator, Step
-from khimsim.symbolic import (
+from blocksim import System, Simulator, Step
+from blocksim.symbolic import (
     BlockDiagram,
     DynamicalSystem,
     LTISystem,
@@ -190,7 +190,7 @@ def test_bouncing_ball_event_jump():
 
 
 def test_num_events_greater_than_one():
-    """A vector event function fans out into one khimsim event per entry."""
+    """A vector event function fans out into one blocksim event per entry."""
     blk = DynamicalSystem(
         state_equation_function=lambda t, x: np.array([1.0]),
         output_equation_function=lambda t, x: x,

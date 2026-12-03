@@ -1,5 +1,5 @@
 """
-Example -- designing an MPC against a khimsim plant, and finding its limit
+Example -- designing an MPC against a blocksim plant, and finding its limit
 ==========================================================================
 
 # THE MODEL
@@ -9,7 +9,7 @@ Example -- designing an MPC against a khimsim plant, and finding its limit
 
     The controller is not written here. `trim()` finds the operating
     point, `linearize()` produces the model about it, and that model is
-    handed to `do-mpc`, which builds the optimiser. khimsim then
+    handed to `do-mpc`, which builds the optimiser. blocksim then
     simulates the NONLINEAR plant under it, sampled and held at 20 Hz.
 
 # WHY IT MATTERS
@@ -55,8 +55,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Block, Constant, PeriodicClock, Simulator, System
-from khimsim.analysis import linearize, lqr, trim
+from blocksim import Block, Constant, PeriodicClock, Simulator, System
+from blocksim.analysis import linearize, lqr, trim
 
 G_L, C_DAMP = 9.81 / 0.5, 0.4
 TARGET = np.pi / 3
@@ -115,7 +115,7 @@ class Pendulum(Block):
 class Sampled(Block):
     """A controller that solves on each clock tick and holds between.
 
-    The held value lives on the block. That is how `khimsim.discrete`
+    The held value lives on the block. That is how `blocksim.discrete`
     does it: the engine calls `update()` at a tick and does not thread a
     discrete state through the system vector, so a block that wants one
     keeps it. Binding to the clock is what makes the tick happen --
@@ -397,7 +397,7 @@ def _plot(traces, starts, lqr_peak, mpc_peak, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

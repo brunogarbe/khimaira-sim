@@ -12,8 +12,8 @@ quaternion stays on the unit sphere.
 import numpy as np
 import pytest
 
-from khimsim import Constant, Simulator, System
-from khimsim.astro import (
+from blocksim import Constant, Simulator, System
+from blocksim.astro import (
     EARTH_MU,
     EARTH_RADIUS,
     AtmosphericDrag,

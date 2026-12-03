@@ -20,23 +20,23 @@ def write_if_changed(path, content):
 
 
 def public_targets():
-    import khimsim
+    import blocksim
 
     targets = {}
-    for module, names in khimsim._SUBMODULE_EXPORTS.items():
+    for module, names in blocksim._SUBMODULE_EXPORTS.items():
         for name in names:
-            obj = getattr(khimsim, name)
+            obj = getattr(blocksim, name)
             owner = getattr(obj, "__module__", "")
             # Aliased classes such as SimulatorResult get one defining target.
             if inspect.isclass(obj) or inspect.isfunction(obj):
                 target = owner + "." + obj.__name__
             else:
-                target = "khimsim." + module + "." + name
+                target = "blocksim." + module + "." + name
             targets[name] = target
-    for name in khimsim.__all__:
+    for name in blocksim.__all__:
         if name not in targets:
-            obj = getattr(khimsim, name)
-            owner = getattr(obj, "__module__", "khimsim._logging")
+            obj = getattr(blocksim, name)
+            owner = getattr(obj, "__module__", "blocksim._logging")
             targets[name] = owner + "." + name
     return targets
 
@@ -72,8 +72,8 @@ def prepare_sources(docs):
         "Reference entries are generated from the public exports at every build. "
         "The package-level names below link to their defining modules; aliases share one target.",
         "",
-        "Start with {py:class}`khimsim.core.Block`, {py:class}`khimsim.core.System`, "
-        "and {py:class}`khimsim.core.Simulator`.",
+        "Start with {py:class}`blocksim.core.Block`, {py:class}`blocksim.core.System`, "
+        "and {py:class}`blocksim.core.Simulator`.",
         "",
         "```{toctree}",
         ":maxdepth: 1",
@@ -106,7 +106,7 @@ def prepare_sources(docs):
         "",
         "## Public import names",
         "",
-        "| Import from `khimsim` | Definition |",
+        "| Import from `blocksim` | Definition |",
         "|---|---|",
     ]
     api_index += [
@@ -161,7 +161,7 @@ def prepare_sources(docs):
             rel = os.path.relpath(source, page.parent).replace(os.sep, "/")
             extras = ",".join(entry["extras"])
             install = (
-                f'pip install "khimsim[{extras}]"' if extras else "pip install khimsim"
+                f'pip install "blocksim[{extras}]"' if extras else "pip install blocksim"
             )
             intro = [
                 f"# {entry['title']}",
@@ -246,10 +246,10 @@ def validate_coverage(app, env):
     }
     if missing:
         raise ExtensionError(f"Public API missing from documentation: {missing}")
-    import khimsim
+    import blocksim
 
-    if set(targets) != set(khimsim.__all__):
-        raise ExtensionError("Public export mapping does not match khimsim.__all__")
+    if set(targets) != set(blocksim.__all__):
+        raise ExtensionError("Public export mapping does not match blocksim.__all__")
     entries = read_manifest(Path(app.srcdir).parent)
     absent = [
         e["path"]
@@ -272,7 +272,7 @@ def validate_coverage(app, env):
 def resolve_public_alias(app, env, node, contnode):
     target = node.get("reftarget", "")
     aliases = public_targets()
-    name = target.removeprefix("khimsim.")
+    name = target.removeprefix("blocksim.")
     canonical = aliases.get(name)
     if canonical:
         return env.domains["py"].resolve_xref(

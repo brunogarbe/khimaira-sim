@@ -6,7 +6,7 @@ either interpretation.
 
 ```{testcode}
 import numpy as np
-from khimsim import Step, TransferFunction, System, Simulator
+from blocksim import Step, TransferFunction, System, Simulator
 
 tau, t_step = 0.5, 0.25
 system = System()
@@ -19,7 +19,7 @@ expected = 1.0 - np.exp(-np.maximum(result.t - t_step, 0.0) / tau)
 np.testing.assert_allclose(result[plant], expected, rtol=0, atol=2e-8)
 ```
 
-{py:class}`khimsim.sources.Step` schedules its change with a clock. This places
+{py:class}`blocksim.sources.Step` schedules its change with a clock. This places
 an integration boundary at the discontinuity. Reducing `dt_max` alone is not a
 substitute for declaring known discontinuities.
 

@@ -27,7 +27,7 @@ jobs:
     # Restricts execution to the PyPI environment we configured in Step 1
     environment:
       name: release
-      url: https://pypi.org/p/khimsim
+      url: https://pypi.org/p/blocksim
     steps:
       - name: Checkout source
         uses: actions/checkout@v4

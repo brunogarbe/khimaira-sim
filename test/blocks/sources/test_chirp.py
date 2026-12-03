@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from khimsim import System, Simulator, Chirp
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, Chirp
+from blocksim.auxiliar import check_signal_similarity
 
 
 def test_chirp_default_params():

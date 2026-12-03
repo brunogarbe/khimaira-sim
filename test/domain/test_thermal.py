@@ -11,8 +11,8 @@ arrives at another, and no network invents energy.
 import numpy as np
 import pytest
 
-from khimsim import AlgebraicGroup, Constant, Simulator, Sum, System
-from khimsim.thermal import (
+from blocksim import AlgebraicGroup, Constant, Simulator, Sum, System
+from blocksim.thermal import (
     ALUMINIUM,
     SIGMA,
     STEEL,

@@ -12,7 +12,7 @@ Example 01 -- A pendulum written as SYMPY EQUATIONS, not as a Block subclass
     `SymbolicDynamicalSystem` substitutes the constants, checks that every
     remaining symbol is a declared state or input, differentiates the state
     equation, and lambdifies everything into numeric callables. What comes
-    out is an ordinary khimsim Block.
+    out is an ordinary blocksim Block.
 
 # WHY IT MATTERS
     Two things are cheap once the equations are symbolic and expensive once
@@ -48,9 +48,9 @@ import numpy as np
 import sympy
 from sympy.physics.mechanics import dynamicsymbols
 
-from khimsim import Block, System, Simulator, Step
-from khimsim.auxiliar import check_signal_similarity
-from khimsim.symbolic import LTISystem, SymbolicDynamicalSystem
+from blocksim import Block, System, Simulator, Step
+from blocksim.auxiliar import check_signal_similarity
+from blocksim.symbolic import LTISystem, SymbolicDynamicalSystem
 
 G, L, M, B = 9.81, 1.0, 1.0, 0.3  # gravity, length, mass, viscous damping
 TAU_SMALL, TAU_LARGE = 0.05, 5.0  # step torques [N m]
@@ -176,7 +176,7 @@ def _plot(res_sym, sym, res_num, num, small, large, show_plot=False):
         return
 
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14, 4.2))
-    fig.suptitle("Symbolic pendulum: sympy equations compiled into a khimsim block")
+    fig.suptitle("Symbolic pendulum: sympy equations compiled into a blocksim block")
 
     ax1.plot(res_sym.t, np.asarray(res_sym[sym]).ravel(), lw=2, label="symbolic")
     ax1.plot(
@@ -208,7 +208,7 @@ def _plot(res_sym, sym, res_num, num, small, large, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

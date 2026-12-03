@@ -44,9 +44,9 @@ import warnings
 
 import pytest
 
-import khimsim
+import blocksim
 
-SOURCE = pathlib.Path(khimsim.__file__).parent
+SOURCE = pathlib.Path(blocksim.__file__).parent
 
 #: keywords whose value is a list of (name, unit) port specifications
 PORT_KEYWORDS = {"inputs", "outputs", "states", "discrete"}
@@ -155,9 +155,9 @@ def test_a_gearbox_wires_into_a_wheel_without_complaining():
     """The connection the three spellings used to break: driveline torque
     into a vehicle wheel. Nothing about it is unusual, which is exactly
     why a spurious warning here would be corrosive."""
-    from khimsim import System
-    from khimsim.driveline import TorsionalSpring
-    from khimsim.vehicle import Wheel
+    from blocksim import System
+    from blocksim.driveline import TorsionalSpring
+    from blocksim.vehicle import Wheel
 
     system = System()
     shaft = system.add(TorsionalSpring(name="shaft"))
@@ -173,9 +173,9 @@ def test_a_real_mismatch_still_warns():
     """The check has to keep catching what it is for: rpm into rad/s is a
     missing factor of 2 pi / 60, and a dimensional comparison would let
     it through because both are 1/[time]."""
-    from khimsim import System
-    from khimsim.driveline import RotationalInertia
-    from khimsim.propulsion import PowerOfftake
+    from blocksim import System
+    from blocksim.driveline import RotationalInertia
+    from blocksim.propulsion import PowerOfftake
 
     system = System()
     spool = system.add(RotationalInertia(name="spool"))  # omega [rad/s]

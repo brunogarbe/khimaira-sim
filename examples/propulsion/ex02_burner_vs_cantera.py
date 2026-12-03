@@ -3,7 +3,7 @@ Example -- what the burner's missing dissociation actually costs
 ================================================================
 
 # THE MODEL
-    `khimsim.propulsion.Burner` releases heat through an efficiency and a
+    `blocksim.propulsion.Burner` releases heat through an efficiency and a
     lower heating value, and balances SENSIBLE enthalpy about a datum:
 
         W_out (h_out(Tt_out) - h_out(T0))
@@ -39,7 +39,7 @@ Example -- what the burner's missing dissociation actually costs
     dissociation, alone.
 
     The fuel is n-dodecane, the usual Jet-A surrogate, because Cantera
-    ships a mechanism for it and khimsim's Walsh & Fletcher products
+    ships a mechanism for it and blocksim's Walsh & Fletcher products
     correlation is fitted for a kerosene of similar hydrogen-to-carbon
     ratio. Its heating value is read out of Cantera rather than assumed.
 
@@ -60,8 +60,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim.propulsion import Burner
-from khimsim.thermo import DRY_AIR, total_from_pT
+from blocksim.propulsion import Burner
+from blocksim.thermo import DRY_AIR, total_from_pT
 
 MECH = "nDodecane_Reitz.yaml"
 FUEL = "c12h26"
@@ -82,7 +82,7 @@ def _reference():
         import cantera as ct
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise ImportError(
-            "this example measures khimsim's burner against Cantera "
+            "this example measures blocksim's burner against Cantera "
             "equilibrium: uv sync --extra validation"
         ) from exc
     return ct
@@ -157,7 +157,7 @@ def create_system_and_simulate(show_plot=False):
 
     print(
         f"Cantera {ct.__version__}, n-dodecane LHV {lhv / 1e6:.4f} MJ/kg "
-        f"(khimsim's kerosene default is 43.031)"
+        f"(blocksim's kerosene default is 43.031)"
     )
     print(
         f"air in at {TT_IN:.0f} K and {PRESSURE / 1e5:.0f} bar; the Walsh & "
@@ -169,7 +169,7 @@ def create_system_and_simulate(show_plot=False):
     burner = Burner(efficiency=1.0, dp_frac=0.0, lhv=lhv, t_max=4000.0)
 
     print(
-        f"{'FAR':>7}{'khimsim':>10}{'frozen':>10}{'equilib':>10}"
+        f"{'FAR':>7}{'blocksim':>10}{'frozen':>10}{'equilib':>10}"
         f"{'properties':>12}{'dissociation':>14}"
     )
     rows = []
@@ -254,7 +254,7 @@ def _plot(far, ours, frozen, equilibrium, show_plot=False):
         return
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
-    axes[0].plot(far, ours, "o-", label="khimsim Burner")
+    axes[0].plot(far, ours, "o-", label="blocksim Burner")
     axes[0].plot(far, frozen, "s--", label="Cantera, no dissociation")
     axes[0].plot(far, equilibrium, "^-", label="Cantera, equilibrium")
     axes[0].axhline(
@@ -289,7 +289,7 @@ def _plot(far, ours, frozen, equilibrium, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

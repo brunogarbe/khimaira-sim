@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from khimsim import System, Simulator, Constant, Sum
+from blocksim import System, Simulator, Constant, Sum
 
 
 def test_sum_basic():

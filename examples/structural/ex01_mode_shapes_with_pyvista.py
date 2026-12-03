@@ -66,8 +66,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Simulator, Step, System
-from khimsim.structural import BeamModes, FiniteElementBeam, ModalBody
+from blocksim import Simulator, Step, System
+from blocksim.structural import BeamModes, FiniteElementBeam, ModalBody
 
 LENGTH = 1.0
 YOUNGS = 200e9
@@ -325,7 +325,7 @@ def _plot(pv, stations, shapes, exact, t, tip, static, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

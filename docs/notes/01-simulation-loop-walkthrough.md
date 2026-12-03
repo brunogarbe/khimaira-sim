@@ -1,6 +1,6 @@
 # The simulation loop
 
-This note follows the current {py:meth}`khimsim.core.Simulator.run` path.
+This note follows the current {py:meth}`blocksim.core.Simulator.run` path.
 The [hybrid theory chapter](../theory/hybrid.md) explains the mathematical
 contract; this page connects it to the engine implementation.
 
@@ -11,11 +11,11 @@ indices and constructs the output evaluation plan. The plan can contain whole
 blocks, partial output evaluations or condensed algebraic groups. State
 derivatives are evaluated after the outputs they depend on are available.
 
-{py:class}`khimsim.core.BlockData` carries the resolved input mapping.
+{py:class}`blocksim.core.BlockData` carries the resolved input mapping.
 Unconnected inputs become zero. The current gather implementation is included
 directly from source:
 
-```{literalinclude} ../../src/khimsim/core.py
+```{literalinclude} ../../src/blocksim/core.py
 :pyobject: System._local_input
 :language: python
 ```
@@ -27,14 +27,14 @@ continuous states use integration between boundaries; systems without them
 use the sampled/algebraic path. Cleanup belongs to the run lifecycle, including
 early termination and exceptions. See the current dispatch and cleanup code:
 
-```{literalinclude} ../../src/khimsim/core.py
+```{literalinclude} ../../src/blocksim/core.py
 :pyobject: Simulator.run
 :language: python
 ```
 
 ## Obtain clock regions lazily
 
-{py:meth}`khimsim.core.Scheduler.iter_regions` obtains boundaries on demand.
+{py:meth}`blocksim.core.Scheduler.iter_regions` obtains boundaries on demand.
 A dynamically rescheduled clock can therefore affect the next region.
 The eager `get_regions()` helper remains available for callers that
 explicitly want a list, but is not the simulation loop's scheduling path.
@@ -56,6 +56,6 @@ require a mode or settling rule, as demonstrated in the
 
 ## Record the result
 
-{py:class}`khimsim.core.SimulationResult` packages recorded channels, time,
+{py:class}`blocksim.core.SimulationResult` packages recorded channels, time,
 events and run statistics. Selecting fewer recorded channels reduces recording
 work without removing blocks from the simulated diagram.

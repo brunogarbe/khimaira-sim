@@ -21,7 +21,7 @@ Example -- a sun-synchronous ground track, and why it is sun-synchronous
 
     That inclination is a famous number -- about 98.2 degrees for a low
     orbit -- and it is a consequence of `nodal_regression`, not an input
-    to it. If khimsim's J2 model is right, solving its own formula for
+    to it. If blocksim's J2 model is right, solving its own formula for
     the sun-synchronous condition has to produce that number without
     being told it.
 
@@ -64,8 +64,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Simulator, System
-from khimsim.astro import (
+from blocksim import Simulator, System
+from blocksim.astro import (
     EARTH_J2,
     EARTH_RADIUS,
     J2Gravity,
@@ -189,7 +189,7 @@ def create_system_and_simulate(show_plot=False):
     )
     assert 98.0 < np.degrees(inclination) < 98.4, (
         "a 700 km sun-synchronous orbit is flown at about 98.2 degrees; "
-        "khimsim's own J2 model has to reproduce that from its own formula"
+        "blocksim's own J2 model has to reproduce that from its own formula"
     )
 
     # ---- 3. the drift, and where the residual comes from ------------------
@@ -341,7 +341,7 @@ def _plot(go, latitude, longitude, positions, inclination, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

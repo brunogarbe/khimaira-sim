@@ -5,7 +5,7 @@ library into the core.
 Two ideas are under test. Solve in *relative* terms, so one residual
 vector can hold pressures near 1e6 and efficiencies near 1 without the
 Newton step seeing only the pascals. And propagate before solving:
-khimsim's loop residual is always `g(y) - y`, so adding it to `y` is a
+blocksim's loop residual is always `g(y) - y`, so adding it to `y` is a
 Picard step, and a few of those carry a seeded operating point along the
 loop one block per sweep -- which is what turns a vector of zeros into
 something Newton can start from.
@@ -14,7 +14,7 @@ something Newton can start from.
 import numpy as np
 import pytest
 
-from khimsim import (
+from blocksim import (
     AlgebraicGroup,
     AlgebraicLoopError,
     Block,
@@ -30,7 +30,7 @@ from khimsim import (
 
 
 # --------------------------------------------------------------------------
-# fixtures: residuals in khimsim's fixed-point form, g(y) - y
+# fixtures: residuals in blocksim's fixed-point form, g(y) - y
 # --------------------------------------------------------------------------
 class Counted:
     """A residual that remembers how often it was called."""
@@ -130,7 +130,7 @@ def test_the_sweeps_stop_once_they_stop_helping():
 
 
 def test_sweeps_can_be_turned_off():
-    """The Picard phase assumes khimsim's `g(y) - y` residual form; a
+    """The Picard phase assumes blocksim's `g(y) - y` residual form; a
     caller using some other form disables it."""
     residual, exact = chain(6)
     counted = Counted(residual)
@@ -350,7 +350,7 @@ def test_the_plain_fsolve_backend_is_still_selectable():
 # the engine solver is now a tuning of the core one
 # --------------------------------------------------------------------------
 def test_engine_solver_is_a_tuned_core_solver():
-    from khimsim import EngineLoopSolver
+    from blocksim import EngineLoopSolver
 
     engine = EngineLoopSolver()
     assert isinstance(engine, ScaledAlgebraicSolver)
@@ -360,7 +360,7 @@ def test_engine_solver_is_a_tuned_core_solver():
 
 
 def test_engine_solver_keeps_its_own_advice():
-    from khimsim import EngineLoopSolver
+    from blocksim import EngineLoopSolver
 
     with pytest.raises(AlgebraicLoopError, match="Balance guesses"):
         EngineLoopSolver().solve(lambda y: np.array([1.0]), np.zeros(1))

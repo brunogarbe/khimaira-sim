@@ -1,10 +1,10 @@
 # The solver interface and centralized integration
 
-The main khimsim engine presents one global state vector to an integration
-backend. A backend implements the {py:class}`khimsim.core.Solver` contract and
-returns a {py:class}`khimsim.core.SolverResult`.
+The main blocksim engine presents one global state vector to an integration
+backend. A backend implements the {py:class}`blocksim.core.Solver` contract and
+returns a {py:class}`blocksim.core.SolverResult`.
 
-```{literalinclude} ../../src/khimsim/core.py
+```{literalinclude} ../../src/blocksim/core.py
 :pyobject: Solver
 :language: python
 ```
@@ -12,11 +12,11 @@ returns a {py:class}`khimsim.core.SolverResult`.
 ## What the interface buys
 
 Clock scheduling, event resets and recording remain in the Simulator.
-{py:class}`khimsim.core.ScipySolver` delegates integration to SciPy while
+{py:class}`blocksim.core.ScipySolver` delegates integration to SciPy while
 managing method selection and structural information such as Jacobian
 sparsity. It is more than a bare call-through wrapper.
 
-{py:class}`khimsim.simulator_claude.ClaudeSolver` provides an independent
+{py:class}`blocksim.simulator_claude.ClaudeSolver` provides an independent
 integration implementation behind the same interface. The user can compare
 backends while retaining the same block diagram and orchestration.
 
@@ -39,5 +39,5 @@ outdated boundary data.
 The earlier PathSim comparison motivated this design note, but interface
 breadth alone does not establish accuracy or performance. Compare current
 implementations with a specified model, coupling method and tolerance.
-For khimsim's separate co-simulation API, see
-{py:class}`khimsim.distributed.DistributedSimulator`.
+For blocksim's separate co-simulation API, see
+{py:class}`blocksim.distributed.DistributedSimulator`.

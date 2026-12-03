@@ -5,7 +5,7 @@ Example -- a one-line diagram drawn from the grid that is solved
 # THE MODEL
     A four-bus radial feeder: a slack bus, a transmission line, a
     generator bus, a step-down transformer with an off-nominal tap, and a
-    load at the far end. Built as a `khimsim.power.Grid`, solved by
+    load at the far end. Built as a `blocksim.power.Grid`, solved by
     `power_flow`, and drawn by `schemdraw`.
 
     Like the circuit schematic in `examples/electrical/ex01`, the picture
@@ -55,7 +55,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim.power import PQ, PV, SLACK, Grid, power_flow
+from blocksim.power import PQ, PV, SLACK, Grid, power_flow
 
 
 def _reference():
@@ -264,7 +264,7 @@ def _plot(drawing, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

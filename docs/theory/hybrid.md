@@ -14,8 +14,8 @@ define the guard, direction and reset consistently.
 
 ## Scheduled updates
 
-{py:class}`khimsim.core.Scheduler` yields regions lazily using
-{py:meth}`khimsim.core.Scheduler.iter_regions`. Updates occur at region starts,
+{py:class}`blocksim.core.Scheduler` yields regions lazily using
+{py:meth}`blocksim.core.Scheduler.iter_regions`. Updates occur at region starts,
 before integration of the next region. Periodic, listed and dynamic clocks
 differ in how the next tick is obtained.
 
@@ -31,7 +31,7 @@ does not imply that continuous states stop changing between ticks.
 
 ## Located events
 
-{py:class}`khimsim.core.EventHandler` supports rising (+1), falling (-1) or
+{py:class}`blocksim.core.EventHandler` supports rising (+1), falling (-1) or
 either-direction (0) crossings. With the SciPy backend, root detection uses
 sign changes across accepted steps and interpolation for root location.
 Tangential contacts or multiple crossings within one step may not be detected.
@@ -53,12 +53,12 @@ r(y)=g(y)-y=0.
 ```
 
 The compiler condenses these dependencies into an
-{py:class}`khimsim.core.AlgebraicGroup`. The selected algebraic solver attempts
+{py:class}`blocksim.core.AlgebraicGroup`. The selected algebraic solver attempts
 to satisfy its residual criterion at each evaluation. A numerical solution is
 tolerance-dependent; existence, uniqueness and convergence are not guaranteed
 by the diagram structure.
 
 Scale residuals according to their units and meaningful magnitudes. Check
-{py:class}`khimsim.core.ScaledAlgebraicSolver` for the current implementation
+{py:class}`blocksim.core.ScaledAlgebraicSolver` for the current implementation
 and the [algebraic-loop example](../_generated/examples/core__ex02_algebraic_loop.md)
 for a small verified model.

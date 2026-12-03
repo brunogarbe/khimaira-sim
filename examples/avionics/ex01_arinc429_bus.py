@@ -51,7 +51,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import (
+from blocksim import (
     Arinc429Label,
     Arinc429Receiver,
     Arinc429Transmitter,
@@ -293,7 +293,7 @@ def _plot(ideal, fast, mid, slow, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

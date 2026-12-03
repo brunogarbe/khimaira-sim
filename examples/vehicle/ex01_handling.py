@@ -48,9 +48,9 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Simulator
-from khimsim.core import AlgebraicGroup
-from khimsim.vehicle import (
+from blocksim import Simulator
+from blocksim.core import AlgebraicGroup
+from blocksim.vehicle import (
     GRAVITY,
     FialaTire,
     SteeringManeuver,
@@ -305,7 +305,7 @@ def _plot(results, res_brake, res_dlc, dlc_car, ramps, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

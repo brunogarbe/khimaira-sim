@@ -16,8 +16,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 import numpy as np
-from khimsim import Block, Constant, Gain, Simulator, Sine, System, TransferFunction
-from khimsim.core import FsolveAlgebraicSolver, Solver, SolverResult
+from blocksim import Block, Constant, Gain, Simulator, Sine, System, TransferFunction
+from blocksim.core import FsolveAlgebraicSolver, Solver, SolverResult
 
 
 def report(label, **values):
@@ -195,7 +195,7 @@ def compile_bench():
         old = textwrap.indent(old, "    ")
         new = textwrap.indent(new, "    ")
         assert old in source
-        import khimsim.core as core
+        import blocksim.core as core
 
         namespace = dict(vars(core))
         exec(source.replace(old, new, 1), namespace)
@@ -343,8 +343,8 @@ def correctness_probes():
 
 
 def solver_backend_bench():
-    from khimsim.core import ScipySolver
-    from khimsim.simulator_claude import ClaudeSolver
+    from blocksim.core import ScipySolver
+    from blocksim.simulator_claude import ClaudeSolver
 
     s, _ = lag_chain(10)
     results = {}

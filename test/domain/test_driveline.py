@@ -12,8 +12,8 @@ averages speed.
 import numpy as np
 import pytest
 
-from khimsim import AlgebraicGroup, Constant, Gain, Simulator, Step, Sum, System
-from khimsim.driveline import (
+from blocksim import AlgebraicGroup, Constant, Gain, Simulator, Step, Sum, System
+from blocksim.driveline import (
     Clutch,
     Differential,
     EngineMap,

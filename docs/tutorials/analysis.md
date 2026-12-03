@@ -6,7 +6,7 @@ eigenvalue $-1/\tau=-2$.
 
 ```{testcode}
 import numpy as np
-from khimsim import Constant, TransferFunction, System, linearize
+from blocksim import Constant, TransferFunction, System, linearize
 
 system = System()
 source = system.add(Constant(0.0, name="input"))
@@ -24,13 +24,13 @@ The second assertion verifies the DC gain, independent of the internal
 state-space coordinates used by the transfer-function realization.
 
 For a nonlinear model, first choose or solve an operating point using
-{py:func}`khimsim.analysis.trim`, then call
-{py:func}`khimsim.analysis.linearize`. Check the trim residual and compare
+{py:func}`blocksim.analysis.trim`, then call
+{py:func}`blocksim.analysis.linearize`. Check the trim residual and compare
 small perturbations of the nonlinear model with the linear model. Larger
 perturbations can leave the regime where a linear approximation is useful.
 
 For parameter studies, create a fresh System for each evaluation.
-{py:func}`khimsim.analysis.sensitivity` uses central differences; its output
+{py:func}`blocksim.analysis.sensitivity` uses central differences; its output
 depends on perturbation size and interpolation. Repeat with a different step
 size before interpreting a small derivative as a physical effect.
 

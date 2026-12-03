@@ -39,7 +39,7 @@ Example 02 -- Pure pursuit: one tuning knob, and the error it cannot fix
     And the chassis is KINEMATIC: no mass, no wheel slip, no motor. A
     commanded wheel speed is achieved instantly. That is the right model
     for path geometry and the wrong one for traction -- see
-    `khimsim.robotics`' module docstring for where to go instead.
+    `blocksim.robotics`' module docstring for where to go instead.
 
 # HOW IT IS SOLVED
     Nothing implicit: the chassis integrates its pose from wheel speeds,
@@ -66,9 +66,9 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Block, Simulator, System
-from khimsim.core import AlgebraicGroup
-from khimsim.robotics import DifferentialDrive, PurePursuit
+from blocksim import Block, Simulator, System
+from blocksim.core import AlgebraicGroup
+from blocksim.robotics import DifferentialDrive, PurePursuit
 
 WHEEL_RADIUS = 0.1  # m
 TRACK_WIDTH = 0.5  # m
@@ -291,7 +291,7 @@ def _plot(result, pose, sweep, offsets, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

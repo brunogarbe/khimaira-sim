@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from khimsim import System, Simulator, Step
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, Step
+from blocksim.auxiliar import check_signal_similarity
 
 
 def generate_step_signal(step_time, step_value, dt, t_end=None, initial_value=0.0):

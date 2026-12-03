@@ -3,7 +3,7 @@ Example -- the standard atmosphere, checked against someone else's
 ==================================================================
 
 # THE MODEL
-    `khimsim.atmosphere.standard_atmosphere` is the 1976 US Standard
+    `blocksim.atmosphere.standard_atmosphere` is the 1976 US Standard
     Atmosphere carried as a stack of layers: each has a base altitude, a
     base temperature and a lapse rate, and pressure integrates
     hydrostatically through them -- a power law where the lapse is
@@ -52,7 +52,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim.atmosphere import (
+from blocksim.atmosphere import (
     CEILING_M,
     standard_atmosphere,
     standard_atmosphere_imperial,
@@ -66,7 +66,7 @@ def _reference():
         from ambiance import Atmosphere
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise ImportError(
-            "this example checks khimsim against `ambiance`, an independent "
+            "this example checks blocksim against `ambiance`, an independent "
             "ICAO standard atmosphere: uv sync --extra validation"
         ) from exc
     return Atmosphere
@@ -146,13 +146,13 @@ def _plot(altitude, ours, reference, show_plot=False):
     km = altitude / 1000.0
     fig, axes = plt.subplots(1, 3, figsize=(12, 4.5), constrained_layout=True)
 
-    axes[0].plot(ours[:, 0], km, label="khimsim")
+    axes[0].plot(ours[:, 0], km, label="blocksim")
     axes[0].plot(reference.temperature, km, "k--", lw=1, label="ambiance")
     axes[0].set_xlabel("temperature [K]")
     axes[0].set_ylabel("geopotential altitude [km]")
     axes[0].legend()
 
-    axes[1].semilogx(ours[:, 2], km, label="khimsim")
+    axes[1].semilogx(ours[:, 2], km, label="blocksim")
     axes[1].semilogx(reference.density, km, "k--", lw=1, label="ambiance")
     axes[1].set_xlabel("density [kg/m^3]")
     axes[1].legend()
@@ -165,7 +165,7 @@ def _plot(altitude, ours, reference, show_plot=False):
     axes[2].set_xlabel("relative density error")
     axes[2].axvline(1e-6, color="grey", ls=":", lw=1)
     axes[2].legend()
-    fig.suptitle("khimsim.atmosphere against an independent ICAO implementation")
+    fig.suptitle("blocksim.atmosphere against an independent ICAO implementation")
 
     if show_plot:
         plt.show()
@@ -176,7 +176,7 @@ def _plot(altitude, ours, reference, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

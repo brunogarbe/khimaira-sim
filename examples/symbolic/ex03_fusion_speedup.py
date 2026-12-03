@@ -20,7 +20,7 @@ Example 03 -- System.fuse(): one expression instead of one call per block
        fused.
 
 # WHY IT MATTERS
-    khimsim evaluates a diagram the way it is drawn: a Python call per
+    blocksim evaluates a diagram the way it is drawn: a Python call per
     block per step, an input vector gathered, an output written back. For
     a small model that dispatch IS the cost -- the arithmetic is a handful
     of flops wrapped in a few hundred dictionary lookups.
@@ -75,7 +75,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import (
+from blocksim import (
     Block,
     Gain,
     Integrator,
@@ -89,8 +89,8 @@ from khimsim import (
     TransferFunction,
     ZeroOrderHolder,
 )
-from khimsim.core import AlgebraicGroup
-from khimsim.fusion import FusionError
+from blocksim.core import AlgebraicGroup
+from blocksim.fusion import FusionError
 
 CHAIN_SIZES = (2, 5, 10, 20, 40)
 ROUNDOFF = 1e-11  # `verify()` should land far below this; see note 1
@@ -417,7 +417,7 @@ def _plot(sizes, speedups, res_a, ya, res_b, yb, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

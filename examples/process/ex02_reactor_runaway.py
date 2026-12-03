@@ -68,8 +68,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Constant, Simulator, System
-from khimsim.process import Reactor
+from blocksim import Constant, Simulator, System
+from blocksim.process import Reactor
 
 # ---- the operating point --------------------------------------------------
 FLOW = 1.0e-2  # m^3/s
@@ -313,7 +313,7 @@ def _plot(block, states, trajectories, counts, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

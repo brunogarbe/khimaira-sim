@@ -34,7 +34,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from khimsim import System, Simulator, Constant, ListClock, F16
+from blocksim import System, Simulator, Constant, ListClock, F16
 
 VT, ALT = 500.0, 10000.0
 DOUBLET_DEG = 3.0  # elevator pulse amplitude
@@ -145,7 +145,7 @@ def _plot(res, ac, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

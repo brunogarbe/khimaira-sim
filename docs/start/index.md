@@ -1,6 +1,6 @@
 # Start here
 
-khimsim combines continuous dynamics, sampled updates and zero-crossing events.
+blocksim combines continuous dynamics, sampled updates and zero-crossing events.
 A **Block** describes a component, a **System** connects components, and a
 **Simulator** advances the model and records its outputs.
 
@@ -9,20 +9,20 @@ A **Block** describes a component, a **System** connects components, and a
 Use Python 3.13 or newer in a virtual environment:
 
 ```bash
-pip install khimsim
+pip install blocksim
 ```
 
 The core needs NumPy, SciPy and NetworkX. Add capabilities as needed:
 
 | Task | Installation |
 |---|---|
-| Plot results | `pip install "khimsim[viz]"` |
-| Run graphical examples | `pip install "khimsim[examples]"` |
-| Symbolic equations and fusion | `pip install "khimsim[symbolic]"` |
-| Import FMUs | `pip install "khimsim[fmu]"` |
-| DataFrame, Excel and xarray export | `pip install "khimsim[export]"` |
-| Optimization and controller design | `pip install "khimsim[design]"` |
-| Compare independent modeling packages | `pip install "khimsim[validation]"` |
+| Plot results | `pip install "blocksim[viz]"` |
+| Run graphical examples | `pip install "blocksim[examples]"` |
+| Symbolic equations and fusion | `pip install "blocksim[symbolic]"` |
+| Import FMUs | `pip install "blocksim[fmu]"` |
+| DataFrame, Excel and xarray export | `pip install "blocksim[export]"` |
+| Optimization and controller design | `pip install "blocksim[design]"` |
+| Compare independent modeling packages | `pip install "blocksim[validation]"` |
 
 The example catalog gives each script's extras. For development from a checkout,
 use `uv sync --inexact --group docs`; see [building and validation](../development/index.md).
@@ -34,7 +34,7 @@ is $y(t)=1+2t$. The following code is executed by the documentation test builder
 
 ```{testcode}
 import numpy as np
-from khimsim import Constant, Integrator, System, Simulator
+from blocksim import Constant, Integrator, System, Simulator
 
 system = System()
 source = system.add(Constant(2.0, name="input"))
@@ -56,4 +56,4 @@ at zero. Unit labels help diagnose mismatches, but the library does not convert
 units automatically: use a consistent unit system or an explicit conversion block.
 
 Continue with [the tutorials](../tutorials/index.md), or inspect
-{py:class}`khimsim.core.SimulationResult` for recording and export options.
+{py:class}`blocksim.core.SimulationResult` for recording and export options.

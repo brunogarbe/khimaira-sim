@@ -29,7 +29,7 @@ Three global vectors are implied by those indices:
 
 ---
 
-## 2. `compile()`: building the order ([core.py](https://github.com/brunogarbe/khimaira-sim/blob/main/src/khimsim/core.py))
+## 2. `compile()`: building the order ([core.py](https://github.com/brunogarbe/python-blocksim/blob/main/src/blocksim/core.py))
 
 Four steps after the deferred-wiring resolution:
 
@@ -65,7 +65,7 @@ The two helpers everything is built on:
 - `_local_input(data, out)` — gather a block's `u` by reading `out[input_index]` (unconnected → 0.0).
 - `_compute_outputs(t, x)` — **one full output pass**, described next.
 
-### Output pass — `_compute_outputs` ([core.py](https://github.com/brunogarbe/khimaira-sim/blob/main/src/khimsim/core.py)) — order: **topological (`eval_plan`)**
+### Output pass — `_compute_outputs` ([core.py](https://github.com/brunogarbe/python-blocksim/blob/main/src/blocksim/core.py)) — order: **topological (`eval_plan`)**
 
 ```python
 out = np.zeros(self.total_num_outputs)
@@ -81,7 +81,7 @@ for step in self.eval_plan:
 ```
 Order **must** be topological: a block's `u` is read from `out`, so its feedthrough sources must run first. `evaluate_output` is the signature-adapter — a block's `output()` may declare any subset of `(t, x, xd, u)` and the adapter forwards only what it asked for. An `AlgebraicGroup` is handled by `_solve_group`: it treats the loop's outputs as unknowns `y`, hands `residual(y) = eval(y) − y` to the pluggable `algebraic_solver` (fsolve/Newton), warm-started from the previous solve (`group.last_y`), and leaves `out` at the converged values.
 
-### Derivative pass — `derivative` ([core.py](https://github.com/brunogarbe/khimaira-sim/blob/main/src/khimsim/core.py)) — order: **outputs first (complete), then states in any order**
+### Derivative pass — `derivative` ([core.py](https://github.com/brunogarbe/python-blocksim/blob/main/src/blocksim/core.py)) — order: **outputs first (complete), then states in any order**
 
 ```python
 out = self._compute_outputs(t, x)          # (A) finish ALL outputs first
@@ -95,7 +95,7 @@ This is the subtle ordering point, flagged in the code's own `# FIX` comment. Th
 
 This is what `solve_ivp`/`ClaudeSolver` calls as `fun(t, x)` at every trial step.
 
-### Update pass — `update_blocks(blks, t, x)` ([core.py](https://github.com/brunogarbe/khimaira-sim/blob/main/src/khimsim/core.py)) — order: **one output pass, then the given batch**
+### Update pass — `update_blocks(blks, t, x)` ([core.py](https://github.com/brunogarbe/python-blocksim/blob/main/src/blocksim/core.py)) — order: **one output pass, then the given batch**
 
 ```python
 out = self._compute_outputs(t, x)          # snapshot outputs BEFORE any update
@@ -108,7 +108,7 @@ Called by the simulator only at clock ticks, and only with the blocks bound to t
 1. **Outputs are snapshotted first**, so every block in the batch samples the *pre-update* signal values — simultaneous sampling. If two ZOHs on the same clock feed each other, both see last instant's values, not a half-updated mix.
 2. `update()` mutates the block's *own* internal state (e.g. `y_hold`), not the global `x` — so intra-batch order among the updated blocks doesn't change results.
 
-### Event pass — `get_events_list` ([core.py](https://github.com/brunogarbe/khimaira-sim/blob/main/src/khimsim/core.py)) — order: **independent; one output pass per evaluation**
+### Event pass — `get_events_list` ([core.py](https://github.com/brunogarbe/python-blocksim/blob/main/src/blocksim/core.py)) — order: **independent; one output pass per evaluation**
 
 Each event becomes a standalone `g(t, X)` that internally does its own `_compute_outputs`, gathers its block's `u`, and calls the condition — carrying `.terminal` and `.direction`. Events aren't "ordered" against each other during integration; the solver evaluates them all and locates the earliest zero-crossing. Ordering among *simultaneous* events is resolved later, in the simulator's post-event sweep (which re-fires every event sitting at zero), not here.
 

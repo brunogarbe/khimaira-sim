@@ -43,8 +43,8 @@ Example 06 -- Auto-discovery of blocks and the System context manager
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import System, Simulator, Constant, Sum, Gain, Integrator
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, Constant, Sum, Gain, Integrator
+from blocksim.auxiliar import check_signal_similarity
 
 KP = 4.0
 
@@ -130,7 +130,7 @@ def _plot(t, y, show_plot=False):
 
 if __name__ == "__main__":
     # Initialize the parser
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
 
     # Enable the gui plot (default is to save plot in a png file)
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")

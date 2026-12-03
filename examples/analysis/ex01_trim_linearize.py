@@ -38,7 +38,7 @@ diagram to a control-design model
       is theta = 0.
     * (A, B) must match the hand-derived Jacobian
           A = [[0, 1], [-(g/L) cos(theta*), -c]],  B = [[0], [1]]
-    * the linearized model, simulated as a khimsim StateSpace block and
+    * the linearized model, simulated as a blocksim StateSpace block and
       driven by a small torque step, must predict the NONLINEAR
       pendulum's response about the trim point.
 """
@@ -46,7 +46,7 @@ diagram to a control-design model
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import (
+from blocksim import (
     Block,
     System,
     Simulator,
@@ -57,7 +57,7 @@ from khimsim import (
     steady_state,
     linearize,
 )
-from khimsim.auxiliar import check_signal_similarity
+from blocksim.auxiliar import check_signal_similarity
 
 G_L = 9.81 / 0.5  # g/L for a 0.5 m pendulum
 C_DAMP = 0.4
@@ -199,7 +199,7 @@ def _plot(t, theta_nl, theta_pred, theta_star, show_plot=False):
 
 if __name__ == "__main__":
     # Initialize the parser
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
 
     # Enable the gui plot (default is to save plot in a png file)
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")

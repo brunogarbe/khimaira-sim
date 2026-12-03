@@ -1,7 +1,7 @@
 """`SimulationResult.stats` -- what a run actually cost.
 
 scipy reports `nfev`, `njev` and `nlu` from every `solve_ivp` call and
-khimsim used to throw all three away, which meant the only way to find
+blocksim used to throw all three away, which meant the only way to find
 out why a run was slow was to guess. These are the counters, summed over
 the whole run, plus the ones the engine owns.
 """
@@ -9,7 +9,7 @@ the whole run, plus the ones the engine owns.
 import numpy as np
 import pytest
 
-from khimsim import (
+from blocksim import (
     Block,
     Gain,
     PeriodicClock,
@@ -21,7 +21,7 @@ from khimsim import (
     TransferFunction,
     ZeroOrderHolder,
 )
-from khimsim.core import RunStats
+from blocksim.core import RunStats
 
 
 def lag_chain(n=8, first_tau=0.5):
@@ -107,7 +107,7 @@ def test_auto_reports_the_method_it_actually_chose():
 
 
 def test_events_are_counted_as_restarts():
-    """khimsim stops at each terminal event and integrates again, so
+    """blocksim stops at each terminal event and integrates again, so
     scipy's per-call counters have to be summed -- and the restart count
     is what says how many times."""
     sys = System()

@@ -4,7 +4,7 @@ Example -- SimulatorClaude: simulation without scipy
 
 # THE MODEL
     Three workloads, each exercising a different part of the scipy-free
-    integration stack implemented in khimsim.simulator_claude:
+    integration stack implemented in blocksim.simulator_claude:
 
     1. A damped harmonic oscillator (closed-form solution) integrated by
        the from-scratch adaptive Dormand-Prince RK45 -- and, as a parity
@@ -22,7 +22,7 @@ Example -- SimulatorClaude: simulation without scipy
     is implemented in plain numpy. Everything else (run(), record=...,
     SimulationResult, clocks/regions, the hybrid event loop) is the same
     engine, reached through the pluggable Solver interface. Uses: running
-    khimsim where scipy is unavailable, controlling the integration
+    blocksim where scipy is unavailable, controlling the integration
     algorithm end to end, and teaching -- the classic textbook methods
     are here in readable form, and this example VERIFIES their textbook
     properties (Euler converges at O(h), RK4 at O(h^4)).
@@ -42,8 +42,8 @@ Example -- SimulatorClaude: simulation without scipy
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import Block, System, Simulator, SimulatorClaude, StateSpace
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import Block, System, Simulator, SimulatorClaude, StateSpace
+from blocksim.auxiliar import check_signal_similarity
 
 
 # --------------------------------------------------------------------------
@@ -214,7 +214,7 @@ def _plot(steps, errors, res_b, ball, t_events, show_plot=False):
 
 if __name__ == "__main__":
     # Initialize the parser
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
 
     # Enable the gui plot (default is to save plot in a png file)
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")

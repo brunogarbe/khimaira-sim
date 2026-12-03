@@ -57,8 +57,8 @@ from pathlib import Path
 import numpy as np
 from scipy.optimize import brentq
 
-from khimsim import Integrator, Simulator, System
-from khimsim.radar import ChirpGenerator, FreeSpaceLoss
+from blocksim import Integrator, Simulator, System
+from blocksim.radar import ChirpGenerator, FreeSpaceLoss
 
 # ---- the waveform ---------------------------------------------------------
 FC = 1000.0  # Hz, a NOMINAL carrier -- see verification 4
@@ -287,7 +287,7 @@ def _plot(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

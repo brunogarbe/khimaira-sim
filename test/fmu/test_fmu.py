@@ -10,7 +10,7 @@ import pytest
 
 fmpy = pytest.importorskip("fmpy")
 
-from khimsim import (  # noqa: E402
+from blocksim import (  # noqa: E402
     System,
     Simulator,
     Block,
@@ -62,7 +62,7 @@ def test_dahlquist_matches_fmpy_reference():
     tk = np.asarray(ref["time"][:-1])  # last point has no held sample after
     y_sim = held_at_ticks(res, fmu, tk, h)
     err = np.max(np.abs(y_sim - np.asarray(ref["x"][:-1])))
-    assert err < 1e-9, f"khimsim vs fmpy master mismatch: {err:.3e}"
+    assert err < 1e-9, f"blocksim vs fmpy master mismatch: {err:.3e}"
 
     # loose analytic sanity (the FMU uses its own fixed-step internal solver)
     assert np.max(np.abs(y_sim - np.exp(-tk))) < 0.05
@@ -134,7 +134,7 @@ def test_feedthrough_input_to_output():
 
 
 # ==============================================================================
-# Model Exchange: khimsim's solver integrates the FMU's dynamics
+# Model Exchange: blocksim's solver integrates the FMU's dynamics
 # ==============================================================================
 @needs(DAHLQUIST)
 def test_me_dahlquist_analytic_tight():
@@ -160,7 +160,7 @@ def test_me_dahlquist_start_values():
 @needs(VANDERPOL)
 def test_me_vanderpol_matches_native_block():
     # the reference FMU implements x0' = x1, x1' = mu (1 - x0^2) x1 - x0
-    # from (2, 0) with mu = 1 -- identical to a hand-written khimsim block,
+    # from (2, 0) with mu = 1 -- identical to a hand-written blocksim block,
     # so the two trajectories under the same solver settings must agree
     class VanDerPol(Block):
         def __init__(self, mu=1.0):

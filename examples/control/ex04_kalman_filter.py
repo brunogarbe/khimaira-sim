@@ -38,7 +38,7 @@ Example 04 -- A Kalman filter, and what Q/R actually buys
     `KalmanFilter` takes DISCRETE `A, B, C` matching the sample period,
     so the continuous plant is discretized once with
     `scipy.signal.cont2discrete` before the filter is built. That is the
-    same warning `khimsim.discrete` gives about every block in it: the
+    same warning `blocksim.discrete` gives about every block in it: the
     matrices are not the continuous ones.
 
     `NoisyMeasurement` below is a clocked block written to the contract
@@ -65,7 +65,7 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import cont2discrete
 
-from khimsim import (
+from blocksim import (
     Block,
     Constant,
     PeriodicClock,
@@ -73,7 +73,7 @@ from khimsim import (
     StateSpace,
     System,
 )
-from khimsim.control import KalmanFilter
+from blocksim.control import KalmanFilter
 
 OMEGA = 2.0  # rad/s
 ZETA = 0.10  # lightly damped, so there is something to track
@@ -321,7 +321,7 @@ def _plot(result, truth, estimate, measured, sweeps, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

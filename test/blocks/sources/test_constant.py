@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from khimsim import System, Simulator, Constant
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, Constant
+from blocksim.auxiliar import check_signal_similarity
 
 
 def test_constant_default_params():

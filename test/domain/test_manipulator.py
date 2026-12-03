@@ -1,4 +1,4 @@
-"""Tests for khimsim.manipulator: URDF import, forward kinematics, the
+"""Tests for blocksim.manipulator: URDF import, forward kinematics, the
 recursive Newton-Euler dynamics and the joint-space blocks.
 
 The dynamics are checked against the closed-form two-link planar arm --
@@ -12,9 +12,9 @@ velocity terms, because Coriolis forces must do exactly zero net work.
 import numpy as np
 import pytest
 
-from khimsim import Constant, Simulator, System
-from khimsim.core import AlgebraicGroup
-from khimsim.manipulator import (
+from blocksim import Constant, Simulator, System
+from blocksim.core import AlgebraicGroup
+from blocksim.manipulator import (
     GRAVITY_EARTH,
     JointTrajectory,
     Manipulator,
@@ -551,7 +551,7 @@ def test_manipulator_validation(planar):
     with pytest.raises(ValueError, match="q0 has"):
         Manipulator(planar, q0=[0.0])
     with pytest.raises(ValueError, match="no moving joints"):
-        Manipulator(RigidBodyTree([__import__("khimsim").manipulator.Link("solo")], []))
+        Manipulator(RigidBodyTree([__import__("blocksim").manipulator.Link("solo")], []))
 
 
 # ==============================================================================

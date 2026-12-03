@@ -4,7 +4,7 @@ Example 01 -- Importing an FMU, and the choice that decides your accuracy
 
 # THE MODEL
     Two of the Modelica Association's Reference FMUs, imported both ways
-    khimsim supports:
+    blocksim supports:
 
     * `Dahlquist` -- `dx/dt = -k x`, whose exact solution is `exp(-k t)`,
       so every error here is measurable rather than relative.
@@ -16,7 +16,7 @@ Example 01 -- Importing an FMU, and the choice that decides your accuracy
     FMI offers a model in two forms, and the difference is not a
     packaging detail -- it decides who integrates:
 
-    **Model Exchange** hands over the derivatives. khimsim's own adaptive
+    **Model Exchange** hands over the derivatives. blocksim's own adaptive
     solver integrates them alongside everything else in one global state
     vector, so the FMU gets the same step-size control, the same error
     tolerance and the same event handling as a native block.
@@ -37,13 +37,13 @@ Example 01 -- Importing an FMU, and the choice that decides your accuracy
 # HOW IT IS SOLVED
     `FMUModelExchange(path)` and `FMUCoSimulation(path, period=h)` build
     the ports from the FMU's own variable list, so the interface is
-    whatever the model declares. Needs `khimsim[fmu]`, which brings fmpy.
+    whatever the model declares. Needs `blocksim[fmu]`, which brings fmpy.
 
 # VERIFICATION
     1. The ports come from the FMU: Dahlquist declares one output and no
        inputs, and that is what the block has.
     2. Model Exchange reproduces `exp(-k t)` to about 1e-9 in a few dozen
-       adaptive steps, because khimsim is doing the integrating.
+       adaptive steps, because blocksim is doing the integrating.
     3. The Co-Simulation master matches fmpy's own master algorithm
        EXACTLY at the same communication step -- the doStep sequence is
        identical, so any difference would be a bug in this one.
@@ -60,7 +60,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Block, Simulator, System
+from blocksim import Block, Simulator, System
 
 FMU_DIR = Path(__file__).resolve().parents[2] / "test" / "fmu" / "fmus"
 DAHLQUIST = FMU_DIR / "Dahlquist.fmu"
@@ -110,7 +110,7 @@ class VanDerPol(Block):
 
 
 def model_exchange(path, t_final, **solver):
-    from khimsim.fmu import FMUModelExchange
+    from blocksim.fmu import FMUModelExchange
 
     s = System()
     block = s.add(FMUModelExchange(str(path), name="fmu"))
@@ -119,7 +119,7 @@ def model_exchange(path, t_final, **solver):
 
 
 def co_simulation(path, period, t_final):
-    from khimsim.fmu import FMUCoSimulation
+    from blocksim.fmu import FMUCoSimulation
 
     s = System()
     block = s.add(FMUCoSimulation(str(path), period=period, name="fmu"))
@@ -149,7 +149,7 @@ def create_system_and_simulate(show_plot=False):
     assert fmu_me.num_inputs == 0 and fmu_me.num_outputs == 1
     assert fmu_me.outputs[0].name == "x"
 
-    # ---- 2. model exchange: khimsim integrates -----------------------------
+    # ---- 2. model exchange: blocksim integrates -----------------------------
     exact = np.exp(-result_me.t)
     me_error = float(np.max(np.abs(np.asarray(result_me[fmu_me]).ravel() - exact)))
     print("\n2. Model Exchange, against the closed form exp(-k t)")
@@ -280,7 +280,7 @@ def _plot(
     ax.plot(vdp[0], vdp[1], lw=1.5)
     ax.set_xlabel("x0")
     ax.set_ylabel("x1")
-    ax.set_title("3. Van der Pol from the FMU,\nintegrated by khimsim", fontsize=9)
+    ax.set_title("3. Van der Pol from the FMU,\nintegrated by blocksim", fontsize=9)
     ax.grid(alpha=0.3)
 
     fig.tight_layout()
@@ -293,7 +293,7 @@ def _plot(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

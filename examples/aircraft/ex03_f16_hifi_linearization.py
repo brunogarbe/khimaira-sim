@@ -38,7 +38,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from khimsim import System, Simulator, Constant, Gain, Sum, F16Hifi
+from blocksim import System, Simulator, Constant, Gain, Sum, F16Hifi
 
 VT, ALT = 500.0, 15000.0
 LON = [0, 1, 4, 7]  # longitudinal states: vt, alpha, theta, Q
@@ -190,7 +190,7 @@ def _plot(A, res_ol, ac_ol, res_cl, ac_cl, x0, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

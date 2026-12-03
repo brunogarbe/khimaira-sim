@@ -1,5 +1,5 @@
 import numpy as np
-from khimsim.auxiliar import check_signal_similarity
+from blocksim.auxiliar import check_signal_similarity
 
 
 def signals_are_similar(t1, y1, t2, y2, rtol=1e-5, atol=1e-8):

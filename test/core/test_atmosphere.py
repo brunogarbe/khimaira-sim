@@ -12,8 +12,8 @@ three atmospheres and they disagreed by 9% in density at 15 km.
 import numpy as np
 import pytest
 
-from khimsim import StandardAtmosphere
-from khimsim.atmosphere import (
+from blocksim import StandardAtmosphere
+from blocksim.atmosphere import (
     CEILING_M,
     GAMMA_AIR,
     LAYERS,
@@ -174,7 +174,7 @@ def test_the_block_carries_the_hot_day_offset_too():
 
 
 def test_the_propulsion_flight_condition_uses_the_same_column():
-    from khimsim.propulsion import FlightCondition
+    from blocksim.propulsion import FlightCondition
 
     condition = FlightCondition()
     for altitude in (0.0, 6000.0, 11000.0, 20000.0):
@@ -189,7 +189,7 @@ def test_the_f16_fit_is_deliberately_still_its_own():
     that model is for. The two agree near the ground and part company
     above the tropopause -- and *that* disagreement is why the rest of
     the library now shares one atmosphere."""
-    from khimsim.f16 import atmosphere_imperial
+    from blocksim.f16 import atmosphere_imperial
 
     K = 515.378818393
     near_ground = atmosphere_imperial(100.0, 0.0)[2] * K

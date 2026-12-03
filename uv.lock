@@ -266,6 +266,205 @@ wheels = [
 ]
 
 [[package]]
+name = "blocksim"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "networkx" },
+    { name = "numpy" },
+    { name = "scipy" },
+]
+
+[package.optional-dependencies]
+all = [
+    { name = "aerosandbox" },
+    { name = "ambiance" },
+    { name = "andes" },
+    { name = "astropy" },
+    { name = "cantera" },
+    { name = "casadi" },
+    { name = "chemicals" },
+    { name = "commonroad-vehicle-models" },
+    { name = "control" },
+    { name = "cvxpy" },
+    { name = "do-mpc" },
+    { name = "fluids" },
+    { name = "fmpy" },
+    { name = "ht" },
+    { name = "jsbsim" },
+    { name = "lcapy" },
+    { name = "matplotlib" },
+    { name = "openpyxl" },
+    { name = "pandas" },
+    { name = "plotly" },
+    { name = "pymap3d" },
+    { name = "pymoo" },
+    { name = "pynitefea" },
+    { name = "pytransform3d" },
+    { name = "pyvista" },
+    { name = "roboticstoolbox-python" },
+    { name = "salib" },
+    { name = "schemdraw" },
+    { name = "sdynpy" },
+    { name = "sgp4" },
+    { name = "skyfield" },
+    { name = "slycot" },
+    { name = "spatialmath-python" },
+    { name = "spiceypy" },
+    { name = "stonesoup" },
+    { name = "sympy" },
+    { name = "thermo" },
+    { name = "xarray" },
+]
+design = [
+    { name = "casadi" },
+    { name = "cvxpy" },
+    { name = "do-mpc" },
+    { name = "pymoo" },
+    { name = "salib" },
+]
+examples = [
+    { name = "matplotlib" },
+    { name = "plotly" },
+    { name = "pyvista" },
+    { name = "schemdraw" },
+]
+export = [
+    { name = "openpyxl" },
+    { name = "pandas" },
+    { name = "xarray" },
+]
+fmu = [
+    { name = "fmpy" },
+]
+symbolic = [
+    { name = "sympy" },
+]
+validation = [
+    { name = "aerosandbox" },
+    { name = "ambiance" },
+    { name = "andes" },
+    { name = "astropy" },
+    { name = "cantera" },
+    { name = "chemicals" },
+    { name = "commonroad-vehicle-models" },
+    { name = "control" },
+    { name = "fluids" },
+    { name = "ht" },
+    { name = "jsbsim" },
+    { name = "lcapy" },
+    { name = "pymap3d" },
+    { name = "pynitefea" },
+    { name = "pytransform3d" },
+    { name = "roboticstoolbox-python" },
+    { name = "sdynpy" },
+    { name = "sgp4" },
+    { name = "skyfield" },
+    { name = "slycot" },
+    { name = "spatialmath-python" },
+    { name = "spiceypy" },
+    { name = "stonesoup" },
+    { name = "thermo" },
+]
+viz = [
+    { name = "matplotlib" },
+    { name = "plotly" },
+    { name = "pyvista" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "jsbsim" },
+    { name = "matplotlib" },
+    { name = "mypy" },
+    { name = "openpyxl" },
+    { name = "pandas" },
+    { name = "plotly" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "sympy" },
+    { name = "xarray" },
+]
+docs = [
+    { name = "beautifulsoup4" },
+    { name = "matplotlib" },
+    { name = "myst-parser" },
+    { name = "pydata-sphinx-theme" },
+    { name = "sphinx" },
+    { name = "sphinx-gallery" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aerosandbox", marker = "extra == 'validation'", specifier = ">=4.2.10" },
+    { name = "ambiance", marker = "extra == 'validation'", specifier = ">=1.3.1" },
+    { name = "andes", marker = "extra == 'validation'", specifier = ">=2.0.0" },
+    { name = "astropy", marker = "extra == 'validation'", specifier = ">=8.0.1" },
+    { name = "blocksim", extras = ["symbolic", "fmu", "export", "viz", "examples", "design", "validation"], marker = "extra == 'all'" },
+    { name = "blocksim", extras = ["viz"], marker = "extra == 'examples'" },
+    { name = "cantera", marker = "extra == 'validation'", specifier = ">=3.2.0" },
+    { name = "casadi", marker = "extra == 'design'", specifier = ">=3.8.0" },
+    { name = "chemicals", marker = "extra == 'validation'", specifier = ">=1.5.2" },
+    { name = "commonroad-vehicle-models", marker = "extra == 'validation'", specifier = ">=3.0.2" },
+    { name = "control", marker = "extra == 'validation'", specifier = ">=0.10.2" },
+    { name = "cvxpy", marker = "extra == 'design'", specifier = ">=1.9.2" },
+    { name = "do-mpc", marker = "extra == 'design'", specifier = ">=5.1.2" },
+    { name = "fluids", marker = "extra == 'validation'", specifier = ">=1.3.1" },
+    { name = "fmpy", marker = "extra == 'fmu'", specifier = ">=0.3.20" },
+    { name = "ht", marker = "extra == 'validation'", specifier = ">=1.2.0" },
+    { name = "jsbsim", marker = "extra == 'validation'", specifier = ">=1.3.1" },
+    { name = "lcapy", marker = "extra == 'validation'", specifier = ">=1.26" },
+    { name = "matplotlib", marker = "extra == 'viz'", specifier = ">=3.11.0" },
+    { name = "networkx", specifier = ">=3.6.1" },
+    { name = "numpy", specifier = ">=2.5.1" },
+    { name = "openpyxl", marker = "extra == 'export'", specifier = ">=3.1.5" },
+    { name = "pandas", marker = "extra == 'export'", specifier = ">=3.0.5" },
+    { name = "plotly", marker = "extra == 'viz'", specifier = ">=7.0.0" },
+    { name = "pymap3d", marker = "extra == 'validation'", specifier = ">=3.2.0" },
+    { name = "pymoo", marker = "extra == 'design'", specifier = ">=0.6.2" },
+    { name = "pynitefea", marker = "extra == 'validation'", specifier = ">=3.0.0" },
+    { name = "pytransform3d", marker = "extra == 'validation'", specifier = ">=3.16.0" },
+    { name = "pyvista", marker = "extra == 'viz'", specifier = ">=0.48.4" },
+    { name = "roboticstoolbox-python", marker = "extra == 'validation'", specifier = ">=1.4.2" },
+    { name = "salib", marker = "extra == 'design'", specifier = ">=1.5.2" },
+    { name = "schemdraw", marker = "extra == 'examples'", specifier = ">=0.23" },
+    { name = "scipy", specifier = ">=1.18.0" },
+    { name = "sdynpy", marker = "extra == 'validation'", specifier = ">=0.23.0" },
+    { name = "sgp4", marker = "extra == 'validation'", specifier = ">=2.27" },
+    { name = "skyfield", marker = "extra == 'validation'", specifier = ">=1.55" },
+    { name = "slycot", marker = "extra == 'validation'", specifier = ">=0.7.0" },
+    { name = "spatialmath-python", marker = "extra == 'validation'", specifier = ">=1.1.17" },
+    { name = "spiceypy", marker = "extra == 'validation'", specifier = ">=8.2.0" },
+    { name = "stonesoup", marker = "extra == 'validation'", specifier = ">=1.9.1" },
+    { name = "sympy", marker = "extra == 'symbolic'", specifier = ">=1.14.0" },
+    { name = "thermo", marker = "extra == 'validation'", specifier = ">=0.6.1" },
+    { name = "xarray", marker = "extra == 'export'", specifier = ">=2026.7.0" },
+]
+provides-extras = ["symbolic", "fmu", "export", "viz", "examples", "design", "validation", "all"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "jsbsim", specifier = ">=1.3.1" },
+    { name = "matplotlib", specifier = ">=3.11.0" },
+    { name = "mypy", specifier = ">=2.1.0" },
+    { name = "openpyxl", specifier = ">=3.1.5" },
+    { name = "pandas", specifier = ">=3.0.5" },
+    { name = "plotly", specifier = ">=7.0.0" },
+    { name = "pytest", specifier = ">=9.1.1" },
+    { name = "ruff", specifier = ">=0.15.20" },
+    { name = "sympy", specifier = ">=1.14.0" },
+    { name = "xarray", specifier = ">=2026.7.0" },
+]
+docs = [
+    { name = "beautifulsoup4", specifier = ">=4.14" },
+    { name = "matplotlib", specifier = ">=3.11.0" },
+    { name = "myst-parser", specifier = ">=5.1.0" },
+    { name = "pydata-sphinx-theme", specifier = ">=0.21.0" },
+    { name = "sphinx", specifier = ">=9.1.0" },
+    { name = "sphinx-gallery", specifier = ">=0.21.0" },
+]
+
+[[package]]
 name = "cantera"
 version = "3.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1338,205 +1537,6 @@ wheels = [
 ]
 
 [[package]]
-name = "khimsim"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "networkx" },
-    { name = "numpy" },
-    { name = "scipy" },
-]
-
-[package.optional-dependencies]
-all = [
-    { name = "aerosandbox" },
-    { name = "ambiance" },
-    { name = "andes" },
-    { name = "astropy" },
-    { name = "cantera" },
-    { name = "casadi" },
-    { name = "chemicals" },
-    { name = "commonroad-vehicle-models" },
-    { name = "control" },
-    { name = "cvxpy" },
-    { name = "do-mpc" },
-    { name = "fluids" },
-    { name = "fmpy" },
-    { name = "ht" },
-    { name = "jsbsim" },
-    { name = "lcapy" },
-    { name = "matplotlib" },
-    { name = "openpyxl" },
-    { name = "pandas" },
-    { name = "plotly" },
-    { name = "pymap3d" },
-    { name = "pymoo" },
-    { name = "pynitefea" },
-    { name = "pytransform3d" },
-    { name = "pyvista" },
-    { name = "roboticstoolbox-python" },
-    { name = "salib" },
-    { name = "schemdraw" },
-    { name = "sdynpy" },
-    { name = "sgp4" },
-    { name = "skyfield" },
-    { name = "slycot" },
-    { name = "spatialmath-python" },
-    { name = "spiceypy" },
-    { name = "stonesoup" },
-    { name = "sympy" },
-    { name = "thermo" },
-    { name = "xarray" },
-]
-design = [
-    { name = "casadi" },
-    { name = "cvxpy" },
-    { name = "do-mpc" },
-    { name = "pymoo" },
-    { name = "salib" },
-]
-examples = [
-    { name = "matplotlib" },
-    { name = "plotly" },
-    { name = "pyvista" },
-    { name = "schemdraw" },
-]
-export = [
-    { name = "openpyxl" },
-    { name = "pandas" },
-    { name = "xarray" },
-]
-fmu = [
-    { name = "fmpy" },
-]
-symbolic = [
-    { name = "sympy" },
-]
-validation = [
-    { name = "aerosandbox" },
-    { name = "ambiance" },
-    { name = "andes" },
-    { name = "astropy" },
-    { name = "cantera" },
-    { name = "chemicals" },
-    { name = "commonroad-vehicle-models" },
-    { name = "control" },
-    { name = "fluids" },
-    { name = "ht" },
-    { name = "jsbsim" },
-    { name = "lcapy" },
-    { name = "pymap3d" },
-    { name = "pynitefea" },
-    { name = "pytransform3d" },
-    { name = "roboticstoolbox-python" },
-    { name = "sdynpy" },
-    { name = "sgp4" },
-    { name = "skyfield" },
-    { name = "slycot" },
-    { name = "spatialmath-python" },
-    { name = "spiceypy" },
-    { name = "stonesoup" },
-    { name = "thermo" },
-]
-viz = [
-    { name = "matplotlib" },
-    { name = "plotly" },
-    { name = "pyvista" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "jsbsim" },
-    { name = "matplotlib" },
-    { name = "mypy" },
-    { name = "openpyxl" },
-    { name = "pandas" },
-    { name = "plotly" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "sympy" },
-    { name = "xarray" },
-]
-docs = [
-    { name = "beautifulsoup4" },
-    { name = "matplotlib" },
-    { name = "myst-parser" },
-    { name = "pydata-sphinx-theme" },
-    { name = "sphinx" },
-    { name = "sphinx-gallery" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aerosandbox", marker = "extra == 'validation'", specifier = ">=4.2.10" },
-    { name = "ambiance", marker = "extra == 'validation'", specifier = ">=1.3.1" },
-    { name = "andes", marker = "extra == 'validation'", specifier = ">=2.0.0" },
-    { name = "astropy", marker = "extra == 'validation'", specifier = ">=8.0.1" },
-    { name = "cantera", marker = "extra == 'validation'", specifier = ">=3.2.0" },
-    { name = "casadi", marker = "extra == 'design'", specifier = ">=3.8.0" },
-    { name = "chemicals", marker = "extra == 'validation'", specifier = ">=1.5.2" },
-    { name = "commonroad-vehicle-models", marker = "extra == 'validation'", specifier = ">=3.0.2" },
-    { name = "control", marker = "extra == 'validation'", specifier = ">=0.10.2" },
-    { name = "cvxpy", marker = "extra == 'design'", specifier = ">=1.9.2" },
-    { name = "do-mpc", marker = "extra == 'design'", specifier = ">=5.1.2" },
-    { name = "fluids", marker = "extra == 'validation'", specifier = ">=1.3.1" },
-    { name = "fmpy", marker = "extra == 'fmu'", specifier = ">=0.3.20" },
-    { name = "ht", marker = "extra == 'validation'", specifier = ">=1.2.0" },
-    { name = "jsbsim", marker = "extra == 'validation'", specifier = ">=1.3.1" },
-    { name = "khimsim", extras = ["symbolic", "fmu", "export", "viz", "examples", "design", "validation"], marker = "extra == 'all'" },
-    { name = "khimsim", extras = ["viz"], marker = "extra == 'examples'" },
-    { name = "lcapy", marker = "extra == 'validation'", specifier = ">=1.26" },
-    { name = "matplotlib", marker = "extra == 'viz'", specifier = ">=3.11.0" },
-    { name = "networkx", specifier = ">=3.6.1" },
-    { name = "numpy", specifier = ">=2.5.1" },
-    { name = "openpyxl", marker = "extra == 'export'", specifier = ">=3.1.5" },
-    { name = "pandas", marker = "extra == 'export'", specifier = ">=3.0.5" },
-    { name = "plotly", marker = "extra == 'viz'", specifier = ">=7.0.0" },
-    { name = "pymap3d", marker = "extra == 'validation'", specifier = ">=3.2.0" },
-    { name = "pymoo", marker = "extra == 'design'", specifier = ">=0.6.2" },
-    { name = "pynitefea", marker = "extra == 'validation'", specifier = ">=3.0.0" },
-    { name = "pytransform3d", marker = "extra == 'validation'", specifier = ">=3.16.0" },
-    { name = "pyvista", marker = "extra == 'viz'", specifier = ">=0.48.4" },
-    { name = "roboticstoolbox-python", marker = "extra == 'validation'", specifier = ">=1.4.2" },
-    { name = "salib", marker = "extra == 'design'", specifier = ">=1.5.2" },
-    { name = "schemdraw", marker = "extra == 'examples'", specifier = ">=0.23" },
-    { name = "scipy", specifier = ">=1.18.0" },
-    { name = "sdynpy", marker = "extra == 'validation'", specifier = ">=0.23.0" },
-    { name = "sgp4", marker = "extra == 'validation'", specifier = ">=2.27" },
-    { name = "skyfield", marker = "extra == 'validation'", specifier = ">=1.55" },
-    { name = "slycot", marker = "extra == 'validation'", specifier = ">=0.7.0" },
-    { name = "spatialmath-python", marker = "extra == 'validation'", specifier = ">=1.1.17" },
-    { name = "spiceypy", marker = "extra == 'validation'", specifier = ">=8.2.0" },
-    { name = "stonesoup", marker = "extra == 'validation'", specifier = ">=1.9.1" },
-    { name = "sympy", marker = "extra == 'symbolic'", specifier = ">=1.14.0" },
-    { name = "thermo", marker = "extra == 'validation'", specifier = ">=0.6.1" },
-    { name = "xarray", marker = "extra == 'export'", specifier = ">=2026.7.0" },
-]
-provides-extras = ["symbolic", "fmu", "export", "viz", "examples", "design", "validation", "all"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "jsbsim", specifier = ">=1.3.1" },
-    { name = "matplotlib", specifier = ">=3.11.0" },
-    { name = "mypy", specifier = ">=2.1.0" },
-    { name = "openpyxl", specifier = ">=3.1.5" },
-    { name = "pandas", specifier = ">=3.0.5" },
-    { name = "plotly", specifier = ">=7.0.0" },
-    { name = "pytest", specifier = ">=9.1.1" },
-    { name = "ruff", specifier = ">=0.15.20" },
-    { name = "sympy", specifier = ">=1.14.0" },
-    { name = "xarray", specifier = ">=2026.7.0" },
-]
-docs = [
-    { name = "beautifulsoup4", specifier = ">=4.14" },
-    { name = "matplotlib", specifier = ">=3.11.0" },
-    { name = "myst-parser", specifier = ">=5.1.0" },
-    { name = "pydata-sphinx-theme", specifier = ">=0.21.0" },
-    { name = "sphinx", specifier = ">=9.1.0" },
-    { name = "sphinx-gallery", specifier = ">=0.21.0" },
-]
-
-[[package]]
 name = "kiwisolver"
 version = "1.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1605,27 +1605,43 @@ wheels = [
 
 [[package]]
 name = "kvxopt"
-version = "1.3.3.2"
+version = "1.3.3.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/cc/dfea36ae2f7c2dbbe1f47abc01c7a13296adba5b13b1954da3f7c6aca8a3/kvxopt-1.3.3.2.tar.gz", hash = "sha256:119a4895fae1a7171aa79ae69582e6882256bed1bf9923d3d9b6bfbb54fca936", size = 10386861, upload-time = "2026-09-01T02:09:29.914Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/78/f027e72ce28375bb4c56c6bc5810414970198c00ae27bd5689872c0e8f69/kvxopt-1.3.3.4.tar.gz", hash = "sha256:116c23d468c07f5dbacdd19c41f1ee64a840c915e544c66e4f5b3da943b65ec5", size = 10398135, upload-time = "2026-10-29T18:41:40.44Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/af/24/5488e94a4d0599425fefe267603b29202ca3cb8bd3c1f5e0e7f02a65f06d/kvxopt-1.3.3.2-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:6d68a4f36228469d4921d71ca39e4f9090f257812ef430e01a65f440799832c6", size = 12683371, upload-time = "2026-09-01T02:08:32.254Z" },
-    { url = "https://files.pythonhosted.org/packages/1e/5f/18f3860082ab1aab59b2c5b6160c5f5d80ee07ef6f4b318d5048b48b1668/kvxopt-1.3.3.2-cp313-cp313-macosx_15_0_arm64.whl", hash = "sha256:14c7fdcaa093b2348024bf3fcaebabb0a608c9d41afa76a37e776f531cea8319", size = 11431929, upload-time = "2026-09-01T02:08:34.741Z" },
-    { url = "https://files.pythonhosted.org/packages/f7/b1/16d01774b9dfa84f0357f1b38858a641ed7e413bdad2383fe4f8d373641f/kvxopt-1.3.3.2-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ef856e22b6e55581f7890ec8c2887db9971e1247ec935d24395e65b6971d9bbc", size = 13910647, upload-time = "2026-09-01T02:08:37.435Z" },
-    { url = "https://files.pythonhosted.org/packages/f8/f6/d7e7fbdbc4a82ec8d2337f77c044f4b68ac335ed58ce0a326019a42843c6/kvxopt-1.3.3.2-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:4ad371ef722fcbea7b38bd0a86aa65361cc4cecc0780b88f1b5e3dd616db5be8", size = 21342492, upload-time = "2026-09-01T02:08:40.483Z" },
-    { url = "https://files.pythonhosted.org/packages/80/f6/0f408f37a81e3d75b3f6a3d0e769e4b06b2890993a4d278f97e6c9436355/kvxopt-1.3.3.2-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:95d0cb81a7a16b82d684652cb565270243dfc2cbdb5e85bb0efc9265051df95f", size = 10018577, upload-time = "2026-09-01T02:08:43.815Z" },
-    { url = "https://files.pythonhosted.org/packages/44/a4/651010048bab4765ec30dea98e89c07b28784c93f109550ca5abba2c64fd/kvxopt-1.3.3.2-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:3c8104cd0a25c10a25de0336ce45ef129545dc12494da5248bae61d2ef38b05c", size = 16987371, upload-time = "2026-09-01T02:08:46.502Z" },
-    { url = "https://files.pythonhosted.org/packages/6e/d2/a4303fdf987c64db036cb4d7dd33620a448aa454b1a84d6ce0c56dba3ec9/kvxopt-1.3.3.2-cp313-cp313-win_amd64.whl", hash = "sha256:b447c1d9923ae29b69d5470d26002cc30134067865d1cfb21c96696e62bd179a", size = 15422302, upload-time = "2026-09-01T02:08:49.296Z" },
-    { url = "https://files.pythonhosted.org/packages/ef/bf/81a73bc61e615972b1aff6482b3ddc68046e2c4db5fb5f9c4af5397118bd/kvxopt-1.3.3.2-cp314-cp314-macosx_14_0_arm64.whl", hash = "sha256:3fb83da555ba5a57978d1cbad28ccf7bb3d043a150be3a96007401e79eb73ef8", size = 12684388, upload-time = "2026-09-01T02:08:51.762Z" },
-    { url = "https://files.pythonhosted.org/packages/8b/ac/50c20903c4fb205060ab807b7f803dc8e1b146a900baeffce73e1db8e37a/kvxopt-1.3.3.2-cp314-cp314-macosx_15_0_arm64.whl", hash = "sha256:95a7a0732f7cf131fff12db125cbcf253ac383782eab1edf4d67eff93016c918", size = 11432740, upload-time = "2026-09-01T02:08:54.125Z" },
-    { url = "https://files.pythonhosted.org/packages/1a/a5/d4939bd35f156e34b71ba09f285a4612c62a35f31cfa9642c7d5c8661f8d/kvxopt-1.3.3.2-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:7d12943d02e97e28ca25d6a03365d10ff585c54685d23b01e5893394612811c8", size = 13911430, upload-time = "2026-09-01T02:08:56.619Z" },
-    { url = "https://files.pythonhosted.org/packages/f0/3a/53ce19dce2fa1618bd0adf671c1ab3990a4b8ef44d17dbcdaca2484d5e89/kvxopt-1.3.3.2-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0e3ff5c63251086c9070d52d148ab640d8734da3f663ae78bf71e20115d96300", size = 21342841, upload-time = "2026-09-01T02:08:59.49Z" },
-    { url = "https://files.pythonhosted.org/packages/c7/b3/9c78ae657acd39a4082718aae440a49beae8ed070ecc6ec22e48fa5b18e6/kvxopt-1.3.3.2-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:68af2d649b3e3fa4fd58e1a0ab1ee4c18c5618c3b8f7e4a9166a20312c064f5d", size = 10018762, upload-time = "2026-09-01T02:09:01.941Z" },
-    { url = "https://files.pythonhosted.org/packages/28/da/968bd920b913fc67b42e24b9892d1399d93f85ada80cacec88ff0ad07c8b/kvxopt-1.3.3.2-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:7ca5cb3a804e0fa7483e7de79a3684b23d2f7c30d4a9c8bdbbeb39480b91a035", size = 16987639, upload-time = "2026-09-01T02:09:04.587Z" },
-    { url = "https://files.pythonhosted.org/packages/65/8b/430a3ea6bf18d4e80df7daa38be7f57444a6acffd4820d4883b891f86fd4/kvxopt-1.3.3.2-cp314-cp314-win_amd64.whl", hash = "sha256:4f1eef7b5783a1a7e6f5c3aeb6e3a0707ffcd5431108a0140762fff2e571ff96", size = 15701686, upload-time = "2026-09-01T02:09:07.115Z" },
+    { url = "https://files.pythonhosted.org/packages/74/22/a3fc10825a06b9b1ba26685a0324e9dfc3d3c156188a6ee1d6727248792e/kvxopt-1.3.3.4-cp313-cp313-macosx_15_0_arm64.whl", hash = "sha256:739856906e7d3d8c10e78fe7c953f66d6d897bb3ebd6516d0f13146d98b22833", size = 11430711, upload-time = "2026-10-29T18:13:49.997Z" },
+    { url = "https://files.pythonhosted.org/packages/57/86/229b36804de5ac3a1f9eb15c477db4e4267e7f78a824c0c74ffb87fe01f8/kvxopt-1.3.3.4-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:82ee1988ab46a60d6ba3e3470f8dc8b1d0d8f555293fe2ee6c7157a53af869f4", size = 13951403, upload-time = "2026-10-29T18:13:52.423Z" },
+    { url = "https://files.pythonhosted.org/packages/cf/0f/750dc9091aa13b741a57a6acd3448e10f776dfda12baf9a4a3583ab077fc/kvxopt-1.3.3.4-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f8970c042023a3d9c1b6ee34764e587c4ec667a975430fbd203b84f574d2ae0d", size = 21456921, upload-time = "2026-10-29T18:13:55Z" },
+    { url = "https://files.pythonhosted.org/packages/85/93/8cac313ffdb95ec8c749d684682035f8814672e1449e94365e483b04ca54/kvxopt-1.3.3.4-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:3eb7b0e3b272746cf93f651daafe81395dd444ce3516004c7b7f7ee665208332", size = 10049968, upload-time = "2026-10-29T18:13:57.148Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/48/f1c7a0029cf5d3bf0f9ee8041bf1e04a517e51a4f82751be1ef867e5b6fa/kvxopt-1.3.3.4-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:5ca59332b09afa7fd58d39e0b5021282160c7abbcdd15b30a491a4fcbb5a36b0", size = 17007232, upload-time = "2026-10-29T18:13:59.476Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/df/87eeaf3edc48166fba79651202607d089f26e2f4413ff15add6710205e16/kvxopt-1.3.3.4-cp313-cp313-win_amd64.whl", hash = "sha256:3e3a32d312d3158c0fe6e2a3ed0deaba2225d353bf958fac053c0d22ef267e4e", size = 15425155, upload-time = "2026-10-29T18:14:01.697Z" },
+    { url = "https://files.pythonhosted.org/packages/ff/34/62eca93c6671c673216ba7f320512410e213f88647048854849ba281b216/kvxopt-1.3.3.4-cp314-cp314-macosx_15_0_arm64.whl", hash = "sha256:bf8cca7e920858d820fc9e758adb3ed5c91d11596b8daeb66dc0236682eb8053", size = 11431490, upload-time = "2026-10-29T18:14:03.952Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/c4/931a8d9a2c75864b2d6d80771e496f20dfe90ae4a7ce7b91762caa22b8c9/kvxopt-1.3.3.4-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:8f52e8d1ccd020fa0e0e0040c60b869a1ad96aa5e1edd8f4d3672f07e23c9d8f", size = 13952484, upload-time = "2026-10-29T18:14:06.174Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/04/d5681b2547141716eb72b8db9d5cdb34c3dda6a61bc77e68802a39877472/kvxopt-1.3.3.4-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6121e3645716bc9a992c6a0cdd9df538bab7f3c1a92ace2eadf69791c3d74a14", size = 21457758, upload-time = "2026-10-29T18:14:08.758Z" },
+    { url = "https://files.pythonhosted.org/packages/d1/1c/9d361b59727d9a4b07be843204fd66b39b64690d1b96c02cbb0d589328e6/kvxopt-1.3.3.4-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:deaae5b0f73b7fcae923130224c4e1e708540e395fa31a3714625d7a514c0cb3", size = 10052284, upload-time = "2026-10-29T18:14:11.518Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/cc/3364cb2d3761609579239725fa3e71cd783acc7e8364cf410c4e3c7dd432/kvxopt-1.3.3.4-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:135f593f2def89e95b26e11306876f0b143aaaf456c4643f81fb89981aff2a82", size = 17008051, upload-time = "2026-10-29T18:14:13.605Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/56/8dbd5270dc1720bdad9b100247c0392e73572c42d8d8824badf546a77604/kvxopt-1.3.3.4-cp314-cp314-win_amd64.whl", hash = "sha256:e2abbd176f1c2d9087266bb2a68239c1f796038b39c9aefbe15ebee660a7a7a7", size = 15704601, upload-time = "2026-10-29T18:14:15.788Z" },
+    { url = "https://files.pythonhosted.org/packages/b8/5c/bfa46b9a7d2035c2d999b759dae752828d403292776b87dc2102dcc51044/kvxopt-1.3.3.4-cp314-cp314t-macosx_15_0_arm64.whl", hash = "sha256:8d93afa3318598fe96368775f096fbe976887181573b7f66168ee8070cdf64a5", size = 11433535, upload-time = "2026-10-29T18:14:18.016Z" },
+    { url = "https://files.pythonhosted.org/packages/69/a6/45896570cb63be98f35d7c20fd5ad57f73f128044e5033aacf7b2b0cab78/kvxopt-1.3.3.4-cp314-cp314t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:030ddd912642e154908104a7c089d70979105758eb905b86d42bf0dedd2a99e2", size = 14011440, upload-time = "2026-10-29T18:14:20.779Z" },
+    { url = "https://files.pythonhosted.org/packages/11/cc/695175862fb77ac2f056f3ba00e2e4c8016a71718c0d9ea41e9201c073fb/kvxopt-1.3.3.4-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6df9d59749a97deb8e02e2befc6ae0f65a077f78a546d5cd10cf9deef6cc2310", size = 21513608, upload-time = "2026-10-29T18:14:22.977Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/31/078bca9ea69cd95af1f795ac16dd345ff8923aa415b61f2d505f35d5c6fa/kvxopt-1.3.3.4-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:c2f1c53d643221a995cec41d9881fdf219a4f5f076bf37f6e5911ab6734cb295", size = 10108677, upload-time = "2026-10-29T18:14:25.145Z" },
+    { url = "https://files.pythonhosted.org/packages/97/0a/65183b45d70542da255c2c52f224c97da15b16a2adf2d36c582ee0e205cf/kvxopt-1.3.3.4-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:e96ab113ad472642025e475b64f60b6b97d7529d6bf8c7b5db65a20e18c81b8d", size = 17058863, upload-time = "2026-10-29T18:14:27.114Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/73/77a318af2442206a0c08aeddc1acd5d74ece4895118540ac1476f622fd5f/kvxopt-1.3.3.4-cp314-cp314t-win_amd64.whl", hash = "sha256:b895a7aae402d4f96cc9e77d5d331ff53406fd7a51178c123be1ba1f59a24a1d", size = 15707213, upload-time = "2026-10-29T18:14:29.291Z" },
+    { url = "https://files.pythonhosted.org/packages/de/96/3143f3aedb01f6b65eff0335078b9301e41af2fb0c4fe459f1dad9284b9d/kvxopt-1.3.3.4-cp315-cp315-macosx_15_0_arm64.whl", hash = "sha256:d708752dd5db830d019b7a26a0382a302b7919fad89cb443d2d7fe69a9e0c1fd", size = 11431657, upload-time = "2026-10-29T18:14:31.756Z" },
+    { url = "https://files.pythonhosted.org/packages/53/03/b40a55b5550fe80dea0685d069c0c34d64667a25cf72d3d7495b724781f5/kvxopt-1.3.3.4-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:3bbba2f45c1b6a2c5c78830c27645755a2461dfd1dac7481e908735f584083ed", size = 13956885, upload-time = "2026-10-29T18:14:38.283Z" },
+    { url = "https://files.pythonhosted.org/packages/48/34/3feaef08d2f363d67ff93a4c4d383014ebe584cd398fe56c21ac9cbf24b7/kvxopt-1.3.3.4-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:273d856a0f002542bfec7191bf1cbb445dc9d4f117ecada6179e71982b315ce8", size = 21463228, upload-time = "2026-10-29T18:41:14.517Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/d6/49a57a31b74954b46e883d1b0ec0afdb04ab5e71ba66d9bac4f96ebc1066/kvxopt-1.3.3.4-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:2ff4f878fa4e27e8bb5f39981a01d80a049dd74ddaf8a3735efaf84214c0627a", size = 10057190, upload-time = "2026-10-29T18:41:17.196Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/2f/a1a05cebcc1b4b3a5b46a4b29407dd9cd74886d114408ad501dcdecc6f6f/kvxopt-1.3.3.4-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:f5b3e2db70793cdb71061cc436da1a994235e7accd7ef523f5c46470580917b0", size = 17012117, upload-time = "2026-10-29T18:41:19.274Z" },
+    { url = "https://files.pythonhosted.org/packages/11/81/0ba70ec49e1e1144efc8e44b1644ba057f48d09bbc47cdd15182d1f16fc6/kvxopt-1.3.3.4-cp315-cp315-win_amd64.whl", hash = "sha256:fdc034aaa5db41704d161ecd5b2181d1e06dcc6f2d6135284963ed147c0dbd42", size = 15704579, upload-time = "2026-10-29T18:41:21.641Z" },
+    { url = "https://files.pythonhosted.org/packages/36/be/59aa960a52d71b6473f596e96be531b9dc8e13b5f5d5a78fba8d21b613ec/kvxopt-1.3.3.4-cp315-cp315t-macosx_15_0_arm64.whl", hash = "sha256:d88923a56122fbe82a4872b9123077be49f21007fbea613a38593a9d0071ad0e", size = 11433692, upload-time = "2026-10-29T18:41:24.016Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/c2/303dcaf597bb3b745e1747492be90f8984726f504e5162ed271423846924/kvxopt-1.3.3.4-cp315-cp315t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:95284fd5bc3ee9aec8854d2547af8f10037b627955b0ed768726c1946d95c7a2", size = 14004434, upload-time = "2026-10-29T18:41:26.306Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/3d/af2a3b2df5ec912cb8757f3491c49ac705ef8142f7d919c263ea485c46dc/kvxopt-1.3.3.4-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:ec0d889ccc1dc1abcc04b577f6c67033a7d6c26597451409dc5669dabd3a3924", size = 21505201, upload-time = "2026-10-29T18:41:28.613Z" },
+    { url = "https://files.pythonhosted.org/packages/86/6c/18b7b2367e4f7a721f574336e82b1f7a1355fb4b90cf3c6365d00633c65b/kvxopt-1.3.3.4-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:01593af8afacdb0d47d1b74120d8b7f85fe3bcc6e8994d2ab1de80988aee456f", size = 10103924, upload-time = "2026-10-29T18:41:31.137Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/fe/43e10cb2f6990249323cce43df056b581a9717b421ac5ec4cd8db465227c/kvxopt-1.3.3.4-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:1b8f65fa97912f473de9bdc0f3503dc7bd15f04cc3a509e522f7a168c1b8f190", size = 17051970, upload-time = "2026-10-29T18:41:34.33Z" },
+    { url = "https://files.pythonhosted.org/packages/44/8a/a8ffb8b42de133d3db7b7b770896823e7a3363d2124db26849a2f37f39e8/kvxopt-1.3.3.4-cp315-cp315t-win_amd64.whl", hash = "sha256:9c428b8621b49cf8abb608774098149d3ec2e99a384df6dac702cf269a101246", size = 15706915, upload-time = "2026-10-29T18:41:37.686Z" },
 ]
 
 [[package]]

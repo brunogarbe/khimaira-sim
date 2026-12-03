@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from khimsim import System, Simulator, RepeatingStair
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, RepeatingStair
+from blocksim.auxiliar import check_signal_similarity
 
 
 def test_repeating_stair_default_params():

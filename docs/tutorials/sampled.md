@@ -5,7 +5,7 @@ Let the sample period be $T_s$ and proportional gain be $K_p$.
 
 ```{testcode}
 import numpy as np
-from khimsim import Constant, Gain, Integrator, Sum, ZeroOrderHolder, System, Simulator
+from blocksim import Constant, Gain, Integrator, Sum, ZeroOrderHolder, System, Simulator
 
 period, gain = 0.2, 2.0
 system = System()
@@ -32,6 +32,6 @@ the sampled error contracts. This stability condition belongs to this particular
 integrator/controller model; it is not a universal rule for sampled control.
 
 The hold owns its sampled value. The continuous integrator keeps evolving
-between updates. See {py:class}`khimsim.discrete.ZeroOrderHolder`,
+between updates. See {py:class}`blocksim.discrete.ZeroOrderHolder`,
 [hybrid-system theory](../theory/hybrid.md), and the
 [plotted sampled loop](../_generated/gallery/discrete__ex03_sampled_p_control_zoh.rst).

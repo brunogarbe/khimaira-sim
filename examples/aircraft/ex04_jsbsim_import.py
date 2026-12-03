@@ -4,7 +4,7 @@ Example 04 -- Importing a JSBSim aircraft, and checking it against JSBSim
 
 # THE MODEL
     JSBSim ships several dozen aircraft as XML. `load_jsbsim(name)` reads
-    one and hands back a model whose aerodynamics is an ordinary khimsim
+    one and hands back a model whose aerodynamics is an ordinary blocksim
     expression tree: the `<table>` elements become `LookupTable1D` and
     `LookupTable2D`, the products and sums become blocks.
 
@@ -27,7 +27,7 @@ Example 04 -- Importing a JSBSim aircraft, and checking it against JSBSim
 
     What is NOT imported is as deliberate: no flight control system, no
     propulsion, no ground reactions, no atmosphere. Those are simulations
-    in their own right and khimsim has its own. Control *positions* are
+    in their own right and blocksim has its own. Control *positions* are
     therefore inputs -- you bring your own actuators, which is how a deck
     is normally used. `model.ignored` lists every section skipped, so
     nothing goes missing quietly.
@@ -63,8 +63,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Constant, Simulator, System
-from khimsim.jsbsim import JSBSimAircraft, list_aircraft, load_jsbsim
+from blocksim import Constant, Simulator, System
+from blocksim.jsbsim import JSBSimAircraft, list_aircraft, load_jsbsim
 
 # aircraft, weight [lb], true airspeed [ft/s], altitude [ft]
 FLEET = [
@@ -325,7 +325,7 @@ def _plot(runs, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

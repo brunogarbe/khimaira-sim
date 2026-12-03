@@ -44,7 +44,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from khimsim import (
+from blocksim import (
     Block,
     System,
     Simulator,
@@ -54,8 +54,8 @@ from khimsim import (
     GaussSeidelCoupling,
     ScipySolver,
 )
-from khimsim.simulator_claude import ClaudeSolver
-from khimsim.auxiliar import check_signal_similarity
+from blocksim.simulator_claude import ClaudeSolver
+from blocksim.auxiliar import check_signal_similarity
 
 # ---- physical parameters ----------------------------------------------------
 CA, CB = 2.0, 1.0  # thermal capacities
@@ -183,7 +183,7 @@ def _plot(ref, za_m, zb_m, rA, za_d, rB, zb_d, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

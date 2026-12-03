@@ -12,7 +12,7 @@ LinAlgError from inside the solver.
 import numpy as np
 import pytest
 
-from khimsim import (
+from blocksim import (
     Block,
     Constant,
     MassMatrixError,

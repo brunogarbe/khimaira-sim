@@ -12,9 +12,9 @@ guarantees when something goes wrong. Every test here therefore runs a
 import numpy as np
 import pytest
 
-from khimsim import Block, PeriodicClock, Simulator, System
-import khimsim.core as core
-from khimsim.core import AlgebraicLoopError, FsolveAlgebraicSolver
+from blocksim import Block, PeriodicClock, Simulator, System
+import blocksim.core as core
+from blocksim.core import AlgebraicLoopError, FsolveAlgebraicSolver
 
 
 # ==============================================================================
@@ -287,7 +287,7 @@ def test_a_port_wired_twice_keeps_the_last_connection():
     applied in order, so wiring a port twice leaves it on the LAST
     source. Bucketing preserves order within each destination.
     """
-    from khimsim import Constant, Gain
+    from blocksim import Constant, Gain
 
     sys = System()
     first = sys.add(Constant(1.0, name="first"))
@@ -406,7 +406,7 @@ def test_a_guard_that_reads_u_still_gets_real_outputs():
             self.fired.append(t)
             return np.array([10.0])
 
-    from khimsim import Constant
+    from blocksim import Constant
 
     block = InputGuard()
     sys = System()
@@ -487,7 +487,7 @@ def test_the_fused_jacobian_is_the_same_dense_or_sparse():
     nonzero, and can hand the result over without building an n^2
     array. Both forms have to be the same numbers."""
     pytest.importorskip("sympy")
-    from khimsim import Sine, TransferFunction
+    from blocksim import Sine, TransferFunction
 
     sys = System()
     previous = sys.add(Sine(frequency=0.5, name="u"))
@@ -528,7 +528,7 @@ def test_the_adapter_forwards_by_name_not_position():
     that order, rather than assembling a keyword dict per call. Forwarding
     must still follow the DECLARED NAMES: a block writing
     `def output(self, u, t)` gets its input in `u` and the time in `t`."""
-    from khimsim.core import _build_adapter
+    from blocksim.core import _build_adapter
 
     class Reversed:
         def output(self, u, t):
@@ -579,7 +579,7 @@ class SubsetProbe:
 def test_every_declared_subset_gets_the_right_values(hook, params):
     """One compiled wrapper per signature, so each subset is its own
     generated function -- worth checking all the shapes that occur."""
-    from khimsim.core import _build_adapter
+    from blocksim.core import _build_adapter
 
     adapter = _build_adapter(getattr(SubsetProbe(), hook))
     assert adapter.param_names == params
@@ -592,7 +592,7 @@ def test_every_declared_subset_gets_the_right_values(hook, params):
 def test_the_adapter_still_refuses_an_unknown_parameter():
     """The validation has to happen BEFORE the source is built -- it is
     what makes generating that source safe."""
-    from khimsim.core import _build_adapter
+    from blocksim.core import _build_adapter
 
     class Bad:
         def output(self, t, velocity):

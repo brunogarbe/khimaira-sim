@@ -11,8 +11,8 @@ it, and a reactor's conversion must be what its kinetics say.
 import numpy as np
 import pytest
 
-from khimsim import AlgebraicGroup, Constant, Simulator, Step, System
-from khimsim.process import (
+from blocksim import AlgebraicGroup, Constant, Simulator, Step, System
+from blocksim.process import (
     R_GAS,
     DistillationColumn,
     Reactor,

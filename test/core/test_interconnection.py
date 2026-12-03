@@ -11,7 +11,7 @@ subtly transposed passes a shape check and fails this.
 import numpy as np
 import pytest
 
-from khimsim.analysis import (
+from blocksim.analysis import (
     LinearModel,
     append,
     damp,

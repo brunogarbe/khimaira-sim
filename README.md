@@ -1,9 +1,9 @@
-# 🎭 Khimsim (Khimaira-Sim)
+# 🎭 BlockSim
 
 [![Python Version](https://img.shields.io/badge/python-3.13+-blue.svg)](https://python.org)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-`khimsim` is a high-performance Python library for compiling and simulating hybrid dynamical systems (block diagrams). It supports continuous-time ODE dynamics, multi-rate discrete-time clocks, event-driven state transitions (zero-crossings), and simultaneous resolution of algebraic loops.
+`blocksim` is a high-performance Python library for compiling and simulating hybrid dynamical systems (block diagrams). It supports continuous-time ODE dynamics, multi-rate discrete-time clocks, event-driven state transitions (zero-crossings), and simultaneous resolution of algebraic loops.
 
 ## Features
 
@@ -15,7 +15,7 @@
 - **Implicit Dynamics (Mass Matrices)**: a block may override `mass_matrix()` and return the right-hand side of `M(t, x, u) dx/dt = rhs` from `derivative()`, instead of forming `M^-1` by hand. Blocks own disjoint states, so the assembled `M` is block diagonal and each solve is local; a constant `M` is factorized once. A *singular* `M` is a DAE, which is reported by name rather than integrated -- model the algebraic part as a feedthrough loop.
 - **Sparse Jacobians**: For the implicit solvers (`BDF`, `Radau`) the wiring itself gives the structure of `df/dx`, so scipy finite-differences the Jacobian in a handful of grouped columns instead of one per state, and factors it sparsely. Blocks that know their own structure (`StateSpace`, `Integrator`) sharpen it further; `ScipySolver(use_sparsity=False)` turns it off.
 - **Run statistics**: every `SimulationResult` carries a `.stats` record of what the run actually cost -- `nfev`/`njev`/`nlu` summed across every `solve_ivp` call, the number of solver invocations, timeline regions and event restarts, plus the engine's own `output_passes` and algebraic-loop iterations. The ratios are the diagnosis: an implicit method whose `nlu` approaches its call count is refactorizing on nearly every restart, and an explicit one with a large `nfev` over a short span is being held to its step size by stability rather than accuracy -- a stiff problem on the wrong solver. `print(result.stats)` is one line.
-- **Symbolic Fusion**: `system.fuse()` walks the compiled evaluation order substituting each block's equations into whatever it feeds, ending with one sympy expression per state and per output, lambdified to numpy. A step then costs one call instead of one per block (2-28x faster per derivative evaluation, growing with block count), and the expressions differentiate, so the implicit solvers get an *exact* Jacobian. Diagrams it cannot write down -- algebraic loops, clocked updates, events, table lookups -- are refused by name rather than silently mis-fused. Needs `khimsim[symbolic]`.
+- **Symbolic Fusion**: `system.fuse()` walks the compiled evaluation order substituting each block's equations into whatever it feeds, ending with one sympy expression per state and per output, lambdified to numpy. A step then costs one call instead of one per block (2-28x faster per derivative evaluation, growing with block count), and the expressions differentiate, so the implicit solvers get an *exact* Jacobian. Diagrams it cannot write down -- algebraic loops, clocked updates, events, table lookups -- are refused by name rather than silently mis-fused. Needs `blocksim[symbolic]`.
 - **Linear Analysis**: everything downstream of `linearize()`, taking its `(A, B, C, D)` tuple straight back -- `poles`/`zeros`/`damp`/`dcgain`, `frequency_response`/`bode`, `margins` (crossings refined by root-finding, not read off a grid), `step_response`/`step_info`, controllability and observability, gramians and `balanced_reduction`, and `lqr`/`lqe`.
 - **Pythonic & Flexible Block API**: Leverages method signature inspection so blocks only request the parameters they need (`t`, `x`, `xd`, `u`).
 - **Electrical, Power Electronics & Machines**: `Circuit` takes a `Netlist` (R, C, L, sources, gated switches, diodes) and solves the acausal part once, at construction, into an ordinary state-space -- modified nodal analysis reduced through an SVD of the capacitance matrix, which handles the singular `C` a real circuit always has. Switches only change `G`, so every topology shares one state vector and the states carry across a switching instant. Plus `DCMachine`, `PMSM`, `InductionMachine` (dq0), `ClarkePark`/`InverseClarkePark`, and a Thevenin `Battery`.
@@ -40,12 +40,12 @@
 Python 3.13+ and [uv](https://docs.astral.sh/uv/):
 
 ```bash
-git clone https://github.com/brunogarbe/khimaira-sim.git
-cd khimaira-sim
+git clone https://github.com/brunogarbe/python-blocksim.git
+cd python-blocksim
 uv sync
 ```
 
-That is the whole engine. `import khimsim` needs only `networkx`, `numpy` and
+That is the whole engine. `import blocksim` needs only `networkx`, `numpy` and
 `scipy`, and it stays that way on purpose -- every other library in
 `pyproject.toml` is behind a lazy import that raises with the install line if
 it is missing.
@@ -57,7 +57,7 @@ it is missing.
 | `export` | pandas, xarray, openpyxl | `to_pandas` / `to_xarray` / `to_excel` |
 | `viz` | matplotlib, plotly, pyvista | `SimulationResult.plot()` and the 3D examples |
 | `examples` | `viz` + schemdraw | everything under `examples/` that draws |
-| `design` | casadi, do-mpc, cvxpy, pymoo, SALib | designing a controller against a khimsim plant |
+| `design` | casadi, do-mpc, cvxpy, pymoo, SALib | designing a controller against a blocksim plant |
 | `validation` | ~26 packages | other people's solvers, to check against |
 | `all` | all of the above | |
 
@@ -74,7 +74,7 @@ Here is a simple example of a closed-loop system containing a continuous-time Pl
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from khimsim import System, Simulator, Step, Gain, Integrator, Sum
+from blocksim import System, Simulator, Step, Gain, Integrator, Sum
 
 # 1. Instantiate the blocks
 ref = Step(step_time=1.0, initial_value=0.0, step_value=2.0, name="reference")
@@ -119,7 +119,7 @@ plt.show()
 ## Repository layout
 
 ```
-src/khimsim/     40 modules: the engine, then blocks written against it
+src/blocksim/     40 modules: the engine, then blocks written against it
 test/            1339 tests, grouped by what a failure would tell you
 examples/        70 standalone scripts, by domain
 docs/            sphinx sources; notes/ is the long-form prose
@@ -139,7 +139,7 @@ Three indexes, each next to what it describes:
 contract, the parameter-adapter convention, feedthrough, and how to write an
 event that terminates.
 
-Every module in `src/khimsim/` carries a docstring saying what it models,
+Every module in `src/blocksim/` carries a docstring saying what it models,
 what it deliberately does **not**, and which library to reach for instead.
 Several record a measured error bound rather than a claim.
 

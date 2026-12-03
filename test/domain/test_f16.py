@@ -3,8 +3,8 @@ physically-correct flight modes, and control responses."""
 
 import numpy as np
 
-from khimsim import System, Simulator, Constant, F16
-from khimsim.analysis import linearize
+from blocksim import System, Simulator, Constant, F16
+from blocksim.analysis import linearize
 
 RAD = np.pi / 180.0
 

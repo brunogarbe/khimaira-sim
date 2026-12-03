@@ -4,7 +4,7 @@
 import numpy as np
 import pytest
 
-from khimsim import (
+from blocksim import (
     System,
     Simulator,
     SimulatorClaude,
@@ -22,7 +22,7 @@ from khimsim import (
     Relay,
     SecondOrderIntegrator,
 )
-from khimsim.simulator_claude import brentq
+from blocksim.simulator_claude import brentq
 
 
 # ==============================================================================
@@ -278,7 +278,7 @@ def test_parity_with_scipy_simulator():
 def test_no_scipy_in_integration_path(monkeypatch):
     # core imports these lazily, at the call site, so patching them on
     # scipy itself catches ANY path that reaches them -- not just core's
-    # own binding, which no longer exists (see khimsim/__init__.py).
+    # own binding, which no longer exists (see blocksim/__init__.py).
     import scipy.integrate
     import scipy.optimize
 

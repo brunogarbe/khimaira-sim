@@ -10,7 +10,7 @@ Example -- a Pareto front with a closed form to check it against
     200 MPa.
 
     `pymoo` runs NSGA-II over that. The deflection each candidate is
-    judged on comes from `ModalBody` -- a modal series over khimsim's own
+    judged on comes from `ModalBody` -- a modal series over blocksim's own
     beam modes -- not from a formula written into the objective.
 
 # WHY IT MATTERS
@@ -66,7 +66,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim.structural import BeamModes, ModalBody
+from blocksim.structural import BeamModes, ModalBody
 
 LENGTH = 1.0
 YOUNGS = 200e9
@@ -115,7 +115,7 @@ def beam(width, depth):
 
 
 def tip_deflection(width, depth):
-    """Under `TIP_LOAD`, from khimsim's modal series."""
+    """Under `TIP_LOAD`, from blocksim's modal series."""
     body = ModalBody(
         beam(width, depth),
         force_stations=[LENGTH],
@@ -294,7 +294,7 @@ def _plot(designs, objectives, branch_a, branch_b, corner, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from scipy.optimize import brentq
 
-from khimsim import (
+from blocksim import (
     AlgebraicGroup,
     Balance,
     Block,
@@ -43,8 +43,8 @@ from khimsim import (
     total_from_pT,
     turbine_map,
 )
-from khimsim.propulsion import LHV_KEROSENE, T_DATUM
-from khimsim.thermo import DRY_AIR, corrected_flow
+from blocksim.propulsion import LHV_KEROSENE, T_DATUM
+from blocksim.thermo import DRY_AIR, corrected_flow
 
 GAS = DRY_AIR
 

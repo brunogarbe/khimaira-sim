@@ -11,10 +11,10 @@ sys.path[:0] = [str(ROOT / "src"), str(DOCS / "_ext")]
 os.environ.setdefault("MPLBACKEND", "Agg")
 os.environ.setdefault("PYVISTA_OFF_SCREEN", "true")
 
-from khimsim_docs import prepare_sources  # noqa: E402 -- uses the local extension path
+from blocksim_docs import prepare_sources  # noqa: E402 -- uses the local extension path
 
 prepare_sources(DOCS)
-project = "khimsim"
+project = "blocksim"
 author = "Bruno Garbe"
 copyright = "2026, Bruno Garbe"
 release = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
@@ -23,7 +23,7 @@ release = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
 
 extensions = [
     "myst_parser",
-    "khimsim_docs",
+    "blocksim_docs",
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
     "sphinx.ext.napoleon",
@@ -57,9 +57,9 @@ exclude_patterns = [
     ".DS_Store",
 ]
 html_theme = "pydata_sphinx_theme"
-html_title = "khimsim"
+html_title = "blocksim"
 html_theme_options = {
-    "github_url": "https://github.com/brunogarbe/khimaira-sim",
+    "github_url": "https://github.com/brunogarbe/python-blocksim",
     "navigation_depth": 3,
     "show_nav_level": 1,
 }
@@ -76,7 +76,7 @@ sphinx_gallery_conf = {
     "image_scrapers": ("matplotlib",),
     "reset_modules": ("matplotlib",),
     "capture_repr": (),
-    "reset_argv": "khimsim_docs.gallery_argv",
+    "reset_argv": "blocksim_docs.gallery_argv",
     "first_notebook_cell": "from pathlib import Path\n__file__ = str(Path.cwd() / 'example.py')",
     "junit": "_build/gallery-junit.xml",
 }
@@ -86,7 +86,7 @@ doctest_global_setup = "import numpy as np"
 # reference pages. All public objects and other cross-references remain checked.
 nitpicky = True
 nitpick_ignore = [
-    ("py:class", "khimsim.core._FeedbackLoop"),
-    ("py:class", "khimsim.fmu._FMURealAccess"),
-    ("py:class", "khimsim.propulsion._Turbomachine"),
+    ("py:class", "blocksim.core._FeedbackLoop"),
+    ("py:class", "blocksim.fmu._FMURealAccess"),
+    ("py:class", "blocksim.propulsion._Turbomachine"),
 ]

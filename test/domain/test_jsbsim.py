@@ -15,13 +15,13 @@ the format belongs to.
 import numpy as np
 import pytest
 
-from khimsim import Constant, Simulator, System
-from khimsim.rotation import (
+from blocksim import Constant, Simulator, System
+from blocksim.rotation import (
     body_to_inertial,
     euler_from_quaternion,
     quaternion_from_euler,
 )
-from khimsim.jsbsim import (
+from blocksim.jsbsim import (
     JSBSimAerodynamics,
     JSBSimAircraft,
     UnsupportedElement,
@@ -875,7 +875,7 @@ def test_the_short_period_is_where_a_transport_short_period_should_be():
     """Trim, linearize with the library's own tools, and look at the
     modes: a 737 at cruise has a short period of order 1 rad/s and a
     slow, lightly damped phugoid well below it."""
-    from khimsim.analysis import damp, linearize
+    from blocksim.analysis import damp, linearize
 
     block = aircraft("737", 90000.0)
     x, u = block.trim_level(vt=450.0, altitude=20000.0)

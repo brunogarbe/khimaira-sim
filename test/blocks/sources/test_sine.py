@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from khimsim import System, Simulator, Sine
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, Sine
+from blocksim.auxiliar import check_signal_similarity
 
 
 def test_sine_default_params():

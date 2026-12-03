@@ -1,5 +1,5 @@
 import numpy as np
-from khimsim import System, Simulator, Step, Constant, Integrator, IntegratorLimited
+from blocksim import System, Simulator, Step, Constant, Integrator, IntegratorLimited
 
 
 def test_integrator_scalar():

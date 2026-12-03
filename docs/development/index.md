@@ -77,5 +77,5 @@ the supported user workflow.
 ../notes/06-solver-interface-vs-pathsim
 ../notes/03-automatic-differentiation
 ../notes/05-distributed-solver-options
-../notes/02-khimsim-vs-pathsim
+../notes/02-blocksim-vs-pathsim
 ```

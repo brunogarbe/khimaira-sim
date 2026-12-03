@@ -1,7 +1,7 @@
 import numpy as np
 import tempfile
 import os
-from khimsim import (
+from blocksim import (
     System,
     Simulator,
     Abs,

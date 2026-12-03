@@ -24,14 +24,14 @@ additional parasitics. For zero initial voltage and a unit step at $t_0$,
 $V_C=1-\exp(-(t-t_0)/\tau)$ after the step.
 
 The [continuous tutorial](../tutorials/continuous.md) checks that solution with
-{py:class}`khimsim.continuous.TransferFunction`. The same normalized equation
+{py:class}`blocksim.continuous.TransferFunction`. The same normalized equation
 can describe a lumped thermal body, but the interpretation of inputs and units
 must be changed explicitly.
 
 ## Mass matrices and stiffness
 
 A custom block may supply $M\dot x=f$ through
-{py:meth}`khimsim.core.Block.mass_matrix`. The current engine solves a
+{py:meth}`blocksim.core.Block.mass_matrix`. The current engine solves a
 nonsingular local mass matrix to obtain a derivative. It rejects singular
 matrices; it is not a general solver for differential-algebraic systems.
 

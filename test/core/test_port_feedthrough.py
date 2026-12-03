@@ -16,7 +16,7 @@ correctness bug wearing an optimisation's clothes.
 import numpy as np
 import pytest
 
-from khimsim import (
+from blocksim import (
     AlgebraicGroup,
     Block,
     Constant,
@@ -229,7 +229,7 @@ def test_an_engine_loop_is_untouched():
     refinement must not shrink or dissolve it -- if a change to the
     compiler could quietly do that, the JT9D would stop being a
     validation."""
-    from khimsim.propulsion import Balance
+    from blocksim.propulsion import Balance
 
     system = System()
     guess = system.add(Balance(guess=1.0, name="w"))

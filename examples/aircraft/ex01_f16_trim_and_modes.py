@@ -21,7 +21,7 @@ Example 01 -- F-16: trim, straight-and-level flight, and the flight modes
 # HOW IT IS SOLVED
     F16.trim_level(vt, h) solves vt_dot = alpha_dot = Q_dot = 0 with
     theta = alpha (flight-path angle 0). The trimmed controls are held by
-    Constant blocks; khimsim.analysis.linearize() central-differences the
+    Constant blocks; blocksim.analysis.linearize() central-differences the
     closed diagram to the (A, B, C, D) state-space, and the eigenvalues of A
     are the flight modes.
 
@@ -37,8 +37,8 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from khimsim import System, Simulator, Constant, F16
-from khimsim.analysis import linearize
+from blocksim import System, Simulator, Constant, F16
+from blocksim.analysis import linearize
 
 VT, ALT = 500.0, 10000.0  # ft/s, ft
 
@@ -147,7 +147,7 @@ def _plot(res, ac, eig, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

@@ -46,7 +46,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim.symbolic import BlockDiagram, DynamicalSystem, SystemFromCallable
+from blocksim.symbolic import BlockDiagram, DynamicalSystem, SystemFromCallable
 
 K = 4.0  # proportional gain
 GRAV, RESTITUTION, H0 = 9.81, 0.8, 1.0
@@ -166,7 +166,7 @@ def _plot(res, plant, exact, res_ball, ball, bounces, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

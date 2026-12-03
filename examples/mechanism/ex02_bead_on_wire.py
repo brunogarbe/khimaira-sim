@@ -37,7 +37,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from khimsim import System, Simulator, ConstrainedMechanism
+from blocksim import System, Simulator, ConstrainedMechanism
 
 M, GRAV, X0 = 1.0, 9.81, 1.0  # mass, gravity, release abscissa
 
@@ -121,7 +121,7 @@ def _plot(res, x, y, E, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

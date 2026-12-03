@@ -4,7 +4,7 @@ multipliers, finite-difference vs analytic Jacobian, and multibody loops."""
 
 import numpy as np
 
-from khimsim import System, Simulator, Block, ConstrainedMechanism
+from blocksim import System, Simulator, Block, ConstrainedMechanism
 
 
 G = 9.81

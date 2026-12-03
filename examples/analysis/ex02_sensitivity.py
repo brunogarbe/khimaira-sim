@@ -18,7 +18,7 @@ Example -- sensitivity(): parameter sensitivities of a whole simulation
 # WHY IT MATTERS
     "Which parameter matters, and by how much?" is the question behind
     tolerance analysis, model calibration and gradient-based tuning.
-    sensitivity() answers it for ANY khimsim diagram: it re-builds the
+    sensitivity() answers it for ANY blocksim diagram: it re-builds the
     system from your factory at perturbed parameter values, re-simulates,
     and forms central differences on the nominal time base -- constructor
     arguments, initial values, table data: if the factory uses it, it is
@@ -42,8 +42,8 @@ Example -- sensitivity(): parameter sensitivities of a whole simulation
 import argparse
 from pathlib import Path
 import numpy as np
-from khimsim import Block, System, Simulator, Gain, StateSpace, sensitivity
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import Block, System, Simulator, Gain, StateSpace, sensitivity
+from blocksim.auxiliar import check_signal_similarity
 
 
 # ---- 1. closed-form check ---------------------------------------------------
@@ -164,7 +164,7 @@ def _plot(osres, s_wn, s_zeta, y_pred, y_true, show_plot=False):
 
 if __name__ == "__main__":
     # Initialize the parser
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
 
     # Enable the gui plot (default is to save plot in a png file)
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")

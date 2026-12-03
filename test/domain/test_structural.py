@@ -13,8 +13,8 @@ approximates), never low.
 import numpy as np
 import pytest
 
-from khimsim import Constant, Simulator, Step, System
-from khimsim.structural import (
+from blocksim import Constant, Simulator, Step, System
+from blocksim.structural import (
     BETA_L,
     BeamModes,
     FiniteElementBeam,
@@ -215,7 +215,7 @@ def test_a_free_free_beam_keeps_its_two_rigid_body_modes():
 def test_the_state_space_poles_are_the_natural_frequencies():
     """Undamped, the eigenvalues of A sit on the imaginary axis at
     exactly the frequencies the eigenproblem gave."""
-    from khimsim.analysis import poles
+    from blocksim.analysis import poles
 
     beam = FiniteElementBeam(**BEAM, condition="cantilever", elements=6)
     model = beam.state_space(damping=0.0)

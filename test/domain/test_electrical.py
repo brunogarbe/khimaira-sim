@@ -12,9 +12,9 @@ produces no torque at synchronous speed, that dq0 round-trips.
 import numpy as np
 import pytest
 
-from khimsim import Constant, PWM, Simulator, Sine, System
-from khimsim.analysis import damp, poles
-from khimsim.electrical import (
+from blocksim import Constant, PWM, Simulator, Sine, System
+from blocksim.analysis import damp, poles
+from blocksim.electrical import (
     Battery,
     Circuit,
     ClarkePark,

@@ -1,4 +1,4 @@
-"""Tests for the khimsim logging facility: silent by default, per-subsystem
+"""Tests for the blocksim logging facility: silent by default, per-subsystem
 toggling, and no logging on the hot path."""
 
 import io
@@ -6,8 +6,8 @@ import logging
 
 import pytest
 
-import khimsim
-from khimsim import (
+import blocksim
+from blocksim import (
     System,
     Simulator,
     Constant,
@@ -23,9 +23,9 @@ from khimsim import (
 
 @pytest.fixture(autouse=True)
 def _reset_logging():
-    """Restore every khimsim logger to NOTSET after each test."""
+    """Restore every blocksim logger to NOTSET after each test."""
     yield
-    for name in ("khimsim",) + tuple(f"khimsim.{s}" for s in khimsim.SUBSYSTEMS):
+    for name in ("blocksim",) + tuple(f"blocksim.{s}" for s in blocksim.SUBSYSTEMS):
         logging.getLogger(name).setLevel(logging.NOTSET)
 
 
@@ -47,7 +47,7 @@ def test_silent_by_default(capsys):
 
 
 def test_root_has_nullhandler():
-    root = logging.getLogger("khimsim")
+    root = logging.getLogger("blocksim")
     assert any(isinstance(h, logging.NullHandler) for h in root.handlers)
 
 
@@ -64,7 +64,7 @@ def _attach_capture(logger_name):
 
 
 def test_set_log_level_enables_records():
-    buf, h, lg = _attach_capture("khimsim.simulator")
+    buf, h, lg = _attach_capture("blocksim.simulator")
     try:
         set_log_level("DEBUG", "simulator")
         _small_run()
@@ -76,14 +76,14 @@ def test_set_log_level_enables_records():
 
 def test_per_subsystem_isolation():
     # enable ONLY the scheduler; the simulator logger must stay silent
-    sim_buf, sim_h, sim_lg = _attach_capture("khimsim.simulator")
-    sch_buf, sch_h, sch_lg = _attach_capture("khimsim.scheduler")
+    sim_buf, sim_h, sim_lg = _attach_capture("blocksim.simulator")
+    sch_buf, sch_h, sch_lg = _attach_capture("blocksim.scheduler")
     try:
         set_log_level("DEBUG", "scheduler")  # simulator left at NOTSET
         # a clocked system so the scheduler actually logs ticks
         sys = System()
         ref = sys.add(Constant(1.0, name="ref"))
-        from khimsim import ZeroOrderHolder
+        from blocksim import ZeroOrderHolder
 
         zoh = sys.add(ZeroOrderHolder(period=0.25, name="zoh"))
         sys.connect(ref, 0, zoh, 0)
@@ -101,7 +101,7 @@ def test_per_subsystem_isolation():
 
 
 def test_events_subsystem_logs_handlers():
-    buf, h, lg = _attach_capture("khimsim.events")
+    buf, h, lg = _attach_capture("blocksim.events")
     try:
         set_log_level("DEBUG", "events")
         sys = System()
@@ -156,8 +156,8 @@ def test_set_log_level_accepts_names_and_ints():
 
 
 def test_get_logger_names():
-    assert get_logger().name == "khimsim"
-    assert get_logger("simulator").name == "khimsim.simulator"
+    assert get_logger().name == "blocksim"
+    assert get_logger("simulator").name == "blocksim.simulator"
 
 
 # ==============================================================================
@@ -175,7 +175,7 @@ def test_no_logging_on_hot_path():
             records.append(record)
 
     h = Counter()
-    lg = logging.getLogger("khimsim")
+    lg = logging.getLogger("blocksim")
     lg.addHandler(h)
     try:
         set_log_level("DEBUG")  # whole library at DEBUG

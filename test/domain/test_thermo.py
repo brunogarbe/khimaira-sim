@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from scipy.integrate import quad
 
-from khimsim import (
+from blocksim import (
     DRY_AIR,
     FlowRegime,
     PerfectGas,

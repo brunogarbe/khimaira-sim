@@ -13,8 +13,8 @@ conservation laws where no closed form exists.
 import numpy as np
 import pytest
 
-from khimsim import AlgebraicGroup, Constant, Simulator, Step, Sum, System
-from khimsim.hydraulics import (
+from blocksim import AlgebraicGroup, Constant, Simulator, Step, Sum, System
+from blocksim.hydraulics import (
     ATMOSPHERIC,
     Accumulator,
     Cylinder,

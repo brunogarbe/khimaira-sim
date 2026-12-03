@@ -12,7 +12,7 @@ the second.
 | Note | What it covers |
 |---|---|
 | [01 — Simulation loop walkthrough](01-simulation-loop-walkthrough.md) | Every stage of `Simulator.run()`, command by command: `compile()`, region cutting, one ODE solve per smooth piece, event location, result packaging. |
-| [02 — khimsim vs PathSim](02-khimsim-vs-pathsim.md) | Feature-by-feature comparison against the closest other Python block-diagram simulator, and where each is genuinely ahead. |
+| [02 — blocksim vs PathSim](02-blocksim-vs-pathsim.md) | Feature-by-feature comparison against the closest other Python block-diagram simulator, and where each is genuinely ahead. |
 | [03 — Automatic differentiation](03-automatic-differentiation.md) | What true AD is, why `sensitivity()` uses finite differences instead, and what it would take to change that. |
 | [04 — The `System` class](04-system-class-and-processing-order.md) | The data model, and why `output`, `derivative`, `update` and the event list each need a *different* iteration order. |
 | [05 — Distributed solvers](05-distributed-solver-options.md) | The three things "distributed" can mean here, and which one the architecture actually wants. |
@@ -28,7 +28,7 @@ is the source.
 ## Editing these
 
 **Links into the source must be absolute GitHub URLs, not relative paths.**
-A relative `../../src/khimsim/core.py` cannot resolve from the HTML site --
+A relative `../../src/blocksim/core.py` cannot resolve from the HTML site --
 there is no source tree beside the pages -- and worse, when the link target
 *does* exist on disk it makes `myst-parser` emit a node that Sphinx 9.1's
 `document_toc` cannot handle, and the whole build dies with

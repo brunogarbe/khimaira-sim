@@ -25,8 +25,8 @@ import math
 import numpy as np
 import pytest
 
-from khimsim import AlgebraicGroup, Constant, Simulator, System
-from khimsim.power import (
+from blocksim import AlgebraicGroup, Constant, Simulator, System
+from blocksim.power import (
     PQ,
     PV,
     SLACK,

@@ -10,7 +10,7 @@ Example 01 -- A 16-QAM link, checked against the closed form
     Everything runs on one shared clock, so exactly one symbol crosses
     the channel per tick. The signal is complex baseband -- an [I, Q]
     pair, no carrier -- which is what makes the model runnable at all;
-    see `khimsim.radar` for what happens when a carrier is represented
+    see `blocksim.radar` for what happens when a carrier is represented
     literally.
 
 # WHY IT MATTERS
@@ -62,8 +62,8 @@ from pathlib import Path
 import numpy as np
 from scipy.special import erfc
 
-from khimsim import Block, PeriodicClock, Simulator, System
-from khimsim.comm import MultipathChannel, QAMDemodulator, QAMModulator
+from blocksim import Block, PeriodicClock, Simulator, System
+from blocksim.comm import MultipathChannel, QAMDemodulator, QAMModulator
 
 M = 16  # square 16-QAM
 L = int(round(np.sqrt(M)))  # points per dimension
@@ -313,7 +313,7 @@ def _plot(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

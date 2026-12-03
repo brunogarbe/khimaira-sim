@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from khimsim import System, Simulator, Pulse
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, Pulse
+from blocksim.auxiliar import check_signal_similarity
 
 
 def test_pulse_default_params():

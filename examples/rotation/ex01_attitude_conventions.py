@@ -4,11 +4,11 @@ Example -- attitude conventions, pinned against pytransform3d
 
 # THE MODEL
     A rigid body turning at a constant rate about a body-fixed axis. Its
-    attitude is a quaternion integrated by `khimsim.rotation`:
+    attitude is a quaternion integrated by `blocksim.rotation`:
 
         dq/dt = 0.5 * q (x) [0, omega_body]
 
-    `khimsim.rotation` fixes three conventions for the whole library --
+    `blocksim.rotation` fixes three conventions for the whole library --
     scalar-first quaternions, body-to-inertial rotation, and the
     aerospace 3-2-1 Euler sequence. `pytransform3d` is an independent
     library that names its conventions explicitly, which makes it the
@@ -54,8 +54,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Block, Simulator, System
-from khimsim.rotation import (
+from blocksim import Block, Simulator, System
+from blocksim.rotation import (
     body_to_inertial,
     euler_from_quaternion,
     normalize_quaternion,
@@ -74,7 +74,7 @@ def _reference():
         import pytransform3d.rotations as pr
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise ImportError(
-            "this example pins khimsim's rotation conventions against "
+            "this example pins blocksim's rotation conventions against "
             "`pytransform3d`: uv sync --extra validation"
         ) from exc
     return pr
@@ -203,7 +203,7 @@ def _plot(t, quaternions, norms, pr, show_plot=False):
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5), constrained_layout=True)
     for column, label in enumerate(("roll", "pitch", "yaw")):
-        axes[0].plot(t, np.degrees(ours[:, column]), label=f"{label} (khimsim)")
+        axes[0].plot(t, np.degrees(ours[:, column]), label=f"{label} (blocksim)")
         axes[0].plot(t, np.degrees(theirs[:, column]), "k--", lw=0.8)
     axes[0].set_xlabel("t [s]")
     axes[0].set_ylabel("angle [deg]")
@@ -224,7 +224,7 @@ def _plot(t, quaternions, norms, pr, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

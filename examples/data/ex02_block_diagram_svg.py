@@ -13,7 +13,7 @@ The layout engine automatically:
 """
 
 import os
-from khimsim import System, Step, Sum, Gain, Integrator
+from blocksim import System, Step, Sum, Gain, Integrator
 
 
 def main():

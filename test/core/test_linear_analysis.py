@@ -13,8 +13,8 @@ a balanced truncation lands inside the twice-the-tail error bound.
 import numpy as np
 import pytest
 
-from khimsim import Constant, Gain, Integrator, Simulator, Sum, System
-from khimsim.analysis import (
+from blocksim import Constant, Gain, Integrator, Simulator, Sum, System
+from blocksim.analysis import (
     LinearModel,
     balanced_reduction,
     bode,

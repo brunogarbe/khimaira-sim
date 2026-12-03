@@ -5,7 +5,7 @@ Example -- the analysis suite, checked against python-control
 # THE MODEL
     Two plants and nothing else: `G = 1/(s(s+1))` and a lead-ish
     `H = (2s+1)/(s+5)`. What is under test is not a system, it is
-    `khimsim.analysis` -- the interconnection algebra, the stability
+    `blocksim.analysis` -- the interconnection algebra, the stability
     margins, the Gramians and the model reduction built on them.
 
 # WHY IT MATTERS
@@ -49,7 +49,7 @@ from pathlib import Path
 
 import numpy as np
 
-import khimsim.analysis as ka
+import blocksim.analysis as ka
 
 W = np.logspace(-2.0, 2.0, 200)
 
@@ -59,14 +59,14 @@ def _reference():
         import control as ct
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise ImportError(
-            "this example checks khimsim.analysis against `python-control`: "
+            "this example checks blocksim.analysis against `python-control`: "
             "uv sync --extra validation"
         ) from exc
     return ct
 
 
 def _as_model(state_space):
-    """python-control state space -> khimsim LinearModel, same matrices."""
+    """python-control state space -> blocksim LinearModel, same matrices."""
     return ka.LinearModel(state_space.A, state_space.B, state_space.C, state_space.D)
 
 
@@ -99,7 +99,7 @@ def create_system_and_simulate(show_plot=False):
         ("negate", ka.negate(g), -plant),
         ("loop_gain", ka.loop_gain(g, h), ct.series(sensor, plant)),
     )
-    print("\ninterconnection, max |G_khimsim(jw) - G_control(jw)| over 200 points:")
+    print("\ninterconnection, max |G_blocksim(jw) - G_control(jw)| over 200 points:")
     for name, ours, theirs in comparisons:
         error = np.max(np.abs(_ours(ours) - _theirs(ct, theirs)))
         print(f"  {name:<10} {error:.3e}")
@@ -195,7 +195,7 @@ def _plot(ct, model, reduced, g, h, show_plot=False):
     )
 
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), constrained_layout=True)
-    axes[0].loglog(W, np.abs(ours), label="khimsim feedback(g, h)")
+    axes[0].loglog(W, np.abs(ours), label="blocksim feedback(g, h)")
     axes[0].loglog(W, np.abs(theirs), "k--", lw=1, label="control.feedback")
     axes[0].set_xlabel("w [rad/s]")
     axes[0].set_ylabel("|G|")
@@ -221,7 +221,7 @@ def _plot(ct, model, reduced, g, h, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

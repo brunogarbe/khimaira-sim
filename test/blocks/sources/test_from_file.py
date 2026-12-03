@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from khimsim import System, Simulator, FromFile
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, FromFile
+from blocksim.auxiliar import check_signal_similarity
 
 
 def test_from_file_scalar(tmp_path):

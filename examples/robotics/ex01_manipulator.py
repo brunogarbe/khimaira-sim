@@ -54,9 +54,9 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Block, Constant, PeriodicClock, Simulator, System
-from khimsim.core import AlgebraicGroup
-from khimsim.manipulator import JointTrajectory, Manipulator, load_urdf
+from blocksim import Block, Constant, PeriodicClock, Simulator, System
+from blocksim.core import AlgebraicGroup
+from blocksim.manipulator import JointTrajectory, Manipulator, load_urdf
 
 URDF = """<?xml version="1.0"?>
 <robot name="arm3">
@@ -290,7 +290,7 @@ def _plot(cases, plan, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

@@ -6,7 +6,7 @@ numerical simulation.
 
 ## Finite differences
 
-{py:func}`khimsim.analysis.sensitivity` evaluates fresh Systems at perturbed
+{py:func}`blocksim.analysis.sensitivity` evaluates fresh Systems at perturbed
 parameters. Central differences approximate
 
 ```{math}
@@ -22,7 +22,7 @@ tolerances, especially near events or mode changes.
 
 ## Symbolic differentiation
 
-{py:meth}`khimsim.core.System.fuse` can form symbolic expressions for
+{py:meth}`blocksim.core.System.fuse` can form symbolic expressions for
 supported smooth diagrams, allowing symbolic Jacobians of their state
 derivatives. Symbolic fidelity to those expressions does not remove numerical
 integration error. Unsupported structures are rejected rather than silently

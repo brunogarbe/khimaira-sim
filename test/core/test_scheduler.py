@@ -3,7 +3,7 @@
 import itertools
 import numpy as np
 
-from khimsim import (
+from blocksim import (
     System,
     Simulator,
     Scheduler,

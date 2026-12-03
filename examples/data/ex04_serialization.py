@@ -34,7 +34,7 @@ import argparse
 import json
 from pathlib import Path
 import tempfile
-from khimsim import System, Constant, Sum, Gain, Integrator
+from blocksim import System, Constant, Sum, Gain, Integrator
 
 
 def create_system_and_simulate(show_plot=False):
@@ -73,7 +73,7 @@ def create_system_and_simulate(show_plot=False):
 
     # ---- write JSON and read it back ----------------------------------------
     temp_dir = Path(tempfile.gettempdir())
-    path = temp_dir / "khimsim_loop.json"
+    path = temp_dir / "blocksim_loop.json"
     sys.save_json(path)
     with open(path) as fh:
         loaded = json.load(fh)
@@ -85,7 +85,7 @@ def create_system_and_simulate(show_plot=False):
 
 if __name__ == "__main__":
     # Initialize the parser
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
 
     # Enable the gui plot (default is to save plot in a png file)
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")

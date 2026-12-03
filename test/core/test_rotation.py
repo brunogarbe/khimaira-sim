@@ -11,8 +11,8 @@ again.
 import numpy as np
 import pytest
 
-from khimsim import RigidBody6DOF, Simulator, System, Constant
-from khimsim.rotation import (
+from blocksim import RigidBody6DOF, Simulator, System, Constant
+from blocksim.rotation import (
     body_to_inertial,
     euler_from_quaternion,
     inertia_and_inverse,

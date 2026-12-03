@@ -22,7 +22,7 @@ one dissipates it. This check can reveal sign or unit errors even when two
 code paths share the same incorrect formula.
 
 See the [oscillator gallery example](../_generated/gallery/continuous__ex03_harmonic_oscillator.rst)
-and {py:class}`khimsim.continuous.StateSpace`.
+and {py:class}`blocksim.continuous.StateSpace`.
 
 ## Repeat at different numerical settings
 

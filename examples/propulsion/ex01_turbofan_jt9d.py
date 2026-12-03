@@ -4,7 +4,7 @@ Two-spool unmixed turbofan, sized at the JT9D design point.
 Two computations of the same engine, which have to agree.
 
 The first is a *forward design pass*: pure thermodynamics out of
-`khimsim.thermo`, walking station by station with the component pressure
+`blocksim.thermo`, walking station by station with the component pressure
 ratios and efficiencies of the Pratt & Whitney JT9D as tabulated by
 Sielemann et al., "The Jet Propulsion Library" (Modelica 2017), tables
 1-6. Nothing iterates; each station follows from the one before it. It
@@ -40,7 +40,7 @@ of the solver architecture, not of the engine data.
 import numpy as np
 from scipy.optimize import brentq
 
-from khimsim import (
+from blocksim import (
     Balance,
     Burner,
     Compressor,
@@ -65,7 +65,7 @@ from khimsim import (
     steady_state,
     DRY_AIR,
 )
-from khimsim.thermo import corrected_flow
+from blocksim.thermo import corrected_flow
 
 gas = DRY_AIR
 LHV, ETA_B, DP_B, T_DATUM = 43.031e6, 0.995, 0.05, 298.15

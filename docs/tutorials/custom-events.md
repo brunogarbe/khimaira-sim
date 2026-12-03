@@ -6,7 +6,7 @@ event location directly.
 
 ```{testcode}
 import numpy as np
-from khimsim import Block, System, Simulator
+from blocksim import Block, System, Simulator
 
 class CoolingWithCutoff(Block):
     def __init__(self):
@@ -55,5 +55,5 @@ For a custom sampled block, store its held value on the block, reset it in
 The engine currently discards the return value of `update()`; do not expect
 a returned array to become global discrete state.
 
-See {py:class}`khimsim.core.Block`, {py:class}`khimsim.core.EventHandler`,
+See {py:class}`blocksim.core.Block`, {py:class}`blocksim.core.EventHandler`,
 and [event and reset semantics](../theory/hybrid.md).

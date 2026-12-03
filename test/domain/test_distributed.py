@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from khimsim import (
+from blocksim import (
     System,
     Simulator,
     Integrator,
@@ -18,7 +18,7 @@ from khimsim import (
     GaussSeidelCoupling,
     JacobiCoupling,
 )
-from khimsim.simulator_claude import ClaudeSolver
+from blocksim.simulator_claude import ClaudeSolver
 
 # two coupled first-order systems:
 #   dxa/dt = -A xa + Kba xb        xa(0)=1

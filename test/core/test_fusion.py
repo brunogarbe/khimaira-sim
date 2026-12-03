@@ -12,7 +12,7 @@ instead of being fused wrongly.
 import numpy as np
 import pytest
 
-from khimsim import (
+from blocksim import (
     Abs,
     AlgebraicGroup,
     Block,
@@ -37,7 +37,7 @@ from khimsim import (
     System,
     TransferFunction,
 )
-from khimsim.fusion import FusedSystem, FusionError
+from blocksim.fusion import FusedSystem, FusionError
 
 pytest.importorskip("sympy")
 
@@ -596,7 +596,7 @@ def _fused_and_plain(build):
 
 
 def _lag_chain(n=8):
-    from khimsim import Sine, TransferFunction
+    from blocksim import Sine, TransferFunction
 
     sys = System()
     previous = sys.add(Sine(frequency=0.5, name="u"))
@@ -608,7 +608,7 @@ def _lag_chain(n=8):
 
 
 def _stepped():
-    from khimsim import Step, TransferFunction
+    from blocksim import Step, TransferFunction
 
     sys = System()
     source = sys.add(Step(step_time=1.0, step_value=2.0, name="step"))
@@ -618,7 +618,7 @@ def _stepped():
 
 
 def _algebraic_loop():
-    from khimsim import Gain, Step, Sum, TransferFunction
+    from blocksim import Gain, Step, Sum, TransferFunction
 
     sys = System()
     source = sys.add(Step(step_time=0.5, step_value=1.0, name="u"))
@@ -633,7 +633,7 @@ def _algebraic_loop():
 
 
 def _zero_state():
-    from khimsim import Gain, Sine
+    from blocksim import Gain, Sine
 
     sys = System()
     source = sys.add(Sine(frequency=1.0, name="u"))
@@ -688,7 +688,7 @@ def test_recording_falls_back_when_an_output_is_overridden():
     """`analysis.trim` and `linearize` pin a port on the SYSTEM. The
     fused expressions know nothing about that, so a run with an override
     in place has to record the ordinary way."""
-    from khimsim.core import _fused_recorder
+    from blocksim.core import _fused_recorder
 
     system, last = _lag_chain(4)
     fused = system.fuse()
@@ -739,7 +739,7 @@ def test_a_fused_run_records_what_the_unfused_one_does():
 
 def sampled_loop(period=0.02, kp=2.0, ki=5.0):
     """Step -> error -> discrete PID -> second-order plant, closed."""
-    from khimsim.discrete import DiscretePIDController
+    from blocksim.discrete import DiscretePIDController
 
     s = System()
     ref = s.add(Step(step_time=0.05, step_value=1.0, name="ref"))
@@ -864,7 +864,7 @@ def test_an_implicit_method_runs_on_the_fused_clocked_jacobian():
 def test_a_purely_discrete_diagram_still_fuses():
     """No continuous states at all: every output is a held parameter,
     and the zero-state simulate path has to rebind them too."""
-    from khimsim.discrete import DiscreteTimeIntegrator
+    from blocksim.discrete import DiscreteTimeIntegrator
 
     def build():
         s = System()
@@ -904,7 +904,7 @@ def test_a_clock_without_a_tick_action_is_not_a_cut():
 def test_a_held_value_is_a_constant_inside_an_algebraic_loop():
     """The closed form of a loop is solved in the unknowns only; a held
     parameter sits on the right-hand side, like any other constant."""
-    from khimsim.discrete import ZeroOrderHolder
+    from blocksim.discrete import ZeroOrderHolder
 
     def build():
         s = System()
@@ -1046,8 +1046,8 @@ def test_an_interpolating_hold_is_refused_because_it_is_not_constant():
 def test_a_tick_handler_is_still_refused():
     """A handler can change anything about the model at a tick,
     including a coefficient that was compiled in."""
-    from khimsim.core import DynamicClock, ListClock
-    from khimsim.discrete import DiscreteTimeIntegrator
+    from blocksim.core import DynamicClock, ListClock
+    from blocksim.discrete import DiscreteTimeIntegrator
 
     def diagram(clock):
         s = System()
@@ -1079,7 +1079,7 @@ def test_a_tick_handler_is_still_refused():
 # told, so one `Step`, `Saturation` or `DeadZone` used to cost more than
 # every other block in the diagram put together.
 #
-# khimsim never evaluates these on arrays -- `lambdify` unpacks the
+# blocksim never evaluates these on arrays -- `lambdify` unpacks the
 # state vector into scalars before the expression runs -- so the
 # branches are printed as ordinary Python conditionals instead.
 
@@ -1197,7 +1197,7 @@ def test_min_and_max_compare_rather_than_reduce():
     """`min` inside a lambdified function resolves to `numpy.min`, a
     reduction over ONE array -- handed two scalars it raises. These are
     the two-argument comparisons the expression means."""
-    from khimsim.fusion import _max, _min
+    from blocksim.fusion import _max, _min
 
     assert _min(3.0, 1.0, 2.0) == 1.0
     assert _max(3.0, 1.0, 2.0) == 3.0
@@ -1278,7 +1278,7 @@ def test_an_implicit_method_runs_through_a_switch():
 
 
 def test_the_dirac_delta_stub_keeps_its_shape():
-    from khimsim.fusion import _dirac_delta
+    from blocksim.fusion import _dirac_delta
 
     assert _dirac_delta(0.5) == 0.0
     assert _dirac_delta(0.0) == 0.0

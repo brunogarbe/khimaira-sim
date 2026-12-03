@@ -18,7 +18,7 @@ Example 01 -- A pendulum as a CONSTRAINED mechanism (Cartesian coordinates)
     Closed-loop mechanisms (four-bar linkages, slider-cranks, multibody
     assemblies) have no convenient minimal coordinates, so they are modelled
     in redundant coordinates + constraints -- a differential-algebraic
-    equation. khimsim integrates ODEs, so ConstrainedMechanism reduces the
+    equation. blocksim integrates ODEs, so ConstrainedMechanism reduces the
     index-3 DAE to an ODE: it differentiates the constraint twice, solves a
     KKT saddle-point system for (q'', lambda) each step, and adds Baumgarte
     stabilization so the state never drifts off the constraint manifold.
@@ -41,8 +41,8 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from khimsim import Block, System, Simulator, ConstrainedMechanism
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import Block, System, Simulator, ConstrainedMechanism
+from blocksim.auxiliar import check_signal_similarity
 
 L, M, GRAV, TH0 = 1.0, 1.0, 9.81, 1.2  # length, mass, gravity, start angle
 
@@ -164,7 +164,7 @@ def _plot(res, mech, x, y, theta, res_ref, thp, tension, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

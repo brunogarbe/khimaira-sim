@@ -1,5 +1,5 @@
-khimsim
-=======
+blocksim
+========
 
 Build and study hybrid dynamical systems: continuous equations, sampled
 controllers, zero-crossing events and algebraic loops in one block diagram.

@@ -40,8 +40,8 @@ Example 01 -- Tank level control, and the two things that make it work
     The diagram also has no algebraic loop, despite the obvious feedback:
     level sets the head, the head drives the outlet, the outflow changes
     the level. `Tank`'s outputs come from its STATE, so there is no
-    feedthrough to close the cycle -- the same reason `khimsim.hydraulics`
-    and `khimsim.driveline` are causal by construction.
+    feedthrough to close the cycle -- the same reason `blocksim.hydraulics`
+    and `blocksim.driveline` are causal by construction.
 
 # HOW IT IS SOLVED
     Three states -- the level and the PI controller's two -- and an
@@ -72,7 +72,7 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import (
+from blocksim import (
     Constant,
     PIDController,
     Saturation,
@@ -81,8 +81,8 @@ from khimsim import (
     Sum,
     System,
 )
-from khimsim.core import AlgebraicGroup
-from khimsim.process import Tank, Valve
+from blocksim.core import AlgebraicGroup
+from blocksim.process import Tank, Valve
 
 SUPPLY = 3.0e5  # Pa, header pressure upstream of the inlet valve
 AREA = 1.0  # m^2
@@ -318,7 +318,7 @@ def _plot(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

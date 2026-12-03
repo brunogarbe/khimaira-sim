@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from khimsim import System, Simulator, Repeating
-from khimsim.auxiliar import check_signal_similarity
+from blocksim import System, Simulator, Repeating
+from blocksim.auxiliar import check_signal_similarity
 
 
 def test_repeating_default_params():

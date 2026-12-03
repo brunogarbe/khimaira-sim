@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from khimsim import System, Simulator, Constant, Gain
+from blocksim import System, Simulator, Constant, Gain
 
 
 def test_gain_scalar():

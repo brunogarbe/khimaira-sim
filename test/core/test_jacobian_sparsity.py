@@ -10,7 +10,7 @@ scipy a wrong Jacobian and corrupt the step.
 import numpy as np
 import pytest
 
-from khimsim import (
+from blocksim import (
     Constant,
     Gain,
     Integrator,

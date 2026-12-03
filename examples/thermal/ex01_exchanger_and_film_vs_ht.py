@@ -5,12 +5,12 @@ Example -- effectiveness-NTU against `ht`, and a film coefficient from it
 # THE MODEL
     Two halves, doing the two things `ht` is good for.
 
-    `khimsim.thermal.exchanger_effectiveness` implements the three
+    `blocksim.thermal.exchanger_effectiveness` implements the three
     standard closed forms -- counterflow, parallel flow, and unmixed
     crossflow -- and is checked here against `ht`, which implements the
     same relations independently and a dozen more besides.
 
-    `khimsim.thermal.Convection` deliberately does NOT contain a
+    `blocksim.thermal.Convection` deliberately does NOT contain a
     correlation. Its docstring says `variable=True` "is how a correlation
     is wired in: compute h from the flow somewhere else ... rather than
     burying one correlation in this block". This example is that
@@ -60,8 +60,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Block, Constant, Ramp, Simulator, System
-from khimsim.thermal import Convection, ThermalMass, exchanger_effectiveness
+from blocksim import Block, Constant, Ramp, Simulator, System
+from blocksim.thermal import Convection, ThermalMass, exchanger_effectiveness
 
 #: the domain worth checking: below 0.05 nothing happens, above 8 an
 #: exchanger is effectively infinite and every relation saturates
@@ -93,7 +93,7 @@ def _reference():
         import ht
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise ImportError(
-            "this example checks khimsim.thermal against `ht`: "
+            "this example checks blocksim.thermal against `ht`: "
             "uv sync --extra validation"
         ) from exc
     return ht
@@ -172,7 +172,7 @@ def create_system_and_simulate(show_plot=False):
     print(f"ht {ht.__version__}; water at Pr = {PRANDTL:.3f}\n")
 
     # ---- 1. the effectiveness relations ------------------------------------
-    print("effectiveness-NTU, max |khimsim - ht| over NTU 0.05-8, Cr 0-1:")
+    print("effectiveness-NTU, max |blocksim - ht| over NTU 0.05-8, Cr 0-1:")
     for ours, theirs in ARRANGEMENTS:
         worst = 0.0
         for ntu in NTU_GRID:
@@ -308,7 +308,7 @@ def _plot(t, temperature, heat, film, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

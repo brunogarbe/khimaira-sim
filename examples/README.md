@@ -44,7 +44,7 @@ if it is what a diagram can *do*.
 | | |
 |---|---|
 | [`analysis/`](analysis) | `trim()`, `steady_state()`, `linearize()`, `sensitivity()`. `ex03` is *checked against* python-control; `ex04` does a Sobol decomposition with SALib. |
-| [`control/`](control) | P vs PI cruise control, driving a unicycle to a point, an MPC designed in do-mpc against a khimsim plant, and a Kalman filter recovering a state no sensor measures. |
+| [`control/`](control) | P vs PI cruise control, driving a unicycle to a point, an MPC designed in do-mpc against a blocksim plant, and a Kalman filter recovering a state no sensor measures. |
 | [`symbolic/`](symbolic) | A model written as sympy equations rather than as a `Block` subclass, blocks declared from plain callables, and `System.fuse()` — the measured speedup, the exact Jacobian, and the diagrams it refuses. |
 | [`simulator/`](simulator) | The same model through the two alternate simulators, neither of which uses scipy. |
 | [`distributed/`](distributed) | Co-simulation by waveform relaxation, and windowed co-simulation carrying state across macro-steps. |

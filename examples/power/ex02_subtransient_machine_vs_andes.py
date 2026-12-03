@@ -5,7 +5,7 @@ Example -- the subtransient machine against ANDES, and where they part
 # THE MODEL
     The same generator on the same infinite bus as `ex01`, but with the
     full six-state machine: rotor angle, speed, both transient voltages
-    and both subtransient ones. In khimsim that is
+    and both subtransient ones. In blocksim that is
     `SynchronousMachine(order=6)`; in ANDES it is `GENROU`.
 
     Saturation is switched off (S10 = S12 = 0) and the leakage reactance
@@ -32,7 +32,7 @@ Example -- the subtransient machine against ANDES, and where they part
         T''do d(e2d)/dt = -e2d + e1q - (X'd - xl) Id
 
     with `gd1 = (X''d - xl)/(X'd - xl)` and
-    `gd2 = (X'd - X''d)/(X'd - xl)^2`. khimsim carries the subtransient
+    `gd2 = (X'd - X''d)/(X'd - xl)^2`. blocksim carries the subtransient
     voltage directly, in the Anderson-Fouad form,
 
         T''do d(E''q)/dt = -E''q + E'q - (X'd - X''d) Id
@@ -72,8 +72,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Constant, Simulator, System
-from khimsim.power import PQ, SLACK, Grid, Network, SynchronousMachine, power_flow
+from blocksim import Constant, Simulator, System
+from blocksim.power import PQ, SLACK, Grid, Network, SynchronousMachine, power_flow
 
 H, DAMPING, RA, XL = 5.0, 0.0, 0.0, 0.0
 XD, XQ, XDP, XQP, XPP = 1.8, 1.7, 0.30, 0.55, 0.25
@@ -97,7 +97,7 @@ def _reference():
         import andes
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise ImportError(
-            "this example checks khimsim.power against ANDES: "
+            "this example checks blocksim.power against ANDES: "
             "uv sync --extra validation"
         ) from exc
     andes.config_logger(stream_level=40)
@@ -111,7 +111,7 @@ def build_andes(andes, tdopp=TDOPP, tqopp=TQOPP):
 
     `xd2 == xq2` because GENROU has one subtransient reactance for both
     axes; that is the model's own assumption, not a simplification made
-    here, and khimsim is given the same.
+    here, and blocksim is given the same.
     """
     ROTOR = dict(
         xd=XD,
@@ -157,7 +157,7 @@ def build_andes(andes, tdopp=TDOPP, tqopp=TQOPP):
     return ss
 
 
-def build_khimsim(tdopp=TDOPP, tqopp=TQOPP):
+def build_blocksim(tdopp=TDOPP, tqopp=TQOPP):
     """Matching machine, matching network -- see ex01 for the infinite
     bus and why the power flow is run on a slightly different grid."""
     ideal = Grid(base_mva=SBASE, frequency=FREQ)
@@ -247,7 +247,7 @@ def create_system_and_simulate(show_plot=False):
     # ---- 1. where nothing is moving, they must agree ----------------------
     reference = build_andes(andes)
     reference.TDS.init()
-    system, machine, field = build_khimsim()
+    system, machine, field = build_blocksim()
     x0 = system.initial()
     outputs = system.output(0.0, x0)
     index = system.blocks_spec[machine].output_index
@@ -256,7 +256,7 @@ def create_system_and_simulate(show_plot=False):
         ("delta", float(reference.GENROU.delta.v[0]), x0[0]),
         ("E'q", float(reference.GENROU.e1q.v[0]), x0[2]),
         ("E'd", float(reference.GENROU.e1d.v[0]), x0[3]),
-        # GENROU's subtransient FLUX is khimsim's subtransient VOLTAGE:
+        # GENROU's subtransient FLUX is blocksim's subtransient VOLTAGE:
         # the same quantity, named from the two sides of the same equation
         ("E''q / psi2d", float(reference.GENROU.psi2d.v[0]), x0[4]),
         ("E''d / psi2q", float(reference.GENROU.psi2q.v[0]), x0[5]),
@@ -266,14 +266,14 @@ def create_system_and_simulate(show_plot=False):
         ("Iq", float(reference.GENROU.Iq.v[0]), outputs[index[7]]),
     )
     print("at the operating point:")
-    print(f"  {'quantity':<14}{'ANDES':>16}{'khimsim':>16}{'difference':>14}")
+    print(f"  {'quantity':<14}{'ANDES':>16}{'blocksim':>16}{'difference':>14}")
     for label, theirs, ours in pairs:
         print(f"  {label:<14}{theirs:16.9f}{ours:16.9f}{abs(ours - theirs):14.2e}")
         assert abs(ours - theirs) < 1e-5, f"{label} disagrees at the equilibrium"
     assert np.max(np.abs(system.derivative(0.0, x0))) < 1e-12
 
     # ---- 2. in a transient they must not, and refining will not help ------
-    kicked, kicked_machine, _ = build_khimsim()
+    kicked, kicked_machine, _ = build_blocksim()
     kicked_machine.x0 = kicked_machine.x0.copy()
     kicked_machine.x0[0] += KICK
     ours_run = Simulator(kicked, method="BDF", rtol=1e-12, atol=1e-14).run(0.0, T_END)
@@ -308,7 +308,7 @@ def create_system_and_simulate(show_plot=False):
 
     # ---- 3. and it is the damper coupling, because it scales with T'' -----
     print(
-        f"\n{'T" scale':>10}{'ANDES swing mode':>28}{'khimsim swing mode':>28}"
+        f"\n{'T" scale':>10}{'ANDES swing mode':>28}{'blocksim swing mode':>28}"
         f"{'|gap|':>12}"
     )
     distances = []
@@ -318,7 +318,7 @@ def create_system_and_simulate(show_plot=False):
         run.EIG.run()
         theirs = electromechanical(run.EIG.mu)
 
-        scaled, _, _ = build_khimsim(tdopp=TDOPP * scale, tqopp=TQOPP * scale)
+        scaled, _, _ = build_blocksim(tdopp=TDOPP * scale, tqopp=TQOPP * scale)
         ours = electromechanical(spectrum(scaled, scaled.initial()))
         distances.append(abs(ours - theirs))
         print(
@@ -352,7 +352,7 @@ def _plot(t, angle, curves, scales, distances, show_plot=False):
     ours = np.interp(reference_t, t, angle)
 
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.3), constrained_layout=True)
-    axes[0].plot(t, np.degrees(angle), label="khimsim order 6", lw=2)
+    axes[0].plot(t, np.degrees(angle), label="blocksim order 6", lw=2)
     axes[0].plot(
         reference_t, np.degrees(reference_delta), "k--", lw=1, label="ANDES GENROU"
     )
@@ -388,7 +388,7 @@ def _plot(t, angle, curves, scales, distances, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)

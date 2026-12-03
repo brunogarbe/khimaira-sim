@@ -10,10 +10,10 @@ Example -- the classical machine, against ANDES
         d(delta)/dt = 2 pi f (omega - 1)
         2H d(omega)/dt = Pm - Pe - D (omega - 1)
 
-    built twice. Once with `khimsim.power`, once with ANDES `GENCLS`.
+    built twice. Once with `blocksim.power`, once with ANDES `GENCLS`.
 
 # WHY IT MATTERS
-    `khimsim.power` is the newest module in the library and the least
+    `blocksim.power` is the newest module in the library and the least
     corroborated: its tests are thorough but they were written against
     the same understanding that produced the code. Power system dynamics
     is a field where a per-unit slip or a rotation in the wrong direction
@@ -35,7 +35,7 @@ Example -- the classical machine, against ANDES
     The two engines meet the network differently, and reconciling that is
     most of the work.
 
-    ANDES has an infinite bus as a primitive. khimsim's network is a
+    ANDES has an infinite bus as a primitive. blocksim's network is a
     current-injection formulation, which has no ideal voltage sources at
     all, so the infinite bus goes in as its NORTON equivalent: a very
     small reactance `stiff` folded into the bus, and `1/(j*stiff)` amps
@@ -43,7 +43,7 @@ Example -- the classical machine, against ANDES
     only in the limit -- a finite `stiff` really is in series with the
     line, and really does change the answer.
 
-    So it is swept. If khimsim is right, every quantity converges to the
+    So it is swept. If blocksim is right, every quantity converges to the
     ANDES value linearly in `stiff`, and that convergence is the evidence
     -- much better evidence than one number matching one tolerance.
 
@@ -66,8 +66,8 @@ from pathlib import Path
 
 import numpy as np
 
-from khimsim import Constant, Simulator, System
-from khimsim.power import PQ, SLACK, Grid, Network, SynchronousMachine, power_flow
+from blocksim import Constant, Simulator, System
+from blocksim.power import PQ, SLACK, Grid, Network, SynchronousMachine, power_flow
 
 H, DAMPING, XDP, RA = 5.0, 0.0, 0.30, 0.0
 X_LINE, P_GEN, V_GEN = 0.20, 0.5, 1.0
@@ -84,7 +84,7 @@ def _reference():
         import andes
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise ImportError(
-            "this example checks khimsim.power against ANDES, an independent "
+            "this example checks blocksim.power against ANDES, an independent "
             "transient stability engine: uv sync --extra validation"
         ) from exc
     andes.config_logger(stream_level=40)  # it is chatty by default
@@ -121,7 +121,7 @@ def build_andes(andes):
     return ss
 
 
-def build_khimsim(stiff):
+def build_blocksim(stiff):
     """The same two buses, with the infinite bus as a Norton source.
 
     The power flow is run on the network that still has the source
@@ -207,7 +207,7 @@ def create_system_and_simulate(show_plot=False):
     print(f"\n{'stiff':>9} {'d(delta)':>12} {'d|E1|':>12} {'d(swing)':>12}")
     errors = []
     for stiff in STIFFNESS:
-        system, machine, flow = build_khimsim(stiff)
+        system, machine, flow = build_blocksim(stiff)
         x0 = system.initial()
         internal = float(np.hypot(*machine.e_const))
         frequency = swing_eigenvalue(system, x0)
@@ -241,7 +241,7 @@ def create_system_and_simulate(show_plot=False):
     print("  -> every quantity converges linearly to ANDES")
 
     # ---- 2. the free swing, as ANDES takes smaller steps -------------------
-    system, machine, _ = build_khimsim(STIFFNESS[-1])
+    system, machine, _ = build_blocksim(STIFFNESS[-1])
     machine.x0 = machine.x0.copy()
     machine.x0[0] += KICK
     ours = Simulator(system, method="BDF", rtol=1e-12, atol=1e-14).run(0.0, T_END)
@@ -288,7 +288,7 @@ def _plot(t, angle, curves, steps, gaps, show_plot=False):
         return
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
-    axes[0].plot(t, np.degrees(angle), label="khimsim", lw=2)
+    axes[0].plot(t, np.degrees(angle), label="blocksim", lw=2)
     reference_t, reference_delta = curves[-1]
     axes[0].plot(
         reference_t,
@@ -319,7 +319,7 @@ def _plot(t, angle, curves, steps, gaps, show_plot=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Khimaira Simulator Example")
+    parser = argparse.ArgumentParser(description="BlockSim Example")
     parser.add_argument("--show", action="store_true", help="Enable gui plot.")
     args = parser.parse_args()
     create_system_and_simulate(show_plot=args.show)
