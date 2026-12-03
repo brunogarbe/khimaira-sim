@@ -1,0 +1,3 @@
+final position = 1.000000 (setpoint 1.0)
+plot saved: D:\Projects\Code\khimaira-sim\examples\discrete\ex04_multirate_control.png
+-- all assertions passed --

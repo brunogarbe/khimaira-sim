@@ -1,0 +1,4 @@
+P : steady-state error = 0.111111 (theory 0.111111)
+PI: steady-state error = 4.68e-06 (theory 0)
+plot saved: D:\Projects\Code\khimaira-sim\examples\control\ex01_cruise_control_p_pi.png
+-- all assertions passed --

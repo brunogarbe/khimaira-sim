@@ -1,0 +1,24 @@
+1. the ports come from the model description
+   Dahlquist: 0 inputs, 1 outputs (x), 1 state(s)
+
+2. Model Exchange, against the closed form exp(-k t)
+   max error 7.938e-12 in 131 adaptive steps
+
+3. Co-Simulation, against fmpy's own master at the same step
+   h=0.2500   max difference 0.000e+00
+   h=0.1000   max difference 0.000e+00
+   h=0.0500   max difference 0.000e+00
+
+4. Co-Simulation, against the closed form, as h shrinks
+      h        error vs exp(-t)
+    0.50000   1.9201e-02
+    0.25000   3.1199e-02
+    0.12500   4.1711e-02
+    0.06250   7.0971e-02
+    0.03125   8.9490e-02
+   Model Exchange, for comparison: 7.9376e-12
+
+5. Van der Pol: the FMU against the same equations by hand
+   max |x0 difference| over 20 s = 1.083e-10
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\fmu\ex01_model_exchange_vs_cosimulation.png

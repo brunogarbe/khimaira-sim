@@ -1,0 +1,18 @@
+trim: 60.0000 deg needs 16.9914 N*m, 85% of the torque limit
+LQR gain [[4.1984, 2.9252]], closed-loop poles [-1.6626+3.3532j -1.6626-3.3532j]
+MPC: 25 steps of 0.05 s, |torque| <= 20.0, |omega| <= 1.6
+
+  start   swing   LQR peak w   MPC peak w   MPC torque                   verdict
+     55       5       0.2011       0.1954      17.2616       constraint inactive
+     40      20       0.8643       0.8450      18.0722       constraint inactive
+     25      35       1.6010       1.5703      18.8828   MPC holds, LQR does not
+     10      50       2.3908       1.7425      19.5109 both over: model mismatch
+      0      60       2.9369       1.7843      19.7394 both over: model mismatch
+
+where no constraint is active the two agree to 2.8%
+at 25 deg: LQR reaches 1.6010 rad/s, MPC 1.5703, limit 1.6
+further out, MPC exceeds it too: +8.9% at 50 deg, +11.5% at 60 deg
+the torque limit is never exceeded: peak 19.7394 of 20.0
+plot saved: D:\Projects\Code\khimaira-sim\examples\control\ex03_mpc_with_do_mpc.png
+
+-- all assertions passed --

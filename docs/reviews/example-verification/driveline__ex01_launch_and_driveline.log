@@ -1,0 +1,22 @@
+1. inertia - compliance - inertia needs no loop solver
+   13 blocks, 8 states, 0 algebraic groups
+
+2. a gear plus a load is one lumped inertia
+   J = 0.4 kg m^2 behind ratio 3.0 -> 0.0444 kg m^2 at the input
+   max |speed difference| = 1.14e-13 rad/s
+
+3. the torque converter during the launch
+   at rest      speed ratio 0.000, torque ratio 2.00
+   at 8 s      speed ratio 0.910, torque ratio 1.00
+   engine 812 -> 9115 rpm, road speed 0 -> 82 km/h
+
+4. the gear is a transformer, not a source
+   power out / power in = 0.9700  (efficiency 0.97)
+
+5. the step count tracks the fastest mode, sqrt(k/J)
+      Jt        mode     steps    wall
+    0.40 kg m^2   17.8 Hz     245   0.54 s
+    0.10 kg m^2   35.6 Hz     540   1.28 s
+    0.05 kg m^2   50.3 Hz     847   2.42 s
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\driveline\ex01_launch_and_driveline.png

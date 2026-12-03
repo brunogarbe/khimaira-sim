@@ -1,0 +1,27 @@
+at the operating point:
+  quantity                 ANDES         khimsim    difference
+  delta              0.784146835     0.784147159      3.24e-07
+  E'q                0.875674257     0.875674399      1.42e-07
+  E'd                0.427449804     0.427449712      9.22e-08
+  E''q / psi2d       0.858905938     0.858906075      1.37e-07
+  E''d / psi2q       0.538958448     0.538958332      1.16e-07
+  Efd                1.378723827     1.378724128      3.01e-07
+  Pe                 0.500000000     0.500000000      6.66e-16
+  Id                 0.335366380     0.335366485      1.06e-07
+  Iq                 0.371695482     0.371695401      8.02e-08
+
+free swing, delta kicked 0.05 rad:
+   andes step   max |d(delta)|   % of swing
+        2e-03        1.546e-03        1.773
+        5e-04        1.614e-03        1.851
+        1e-04        1.632e-03        1.871
+  refining the step multiplies the gap by [1.0445 1.0105]
+
+  T" scale            ANDES swing mode          khimsim swing mode       |gap|
+      1.00       (-1.016658+7.663974j)       (-1.083448+7.583255j)   1.048e-01
+      0.10       (-0.710161+7.503415j)       (-0.711523+7.496191j)   7.352e-03
+      0.01       (-0.676797+7.494457j)        (-0.676891+7.49375j)   7.136e-04
+  a tenfold smaller T'' divides the gap by [14.25 10.3 ]
+plot saved: D:\Projects\Code\khimaira-sim\examples\power\ex02_subtransient_machine_vs_andes.png
+
+-- all assertions passed --

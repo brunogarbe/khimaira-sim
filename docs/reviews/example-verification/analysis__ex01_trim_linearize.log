@@ -1,0 +1,8 @@
+unforced equilibrium: theta = -7.52e-21, omega = 2.06e-22
+trim: theta = 60.000000 deg, u* = 16.991418422 (analytic 16.991418422)
+A =
+[[ 0.    1.  ]
+ [-9.81 -0.4 ]]
+local poles: -0.2000+3.1257j, -0.2000-3.1257j  (wd = 3.1257)
+plot saved: D:\Projects\Code\khimaira-sim\examples\analysis\ex01_trim_linearize.png
+-- all assertions passed --

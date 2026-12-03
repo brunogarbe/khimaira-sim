@@ -1,0 +1,22 @@
+word time = 20 us, response = 8 us, gap = 4 us
+  cmd_to_rt5           BC2RT  8w @ 50.0 Hz ->  208.0 us
+  feedback_from_rt5    RT2BC  4w @ 25.0 Hz ->  128.0 us
+  crossfeed_5_to_9     RT2RT  4w @ 10.0 Hz ->  176.0 us
+  annunciations        BC2RT  2w @ 10.0 Hz ->   88.0 us
+
+major frame = 10 minor frames (200 ms)
+per-frame utilisation = 2.6%, 1.5%, 1.7%, 1.1%, 1.7%, 2.0%, 2.2%, 1.1%, 1.7%, 1.1%
+worst frame = 2.6% of the minor frame
+
+messages sent = 95, frames = 49, overruns = 0
+peak staleness: RT9 (10 Hz cross-feed) = 100.0 ms, RT5 (50 Hz command) = 19.8 ms
+
+loading the 50 Hz frame with 32-word BC2RT messages:
+  10 messages:  34.6% of the frame,   0 overruns,    0 dropped
+  20 messages:  69.2% of the frame,   0 overruns,    0 dropped
+  30 messages: 103.8% of the frame,   4 overruns,    4 dropped  <-- overruns
+  40 messages: 138.4% of the frame,   4 overruns,   44 dropped  <-- overruns
+  50 messages: 173.0% of the frame,   4 overruns,   84 dropped  <-- overruns
+  60 messages: 207.6% of the frame,   4 overruns,  124 dropped  <-- overruns
+plot saved: D:\Projects\Code\khimaira-sim\examples\avionics\ex02_milstd1553_schedule.png
+-- all assertions passed --

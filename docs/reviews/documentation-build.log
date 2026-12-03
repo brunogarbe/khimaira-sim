@@ -1,0 +1,376 @@
+Running Sphinx v9.1.0
+loading translations [en]... done
+making output directory... done
+myst v5.1.0: MdParserConfig(commonmark_only=False, gfm_only=False, enable_extensions={'colon_fence', 'deflist'}, disable_syntax=[], all_links_external=False, links_external_new_tab=False, url_schemes=('http', 'https', 'mailto', 'ftp'), ref_domains=None, fence_as_directive=set(), number_code_blocks=[], title_to_header=False, heading_anchors=3, heading_slug_func=None, html_meta={}, footnote_sort=True, footnote_transition=True, words_per_minute=200, substitutions={}, linkify_fuzzy_links=True, dmath_allow_labels=True, dmath_allow_space=True, dmath_allow_digits=True, dmath_double_inline=False, update_mathjax=True, mathjax_classes='tex2jax_process|mathjax_process|math|output_area', enable_checkboxes=False, strikethrough_single_tilde=False, colon_fence_exact_match=False, suppress_warnings=[], highlight_code_blocks=True)
+Running apidoc
+loading intersphinx inventory 'python' from https://docs.python.org/3/objects.inv ...
+loading intersphinx inventory 'numpy' from https://numpy.org/doc/stable/objects.inv ...
+loading intersphinx inventory 'scipy' from https://docs.scipy.org/doc/scipy/objects.inv ...
+building [mo]: all of 0 po files
+writing output... 
+building [html]: all source files
+updating environment: [new config] 47 added, 0 changed, 0 removed
+reading sources... [  2%] api/khimsim
+reading sources... [  4%] api/khimsim.aerospace
+reading sources... [  6%] api/khimsim.analysis
+reading sources... [  9%] api/khimsim.astro
+reading sources... [ 11%] api/khimsim.atmosphere
+reading sources... [ 13%] api/khimsim.auxiliar
+reading sources... [ 15%] api/khimsim.avionics
+reading sources... [ 17%] api/khimsim.comm
+reading sources... [ 19%] api/khimsim.continuous
+reading sources... [ 21%] api/khimsim.control
+reading sources... [ 23%] api/khimsim.core
+reading sources... [ 26%] api/khimsim.discontinuities
+reading sources... [ 28%] api/khimsim.discrete
+reading sources... [ 30%] api/khimsim.distributed
+reading sources... [ 32%] api/khimsim.driveline
+reading sources... [ 34%] api/khimsim.electrical
+reading sources... [ 36%] api/khimsim.f16
+reading sources... [ 38%] api/khimsim.f16_hifi
+reading sources... [ 40%] api/khimsim.fmu
+reading sources... [ 43%] api/khimsim.fusion
+reading sources... [ 45%] api/khimsim.gemini
+reading sources... [ 47%] api/khimsim.hydraulics
+reading sources... [ 49%] api/khimsim.jsbsim
+reading sources... [ 51%] api/khimsim.manipulator
+reading sources... [ 53%] api/khimsim.math
+reading sources... [ 55%] api/khimsim.mechanics
+reading sources... [ 57%] api/khimsim.power
+reading sources... [ 60%] api/khimsim.process
+reading sources... [ 62%] api/khimsim.propulsion
+reading sources... [ 64%] api/khimsim.radar
+reading sources... [ 66%] api/khimsim.robotics
+reading sources... [ 68%] api/khimsim.rotation
+reading sources... [ 70%] api/khimsim.simulator_claude
+reading sources... [ 72%] api/khimsim.sources
+reading sources... [ 74%] api/khimsim.structural
+reading sources... [ 77%] api/khimsim.symbolic
+reading sources... [ 79%] api/khimsim.table
+reading sources... [ 81%] api/khimsim.thermal
+reading sources... [ 83%] api/khimsim.thermo
+reading sources... [ 85%] api/khimsim.vehicle
+reading sources... [ 87%] index
+reading sources... [ 89%] notes/01-simulation-loop-walkthrough
+reading sources... [ 91%] notes/02-khimsim-vs-pathsim
+reading sources... [ 94%] notes/03-automatic-differentiation
+reading sources... [ 96%] notes/04-system-class-and-processing-order
+reading sources... [ 98%] notes/05-distributed-solver-options
+reading sources... [100%] notes/06-solver-interface-vs-pathsim
+
+D:\Projects\Code\khimaira-sim\src\khimsim\avionics.py:docstring of khimsim.avionics.Arinc429Transmitter:19: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.Block:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\radar.py:docstring of khimsim.radar.ChirpGenerator:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude.ClaudeSolver:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude.ClaudeSolver:9: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\thermal.py:docstring of khimsim.thermal.Convection:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\driveline.py:docstring of khimsim.driveline.Differential:5: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\robotics.py:docstring of khimsim.robotics.DifferentialDrive:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\robotics.py:docstring of khimsim.robotics.DifferentialDrive:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSimulator:9: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSimulator:12: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSimulator:14: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSimulator:24: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSystem.link:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSystem.link:7: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.EventHandler:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\fmu.py:docstring of khimsim.fmu.FMUModelExchange:20: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\fmu.py:docstring of khimsim.fmu.FMUModelExchange:24: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\fmu.py:docstring of khimsim.fmu.FMUModelExchange:35: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\fmu.py:docstring of khimsim.fmu.FMUModelExchange:36: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\hydraulics.py:docstring of khimsim.hydraulics.Fluid:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\hydraulics.py:docstring of khimsim.hydraulics.Fluid:8: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\radar.py:docstring of khimsim.radar.FreeSpaceLoss:4: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\radar.py:docstring of khimsim.radar.FreeSpaceLoss:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\hydraulics.py:docstring of khimsim.hydraulics.HydraulicMotor:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\jsbsim.py:docstring of khimsim.jsbsim.JSBSimAerodynamics:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.LookupTable1D:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.LookupTable2D:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.LookupTable2D:8: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.MapTable:20: WARNING: Bullet list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.MapTable:21: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.MapTable:23: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.MapTable:28: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:8: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\avionics.py:docstring of khimsim.avionics.MilStd1553Message.duration:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\structural.py:docstring of khimsim.structural.ModalBody:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\propulsion.py:docstring of khimsim.propulsion.Nozzle:18: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\robotics.py:docstring of khimsim.robotics.PurePursuit:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\robotics.py:docstring of khimsim.robotics.PurePursuit:4: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\comm.py:docstring of khimsim.comm.QAMDemodulator:4: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\comm.py:docstring of khimsim.comm.QAMDemodulator:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\comm.py:docstring of khimsim.comm.QAMModulator:4: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\comm.py:docstring of khimsim.comm.QAMModulator:5: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\thermal.py:docstring of khimsim.thermal.Radiation:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.ReactionWheel:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\process.py:docstring of khimsim.process.Reactor:5: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\process.py:docstring of khimsim.process.Reactor:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\process.py:docstring of khimsim.process.Reactor:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\process.py:docstring of khimsim.process.Reactor:11: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\aerospace.py:docstring of khimsim.aerospace.RigidBody6DOF:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\aerospace.py:docstring of khimsim.aerospace.RigidBody6DOF:7: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\control.py:docstring of khimsim.control.SaturationDynamic:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.Scheduler.iter_regions:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.Scheduler.iter_regions:16: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:19: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:20: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:34: WARNING: Inline emphasis start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:34: WARNING: Inline strong start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:34: WARNING: Inline emphasis start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude.SimulatorClaude:7: WARNING: Title underline too short.
+
+Parameters mirror Simulator:
+---------- [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SolverResult:16: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.SpacecraftAttitude:5: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.SpacecraftAttitude:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\aerospace.py:docstring of khimsim.aerospace.StandardAtmosphere:5: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\power.py:docstring of khimsim.power.SynchronousMachine:63: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.System.connect:4: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\driveline.py:docstring of khimsim.driveline.TorqueConverter:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\driveline.py:docstring of khimsim.driveline.TorqueConverter:11: WARNING: Inline interpreted text or phrase reference start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.TwoBody:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.TwoBody:8: WARNING: Inline substitution_reference start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.sensitivity:3: WARNING: Inline strong start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.sensitivity:8: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.sensitivity:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.sensitivity:12: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.trim:7: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.trim:11: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim._logging.set_log_level:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.AtmosphericDrag:6: ERROR: Undefined substitution referenced: "v_rel". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:8: ERROR: Undefined substitution referenced: "G". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.ScaledAlgebraicSolver.scale:4: ERROR: Undefined substitution referenced: "y". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.Simulator.EVENT_TOL:1: ERROR: Undefined substitution referenced: "g". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.StepInfo:3: ERROR: Undefined substitution referenced: "y - y_final". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.damp:3: ERROR: Undefined substitution referenced: "lambda". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.damp:3: ERROR: Undefined substitution referenced: "lambda". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.damp:3: ERROR: Undefined substitution referenced: "Re". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.linearize:6: ERROR: Undefined substitution referenced: "value". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.power.power_flow:7: ERROR: Undefined substitution referenced: "V". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.power.power_flow:7: ERROR: Undefined substitution referenced: "V". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.sensitivity:12: ERROR: Undefined substitution referenced: "p". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\__init__.py:docstring of khimsim.analysis.trim:7: ERROR: Undefined substitution referenced: "residual". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\aerospace.py:docstring of khimsim.aerospace.RigidBody6DOF:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\aerospace.py:docstring of khimsim.aerospace.RigidBody6DOF:7: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\aerospace.py:docstring of khimsim.aerospace.StandardAtmosphere:5: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:8: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.sensitivity:3: WARNING: Inline strong start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.sensitivity:8: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.sensitivity:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.sensitivity:12: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.trim:7: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.trim:11: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.Margins:8: ERROR: Undefined substitution referenced: "G". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.StepInfo:3: ERROR: Undefined substitution referenced: "y - y_final". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.damp:3: ERROR: Undefined substitution referenced: "lambda". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.damp:3: ERROR: Undefined substitution referenced: "lambda". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.damp:3: ERROR: Undefined substitution referenced: "Re". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.linearize:6: ERROR: Undefined substitution referenced: "value". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.sensitivity:12: ERROR: Undefined substitution referenced: "p". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\analysis.py:docstring of khimsim.analysis.trim:7: ERROR: Undefined substitution referenced: "residual". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.ReactionWheel:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.SpacecraftAttitude:5: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.SpacecraftAttitude:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.TwoBody:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.TwoBody:8: WARNING: Inline substitution_reference start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\astro.py:docstring of khimsim.astro.AtmosphericDrag:6: ERROR: Undefined substitution referenced: "v_rel". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\avionics.py:docstring of khimsim.avionics.Arinc429Transmitter:19: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\avionics.py:docstring of khimsim.avionics.MilStd1553Message.duration:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\comm.py:docstring of khimsim.comm.QAMDemodulator:4: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\comm.py:docstring of khimsim.comm.QAMDemodulator:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\comm.py:docstring of khimsim.comm.QAMModulator:4: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\comm.py:docstring of khimsim.comm.QAMModulator:5: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\control.py:docstring of khimsim.control.SaturationDynamic:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core:21: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core:23: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.Block:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.EventHandler:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.Scheduler.iter_regions:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.Scheduler.iter_regions:16: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:19: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:20: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:34: WARNING: Inline emphasis start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:34: WARNING: Inline strong start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SimulationResult:34: WARNING: Inline emphasis start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.SolverResult:16: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.System.connect:4: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.ScaledAlgebraicSolver.scale:4: ERROR: Undefined substitution referenced: "y". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\core.py:docstring of khimsim.core.Simulator.EVENT_TOL:1: ERROR: Undefined substitution referenced: "g". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSystem.link:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSystem.link:7: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSimulator:9: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSimulator:12: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSimulator:14: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\distributed.py:docstring of khimsim.distributed.DistributedSimulator:24: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\driveline.py:docstring of khimsim.driveline.Differential:5: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\driveline.py:docstring of khimsim.driveline.TorqueConverter:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\driveline.py:docstring of khimsim.driveline.TorqueConverter:11: WARNING: Inline interpreted text or phrase reference start-string without end-string. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\f16_hifi.py:docstring of khimsim.f16_hifi:13: ERROR: Undefined substitution referenced: "beta". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\f16_hifi.py:docstring of khimsim.f16_hifi:13: ERROR: Undefined substitution referenced: "beta". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\fmu.py:docstring of khimsim.fmu.FMUModelExchange:20: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\fmu.py:docstring of khimsim.fmu.FMUModelExchange:24: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\fmu.py:docstring of khimsim.fmu.FMUModelExchange:35: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\fmu.py:docstring of khimsim.fmu.FMUModelExchange:36: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\hydraulics.py:docstring of khimsim.hydraulics.Fluid:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\hydraulics.py:docstring of khimsim.hydraulics.Fluid:8: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\hydraulics.py:docstring of khimsim.hydraulics.HydraulicMotor:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\jsbsim.py:docstring of khimsim.jsbsim.JSBSimAerodynamics:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\mechanics.py:docstring of khimsim.mechanics:24: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\power.py:docstring of khimsim.power.SynchronousMachine:63: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\power.py:docstring of khimsim.power.power_flow:7: ERROR: Undefined substitution referenced: "V". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\power.py:docstring of khimsim.power.power_flow:7: ERROR: Undefined substitution referenced: "V". [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\process.py:docstring of khimsim.process.Reactor:5: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\process.py:docstring of khimsim.process.Reactor:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\process.py:docstring of khimsim.process.Reactor:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\process.py:docstring of khimsim.process.Reactor:11: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\propulsion.py:docstring of khimsim.propulsion.Nozzle:18: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\radar.py:docstring of khimsim.radar.ChirpGenerator:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\radar.py:docstring of khimsim.radar.FreeSpaceLoss:4: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\radar.py:docstring of khimsim.radar.FreeSpaceLoss:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\robotics.py:docstring of khimsim.robotics.DifferentialDrive:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\robotics.py:docstring of khimsim.robotics.DifferentialDrive:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\robotics.py:docstring of khimsim.robotics.PurePursuit:3: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\robotics.py:docstring of khimsim.robotics.PurePursuit:4: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude:9: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude:11: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude:18: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude.ClaudeSolver:6: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude.ClaudeSolver:9: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\simulator_claude.py:docstring of khimsim.simulator_claude.SimulatorClaude:7: WARNING: Title underline too short.
+
+Parameters mirror Simulator:
+---------- [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\structural.py:docstring of khimsim.structural.ModalBody:6: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.LookupTable1D:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.LookupTable2D:7: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.LookupTable2D:8: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.MapTable:20: WARNING: Bullet list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.MapTable:21: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.MapTable:23: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\table.py:docstring of khimsim.table.MapTable:28: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\thermal.py:docstring of khimsim.thermal.Convection:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\thermal.py:docstring of khimsim.thermal.Radiation:5: WARNING: Definition list ends without a blank line; unexpected unindent. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\vehicle.py:docstring of khimsim.vehicle:8: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\vehicle.py:docstring of khimsim.vehicle:10: ERROR: Unexpected indentation. [docutils]
+D:\Projects\Code\khimaira-sim\src\khimsim\vehicle.py:docstring of khimsim.vehicle:11: WARNING: Block quote ends without a blank line; unexpected unindent. [docutils]
+looking for now-outdated files... none found
+pickling environment... done
+checking consistency... done
+preparing documents... done
+copying assets... 
+copying static files... 
+Writing evaluated template result to D:\Projects\Code\khimaira-sim\docs\_build\review-html\_static\basic.css
+Writing evaluated template result to D:\Projects\Code\khimaira-sim\docs\_build\review-html\_static\documentation_options.js
+Writing evaluated template result to D:\Projects\Code\khimaira-sim\docs\_build\review-html\_static\language_data.js
+Writing evaluated template result to D:\Projects\Code\khimaira-sim\docs\_build\review-html\_static\alabaster.css
+copying static files: done
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [  2%] api/khimsim
+writing output... [  4%] api/khimsim.aerospace
+writing output... [  6%] api/khimsim.analysis
+writing output... [  9%] api/khimsim.astro
+writing output... [ 11%] api/khimsim.atmosphere
+writing output... [ 13%] api/khimsim.auxiliar
+writing output... [ 15%] api/khimsim.avionics
+writing output... [ 17%] api/khimsim.comm
+writing output... [ 19%] api/khimsim.continuous
+writing output... [ 21%] api/khimsim.control
+writing output... [ 23%] api/khimsim.core
+writing output... [ 26%] api/khimsim.discontinuities
+writing output... [ 28%] api/khimsim.discrete
+writing output... [ 30%] api/khimsim.distributed
+writing output... [ 32%] api/khimsim.driveline
+writing output... [ 34%] api/khimsim.electrical
+writing output... [ 36%] api/khimsim.f16
+writing output... [ 38%] api/khimsim.f16_hifi
+writing output... [ 40%] api/khimsim.fmu
+writing output... [ 43%] api/khimsim.fusion
+writing output... [ 45%] api/khimsim.gemini
+writing output... [ 47%] api/khimsim.hydraulics
+writing output... [ 49%] api/khimsim.jsbsim
+writing output... [ 51%] api/khimsim.manipulator
+writing output... [ 53%] api/khimsim.math
+writing output... [ 55%] api/khimsim.mechanics
+writing output... [ 57%] api/khimsim.power
+writing output... [ 60%] api/khimsim.process
+writing output... [ 62%] api/khimsim.propulsion
+writing output... [ 64%] api/khimsim.radar
+writing output... [ 66%] api/khimsim.robotics
+writing output... [ 68%] api/khimsim.rotation
+writing output... [ 70%] api/khimsim.simulator_claude
+writing output... [ 72%] api/khimsim.sources
+writing output... [ 74%] api/khimsim.structural
+writing output... [ 77%] api/khimsim.symbolic
+writing output... [ 79%] api/khimsim.table
+writing output... [ 81%] api/khimsim.thermal
+writing output... [ 83%] api/khimsim.thermo
+writing output... [ 85%] api/khimsim.vehicle
+writing output... [ 87%] index
+writing output... [ 89%] notes/01-simulation-loop-walkthrough
+writing output... [ 91%] notes/02-khimsim-vs-pathsim
+writing output... [ 94%] notes/03-automatic-differentiation
+writing output... [ 96%] notes/04-system-class-and-processing-order
+writing output... [ 98%] notes/05-distributed-solver-options
+writing output... [100%] notes/06-solver-interface-vs-pathsim
+
+D:\Projects\Code\khimaira-sim\docs\api\khimsim.rst:51: WARNING: more than one target found for cross-reference 't': khimsim.SolverResult.t, khimsim.core.SolverResult.t [ref.python]
+D:\Projects\Code\khimaira-sim\docs\api\khimsim.rst:51: WARNING: more than one target found for cross-reference 'width': khimsim.Sawtooth.width, khimsim.Triangular.width, khimsim.sources.Triangular.width, khimsim.sources.Sawtooth.width [ref.python]
+D:\Projects\Code\khimaira-sim\docs\api\khimsim.mechanics.rst:2: WARNING: more than one target found for cross-reference 't': khimsim.SolverResult.t, khimsim.core.SolverResult.t [ref.python]
+D:\Projects\Code\khimaira-sim\src\khimsim\sources.py:docstring of khimsim.sources.Step:41: WARNING: more than one target found for cross-reference 'ListClock': khimsim.ListClock, khimsim.core.ListClock [ref.python]
+D:\Projects\Code\khimaira-sim\docs\api\khimsim.vehicle.rst:2: WARNING: more than one target found for cross-reference 'width': khimsim.Sawtooth.width, khimsim.Triangular.width, khimsim.sources.Triangular.width, khimsim.sources.Sawtooth.width [ref.python]
+generating indices... genindex py-modindex done
+highlighting module code... [  2%] khimsim
+highlighting module code... [  5%] khimsim._logging
+highlighting module code... [  7%] khimsim.aerospace
+highlighting module code... [ 10%] khimsim.analysis
+highlighting module code... [ 12%] khimsim.astro
+highlighting module code... [ 15%] khimsim.atmosphere
+highlighting module code... [ 17%] khimsim.auxiliar
+highlighting module code... [ 20%] khimsim.avionics
+highlighting module code... [ 22%] khimsim.comm
+highlighting module code... [ 24%] khimsim.continuous
+highlighting module code... [ 27%] khimsim.control
+highlighting module code... [ 29%] khimsim.core
+highlighting module code... [ 32%] khimsim.discontinuities
+highlighting module code... [ 34%] khimsim.discrete
+highlighting module code... [ 37%] khimsim.distributed
+highlighting module code... [ 39%] khimsim.driveline
+highlighting module code... [ 41%] khimsim.electrical
+highlighting module code... [ 44%] khimsim.f16
+highlighting module code... [ 46%] khimsim.f16_hifi
+highlighting module code... [ 49%] khimsim.fmu
+highlighting module code... [ 51%] khimsim.fusion
+highlighting module code... [ 54%] khimsim.gemini
+highlighting module code... [ 56%] khimsim.hydraulics
+highlighting module code... [ 59%] khimsim.jsbsim
+highlighting module code... [ 61%] khimsim.manipulator
+highlighting module code... [ 63%] khimsim.math
+highlighting module code... [ 66%] khimsim.mechanics
+highlighting module code... [ 68%] khimsim.power
+highlighting module code... [ 71%] khimsim.process
+highlighting module code... [ 73%] khimsim.propulsion
+highlighting module code... [ 76%] khimsim.radar
+highlighting module code... [ 78%] khimsim.robotics
+highlighting module code... [ 80%] khimsim.rotation
+highlighting module code... [ 83%] khimsim.simulator_claude
+highlighting module code... [ 85%] khimsim.sources
+highlighting module code... [ 88%] khimsim.structural
+highlighting module code... [ 90%] khimsim.symbolic
+highlighting module code... [ 93%] khimsim.table
+highlighting module code... [ 95%] khimsim.thermal
+highlighting module code... [ 98%] khimsim.thermo
+highlighting module code... [100%] khimsim.vehicle
+
+writing additional pages... search done
+dumping search index in English (code: en)... done
+dumping object inventory... done
+build finished with problems, 201 warnings (with warnings treated as errors).

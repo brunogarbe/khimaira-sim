@@ -1,0 +1,23 @@
+blocks: 16, connections: 44, algebraic loops: 0
+
+axle capability against lateral transfer, as % of an even split
+  p = 1.0   100.00%  100.00%  100.00%  100.00%
+  p = 0.85  100.00%   99.55%   98.12%   95.29%
+  p = 0.7   100.00%   99.26%   96.86%   91.94%
+
+corner loads at peak grip (ay = 8.20 m/s^2)
+  Fz_fl:   1821.7 N
+  Fz_fr:   6188.4 N
+  Fz_rl:   1166.6 N
+  Fz_rr:   5533.3 N
+  sum       14710.0 N   (m g = 14710.0)
+
+roll couple sweep near the limit (steer = 0.04 rad, 20 m/s)
+  p = 0.75  (load-sensitive  ) yaw rate 0.2970 0.2819 0.2734 0.2670 0.2617   spread 12.79%   ay ~ 5.51
+  p = 1.0   (transfer-neutral) yaw rate 0.2921 0.2905 0.2890 0.2876 0.2862   spread  2.04%   ay ~ 5.77
+
+split-mu braking from 25 m/s (left mu = 0.3, right mu = 0.9)
+  after 0.8 s: split-mu yaw -15.53 deg, uniform -8.53e-18 deg
+plot saved: D:\Projects\Code\khimaira-sim\examples\vehicle\ex02_load_transfer.png
+
+-- all assertions passed --

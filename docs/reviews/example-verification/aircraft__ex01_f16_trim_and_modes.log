@@ -1,0 +1,17 @@
+trim @ 500 ft/s, 10000 ft:  alpha=2.77 deg, elevator=-1.19 deg, throttle=9.9%
+trim residual |[vt,alpha,Q]dot| = 6.11e-15
+over 60 s: altitude drift 0.00 ft, speed drift 0.000 ft/s
+
+flight modes:
+  -0.245 +2.428j   wn= 2.44 rad/s  zeta=0.101
+  -0.924 +2.002j   wn= 2.20 rad/s  zeta=0.419
+  -0.004 +0.087j   wn= 0.09 rad/s  zeta=0.050
+  -2.2265            (real)
+  -1.0000            (real)
+  -0.0277            (real)
+  -0.0009            (real)
+  +0.0000            (real)
+  +0.0000            (real)
+  +0.0000            (real)
+plot saved: D:\Projects\Code\khimaira-sim\examples\aircraft\ex01_f16_trim_and_modes.png
+-- all assertions passed --

@@ -1,0 +1,12 @@
+words sent = 300 (expected 300)
+line utilisation = 1.60% measured, 1.80% scheduled (gap included)
+settled error off the wire = 8.68e-06 (0.6 BNR quanta of 1.53e-05)
+overshoot,  ideal =   0.00%
+overshoot,  50 Hz =   0.00%
+overshoot,   5 Hz =   0.00%
+overshoot,   2 Hz =  96.83%
+50 Hz bus vs ideal: max difference = 1.268e-02
+2 Hz loop rings with period 1.000 s (2 sample periods = 1.0 s)
+20 labels at 100 Hz on a low-speed line would need 576% of the wire
+plot saved: D:\Projects\Code\khimaira-sim\examples\avionics\ex01_arinc429_bus.png
+-- all assertions passed --

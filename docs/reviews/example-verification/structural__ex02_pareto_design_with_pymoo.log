@@ -1,0 +1,15 @@
+NSGA-II: 48 designs, 80 generations (3840 deflection evaluations)
+front has 48 non-dominated designs
+
+peak stress across the front 199.94 MPa of 200 allowed
+corner at 0.9420 kg: 7 designs below it on branch A, 41 above on branch B
+
+distance from the closed-form front: mean 0.425%, worst 3.79%
+using only branch B, as the obvious analysis does: worst 20.0%
+
+lightest design 2.002 x 54.752 mm, 0.8605 kg, stress 199.94 MPa
+  the stress limit puts it at h = 54.772 mm
+heaviest 40.00 x 60.00 mm, 18.840 kg, 0.4627 mm tip
+plot saved: D:\Projects\Code\khimaira-sim\examples\structural\ex02_pareto_design_with_pymoo.png
+
+-- all assertions passed --

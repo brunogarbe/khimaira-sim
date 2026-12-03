@@ -1,0 +1,4 @@
+max V along trajectory = 575.2  (analytic bound V* = 1251.5)
+separation grew from 1e-08 to 17.939
+plot saved: D:\Projects\Code\khimaira-sim\examples\continuous\ex05_lorenz_attractor.png
+-- all assertions passed --

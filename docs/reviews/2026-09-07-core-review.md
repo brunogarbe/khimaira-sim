@@ -1,0 +1,71 @@
+The simulation core would benefit most from a compiled execution plan and better use of its existing fusion support. Keep NumPy and SciPy as the defaults. Optimize connection indexing before replacing NetworkX; consider a numerical JIT only after the current Python dispatch costs have been reduced.
+
+This review covers the working tree on 2026-09-07, based on commit 37fcd9f plus the existing uncommitted changes. The focus was core.py, fusion.py, solver alternatives, dependency declarations, and engine tests. Production source and dependencies were not changed. New files in this directory contain the review and reproducible experiments.
+
+Validation: **547 tests passed in 38.07 seconds**, using:
+```powershell
+.\.venv\Scripts\python.exe -m pytest test/core test/blocks test/simulator -q --durations=12
+```
+The domain and FMU suites were outside this focused test run. Passing tests do not cover the five defects below: each was independently reproduced by [core_review_bench.py](D:/Projects/Code/khimaira-sim/docs/reviews/core_review_bench.py). Raw measurements are in [the initial results](D:/Projects/Code/khimaira-sim/docs/reviews/core_review_bench_results.txt) and [the additional results](D:/Projects/Code/khimaira-sim/docs/reviews/core_review_additional_results.txt).
+
+Five correctness issues deserve fixes before performance refactoring:
+
+1. **[P1] Clocked updates receive global state instead of block-local state.** In [core.py:2565](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:2565), update_blocks passes x directly to each registered block. With two one-state blocks initialized to 11 and 22, the second block's update(x) receives [11, 22], where its contract requires [22]. A custom hybrid controller reading x[0] therefore samples another block's state. Gather x[data.state_index] for registered stateful blocks and define the no-state value consistently with output/derivative callbacks.
+
+2. **[P1] The simultaneous-event sweep ignores crossing direction.** At [core.py:4055](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:4055), every guard near zero is dispatched, without checking its direction. The probe integrates dx/dt = 1 and registers rising-only and falling-only guards at x = 0.5. Both handlers run at t = 0.5; only the rising handler should run. Determine eligible guards from the pre-event crossing, then apply a defined reset order. Current code also reevaluates later guards after earlier handlers change the state while retaining the original input snapshot; define simultaneous-event semantics explicitly before adding output caching.
+
+3. **[P2] Solver failures skip finish().** Both [core.py:3921](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:3921) and [core.py:4085](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:4085) call finish after an exception handler that catches only StopSimulation. A deliberately failed SolverResult leaves an initialized block unfinished. This affects resources and rerun state; FMU finish hooks terminate instances and reset readiness. Put cleanup in a finally path and handle partially completed initialization without replacing the original error.
+
+4. **[P2] Automatic solver selection evaluates blocks before initialization.** [core.py:3791](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:3791) invokes prepare before either simulation path initializes the system. A one-state probe records two derivative calls before initialize. Blocks that establish coefficients or resources during initialize can be probed incorrectly; exceptions merely cause a BDF fallback. Arrange one initialization before evaluation, mass validation, and solver preparation, accounting for existing initial() hooks such as FMUs. Also prefer an available fused Jacobian over n+1 ordinary RHS calls during the stiffness probe.
+
+5. **[P2] The optional FsolveAlgebraicSolver accepts non-finite residuals.** At [core.py:1552](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:1552), NaN > ftol is false. A residual that always returns NaN yields [0.0] instead of AlgebraicLoopError. Check finiteness of the candidate and residual and validate the residual even when fsolve reports success. This finding concerns the optional FsolveAlgebraicSolver; the current default ScaledAlgebraicSolver already rejects non-finite residuals.
+
+Measured optimization opportunities:
+
+| Change tested in an isolated prototype | Current | Prototype | Observed improvement |
+| --- | ---: | ---: | ---: |
+| Index connections once during compilation, 3,001-block gain chain | 507 ms | 34.4 ms | 14.8x faster compilation |
+| Record through fused.output in an already fused 40-lag model | 51.2 ms/run | 19.9 ms/run | 2.58x faster complete run |
+| Skip output evaluation for 40 state-only event conditions | 16.1 ms/batch | 0.0711 ms/batch | 226.6x faster callback batch |
+| Construct direct keyword adapters once, 40-lag model | 855 microseconds/RHS | 548 microseconds/RHS | 1.56x faster RHS evaluation |
+
+These are local warm timings on Windows, CPython 3.13.13, NumPy 2.5.1, SciPy 1.18.0, NetworkX 3.6.1, and SymPy 1.14.0. Each timing is the median of three batches following a warmup. They demonstrate opportunities, not general speed guarantees. The event measurement is a callback batch, not a whole simulation. Measurements varied with machine load; the initial 3,001-block baseline was 383 ms, whereas the subsequent paired comparison was 507 ms. No aircraft, turbomachinery, or representative user workload was benchmarked.
+
+The runtime model is a sine source followed by 40 first-order transfer functions. Full runs use RK45, rtol=1e-8, atol=1e-10, t=[0,2], dt_max=0.02, and record the final lag. The fused-recording comparison checks identical time grids and numerical agreement. Random-state fusion verification checks every output and derivative, with zero maximum discrepancy in the sampled cases. The adapter comparison checks unchanged derivatives; the connection prototype checks matching input maps and chain outputs. These prototypes are deliberately narrow and have not passed the whole suite as proposed production changes.
+
+**Connection indexing is the first compilation change.** [core.py:2065](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:2065) scans all connections for every block: O(BE). Build each block's input map in one pass over E connections, preserving the current ordering semantics. The 3,001-block profile spends about 81% of total profiled time in compile's own body; NetworkX condensation itself accounts for about 29 ms of 388 ms. Replacing the graph library leaves the dominant nested scan in place.
+
+**Complete the fusion path.** [core.py:3971](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:3971) records through ordinary sys.output even when integration uses fused.derivative. The existing fusion already reduced this model's run from 499 ms to 51 ms; fused recording reduced it further to 20 ms. Constructing the fused model cost 586 ms, so include that cost for one-off simulations. Use the fused output only while the model and overrides remain compatible with the compiled expressions. Test source discontinuities, selected channels, algebraic loops, and the zero-state path before generalizing it.
+
+**Specialize event adapters by declared arguments.** [core.py:2567](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:2567) runs _compute_outputs for every event, even if a guard accepts only t or x. Its adapters already expose param_names, so these guards can avoid output evaluation altogether. For input-dependent events, consider evaluating only the upstream dependency set. Shared event caching requires explicit invalidation after clock updates, reset handlers, overrides, and mode changes; caching solely by time is incorrect.
+
+**Reduce allocations and dispatch in the ordinary engine.** At [core.py:272](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:272), each adapted call constructs two dictionaries. The experiment builds a direct keyword-forwarding call once. Preserve validation and keyword-only support. At [core.py:2245](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:2245), compile input gather maps and stateful-block lists once, and skip unused argument gathering. Cache each algebraic group's flattened output indices rather than rebuilding them on every solve. Retain the complete output pass before derivatives and the shared pre-update output snapshot.
+
+State and output index lists currently cause advanced indexing. Internal contiguous slices can reduce copying, while leaving the public index-list API intact. Slices return views and advanced indexing returns copies, so this requires a clear mutation contract; do not hand out a reused derivative/output buffer that a solver or recorder still owns. [NumPy indexing documentation](https://numpy.org/doc/stable/user/basics.indexing.html).
+
+**Make sparsity sparse throughout.** [core.py:2457](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:2457) allocates dense boolean arrays for both state-state sparsity and output-state dependencies. A 2,000-state independent model with only 2,000 Jacobian nonzeros uses a 4,000,000-byte returned pattern and about 8,008,851 bytes of traced peak construction memory. These are bytes, not packed bits. The two principal arrays alone require about 200 MB at 10,000 states/outputs and 20 GB at 100,000. Use sparse row sets or packed dependency representations and emit CSR/CSC directly, with sparse block-pattern hooks as well.
+
+Fusion has a related scaling limit: [fusion.py:119](D:/Projects/Code/khimaira-sim/src/khimsim/fusion.py:119) constructs a dense symbolic Jacobian, and [core.py:3386](D:/Projects/Code/khimaira-sim/src/khimsim/core.py:3386) selects its dense numeric callback instead of the sparse finite-difference path. Generate only structural nonzeros for large sparse fused models. SciPy already accepts sparse Jacobian callbacks for BDF and Radau. [SciPy solver interface](https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html).
+
+Dependency decisions, covering both specialized external packages and custom replacements:
+
+| Existing component | Candidate | Recommendation |
+| --- | --- | --- |
+| NumPy arrays and linear algebra | Custom arrays or scalar engine | Keep NumPy. Specialize the surrounding execution plan and tiny-block dispatch; a second array system adds compatibility and numerical maintenance work. |
+| SciPy integration and nonlinear solving | Existing ClaudeSolver / custom numerical routines | Keep SciPy as default. On a 10-lag smooth model, matched RK45 settings gave 143 ms for SciPy and 122 ms for ClaudeSolver, with final outputs agreeing within 3.33e-16. A 1.17x win on one explicit problem does not justify replacing stiff solvers or the broader SciPy functionality. |
+| NetworkX graph compilation | rustworkx | Reconsider after fixing O(BE) compilation. Its integer node handles require block/port mappings and changes to graph inspection. It has relevant SCC/ordering APIs, but no rustworkx migration was installed or benchmarked here. [Migration guide](https://www.rustworkx.org/networkx.html). |
+| NetworkX dependency removal | scipy.sparse.csgraph plus a small condensation/topological-order layer | A plausible option if dependency reduction is itself a goal: SciPy is already required and supplies directed strong components. Preserve deterministic ordering, self-loops, port-level cycle breaking, and System.info graph output. Do not implement SCC from scratch without a measured reason. [SciPy connected components](https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csgraph.connected_components.html). |
+| SymPy fusion | Handwritten expression compiler | Keep optional SymPy. It already provides useful speedups, algebraic substitution, and differentiation. Improve generated evaluation and sparse Jacobians before maintaining a symbolic engine. [SymPy lambdify](https://docs.sympy.org/latest/modules/utilities/lambdify.html). |
+| Python numerical kernels | Optional Numba accelerator | Worth a separate experiment for fused or otherwise array-only kernels, not arbitrary mutable Block objects. Numba 0.67's published compatibility covers this Python 3.13 / NumPy 2.5 environment; older listed releases cap NumPy below 2.5. Compatibility was checked in documentation, not by installation. [Compatibility table](https://numba.readthedocs.io/en/stable/user/installing.html), [compilation guide](https://numba.readthedocs.io/en/stable/user/5minguide.html). |
+| ODE-only backend | SUNDIALS IDA | Consider only for a concrete requirement for implicit differential-algebraic equations, which IDA supports. It needs a residual/consistent-initialization interface beyond the current explicit RHS contract; it is a feature project, not a demonstrated speed replacement. [IDA introduction](https://sundials.readthedocs.io/en/latest/ida/Introduction_link.html). |
+
+Two further measurements should precede larger architecture changes: record solver nfev/njev/nlu, output-pass counts, algebraic iterations, and restart counts in the result metadata; then benchmark real mixed-clock and stiff workloads. The current ScipySolver discards these SciPy counters. Repeated solve_ivp calls at clock boundaries reinitialize the integrator, but retaining history across discontinuous dynamics needs numerical care. Likewise, selecting BDF automatically above 200 states is a heuristic worth testing on large smooth and oscillatory models. Neither observation alone establishes a replacement backend's value.
+
+Suggested implementation order: fix the five reproduced defects; index connections once; specialize adapters and state-only events; complete fused recording; preserve sparse Jacobians throughout; then benchmark optional accelerators or graph replacements against representative workloads.
+
+Rerun all review probes with:
+```powershell
+.\.venv\Scripts\python.exe -u docs/reviews/core_review_bench.py
+```
+The script monkeypatches only newly constructed in-memory instances. It contains experiments and observations, not production fixes. Source fingerprints at review time: core.py SHA256 52706BBF15C1062CE64C51AC275F63A7E3AF26BF31F7DEA67A2D5B04878F2015; fusion.py SHA256 47E756748E76EE9E090B91FE10C8A591A1C700EE461CCBCCC4AC6ACCE1504F9E.
+

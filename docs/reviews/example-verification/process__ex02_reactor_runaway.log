@@ -1,0 +1,27 @@
+1. the number that decides whether any of this matters
+   heat of reaction   5.0e+07 J/kmol (= 50 kJ/mol, how a table reports it)
+   adiabatic rise     dH Caf / (rho cp) = 209.2 K
+
+2. where heat generated meets heat removed
+   T =  320.3 K   conversion   2.0%
+   T =  358.3 K   conversion  35.3%
+   T =  430.1 K   conversion  98.3%
+
+3. integrated from each, and from just either side of the middle
+   cold  start 300 K      ->  320.3 K   (conversion 0.020)
+   hot   start 500 K      ->  430.1 K   (conversion 0.983)
+   on the middle -0.5 K   ->  320.3 K   (conversion 0.020)
+   on the middle +0.5 K   ->  430.1 K   (conversion 0.983)
+
+4. the ignition threshold, with a full-strength charge
+   quenches below 351.458 K, runs away above 351.458 K
+   the two outcomes are 110 K apart; the boundary between them is 0.0006 K wide
+
+5. warming the jacket removes the choice
+   jacket   280 K -> 3 steady state(s): 320, 358, 430 K
+   jacket   290 K -> 3 steady state(s): 327, 353, 435 K
+   jacket   300 K -> 3 steady state(s): 337, 345, 440 K
+   jacket   310 K -> 1 steady state(s): 445 K
+   jacket   320 K -> 1 steady state(s): 450 K
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\process\ex02_reactor_runaway.png

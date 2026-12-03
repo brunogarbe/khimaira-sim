@@ -1,0 +1,36 @@
+{"case": "update_local_state", "expected": [22.0], "actual": [11.0, 22.0]}
+{"case": "event_direction", "expected_downward_handlers": 0, "actual_downward_handlers": 1, "events": [[0.4999999999999999, "DirectedEvents_5760", "up_handler"], [0.4999999999999999, "DirectedEvents_5760", "down_handler"]]}
+{"case": "cleanup_after_solver_failure", "initialized": true, "finish_called": false}
+{"case": "auto_probe_before_initialize", "derivative_calls_before_initialize": 2}
+{"case": "fsolve_nonfinite_residual", "rejected": false, "returned": [0.0]}
+{"case": "compile_gain_chain", "blocks": 251, "connections": 250, "seconds": 0.004267300002538832}
+{"case": "compile_indexed_connections_prototype", "blocks": 251, "baseline_s": 0.004267300002538832, "prototype_s": 0.0024982000031741336, "speedup": 1.708149866750835}
+{"case": "compile_gain_chain", "blocks": 1001, "connections": 1000, "seconds": 0.050870999999460764}
+{"case": "compile_indexed_connections_prototype", "blocks": 1001, "baseline_s": 0.050870999999460764, "prototype_s": 0.013594200001534773, "speedup": 3.742110605531585}
+{"case": "compile_gain_chain", "blocks": 3001, "connections": 3000, "seconds": 0.5074875999998767}
+COMPILE PROFILE (3001 blocks)
+         168136 function calls (168131 primitive calls) in 0.388 seconds
+
+   Ordered by: internal time
+   List reduced from 74 to 12 due to restriction <12>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.314    0.314    0.388    0.388 core.py:2033(compile)
+        2    0.010    0.005    0.011    0.005 digraph.py:500(add_nodes_from)
+     3002    0.006    0.000    0.008    0.000 strongly_connected.py:15(strongly_connected_components)
+     3001    0.006    0.000    0.009    0.000 core.py:1802(add)
+        1    0.005    0.005    0.009    0.009 digraph.py:748(add_edges_from)
+    18005    0.005    0.000    0.006    0.000 {method 'update' of 'dict' objects}
+     3002    0.004    0.000    0.009    0.000 dag.py:165(topological_generations)
+     3000    0.004    0.000    0.006    0.000 digraph.py:677(add_edge)
+    15003    0.002    0.000    0.002    0.000 {method 'append' of 'list' objects}
+    12004    0.002    0.000    0.004    0.000 {built-in method builtins.isinstance}
+        1    0.002    0.002    0.029    0.029 strongly_connected.py:277(condensation)
+    12006    0.002    0.000    0.002    0.000 {built-in method builtins.iter}
+
+
+{"case": "compile_indexed_connections_prototype", "blocks": 3001, "baseline_s": 0.5074875999998767, "prototype_s": 0.03436560000045574, "speedup": 14.767313825253934}
+{"case": "sparsity_construction", "states": 2000, "nonzeros": 2000, "returned_bytes": 4000000, "peak_traced_bytes": 8008851}
+{"case": "solver_backend", "backend": "scipy_RK45", "seconds": 0.14321560000098543, "samples": 104}
+{"case": "solver_backend", "backend": "custom_Claude_RK45", "seconds": 0.12247439999919152, "samples": 104}
+{"case": "solver_backend_agreement", "max_final_output_error": 3.3306690738754696e-16}

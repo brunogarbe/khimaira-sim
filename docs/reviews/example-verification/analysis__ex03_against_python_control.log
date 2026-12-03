@@ -1,0 +1,26 @@
+python-control 0.10.2, slycot available: True
+
+interconnection, max |G_khimsim(jw) - G_control(jw)| over 200 points:
+  series     4.441e-16
+  parallel   4.441e-16
+  feedback   1.676e-14
+  negate     2.220e-16
+  loop_gain  1.241e-16
+
+margins of 1/(s(s+1)(s+2)):
+  gain margin  6.000000000 vs 6.000000000 (exactly 6 by hand)
+  phase margin 53.410786 vs 53.410786 deg
+  crossings    1.414213562, 0.445747960 vs 1.414213562, 0.445747960
+
+Gramians and Hankel values (SLICOT is the reference):
+  controllability 2.497e-17
+  observability   2.984e-13
+  hankel values   6.638e-15
+  balred (4 -> 2) 3.615e-15
+
+  truncation error 0.083309 <= bound 0.085903 (97.0% of it)
+
+lqr gain max |dK| = 3.308e-14
+plot saved: D:\Projects\Code\khimaira-sim\examples\analysis\ex03_against_python_control.png
+
+-- all assertions passed --

@@ -1,0 +1,23 @@
+Cantera 3.2.0, n-dodecane LHV 44.4694 MJ/kg (khimsim's kerosene default is 43.031)
+air in at 800 K and 20 bar; the Walsh & Fletcher correlation is fitted to 2200 K
+
+    FAR   khimsim    frozen   equilib  properties  dissociation
+  0.005    990.78    987.59    987.59        3.19          0.00
+  0.010   1170.74   1164.63   1164.63        6.11          0.00
+  0.015   1341.77   1333.02   1333.01        8.75          0.02
+  0.020   1505.12   1493.74   1493.64       11.38          0.09
+  0.025   1661.69   1647.57   1647.22       14.13          0.35
+  0.030   1812.15   1795.17   1794.16       16.98          1.01
+  0.040   2096.84   2073.81   2068.34       23.04          5.47
+  0.050   2365.36   2333.11   2311.89       32.26         21.22
+  0.060   2620.06   2575.65   2507.59       44.41         68.05
+  0.066   2766.55   2713.96   2584.04       52.59        129.93
+
+energy balance: within 1.94% of a real-gas calculation across the sweep, 0.95% at cruise
+dissociation at FAR 0.015-0.03: at most 1.01 K, 0.056% of the exit temperature
+dissociation near stoichiometric (FAR 0.066): 129.9 K
+
+with the default ceiling, FAR 0.060 saturates at 2200.0 K rather than reporting 2620 K
+plot saved: D:\Projects\Code\khimaira-sim\examples\propulsion\ex02_burner_vs_cantera.png
+
+-- all assertions passed --

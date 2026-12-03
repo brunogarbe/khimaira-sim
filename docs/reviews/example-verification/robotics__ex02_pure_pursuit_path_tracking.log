@@ -1,0 +1,23 @@
+1. pose -> tracker -> wheels -> pose, and nothing to iterate
+   0 algebraic group(s): the chassis reports its own state, so the cycle is broken by an integrator
+
+2. from 0.5 m off the path, it converges to 0.00000 m and stays
+
+3. the lookahead is the whole tuning
+     Ld     settling distance    RMS turn rate
+     0.3             0.32 m         0.9245 rad/s
+     0.5             0.85 m         0.4094 rad/s
+     1.0             1.89 m         0.0901 rad/s
+     2.0             3.80 m         0.0269 rad/s
+     3.0             5.70 m         0.0142 rad/s
+   -> 18x the settling distance buys 65x less steering
+
+4. a worn right tyre, on a path the robot starts exactly on
+   right wheel x1.00 -> standing offset +0.0000 m (varies by 0.00000 m over the last 10 m)
+   right wheel x1.01 -> standing offset +0.0100 m (varies by 0.00000 m over the last 10 m)
+   right wheel x1.02 -> standing offset +0.0198 m (varies by 0.00000 m over the last 10 m)
+   right wheel x1.05 -> standing offset +0.0488 m (varies by 0.00000 m over the last 10 m)
+   the offset is proportional to the error and never decays: there is
+   no integral term, and a geometric law has nothing to accumulate.
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\robotics\ex02_pure_pursuit_path_tracking.png

@@ -1,0 +1,21 @@
+settled node voltages:
+    in = 10.00000 V
+     a =  9.10714 V
+     b =  7.14286 V
+   out =  2.94643 V
+
+against the DC divider:
+    in  10.000000 vs  10.000000 V   0.00e+00
+     a   9.107143 vs   9.107143 V   6.18e-08
+     b   7.142857 vs   7.142857 V   1.71e-07
+   out   2.946429 vs   2.946429 V   7.07e-08
+
+circuit poles [1/s]: [-696.045  -88.419]
+
+slowest pole 11.3097 ms; the approach to DC decays with 11.7575 ms
+
+drew 7 symbols for 7 elements
+schematic saved: D:\Projects\Code\khimaira-sim\examples\electrical\ex01_schematic_from_netlist_schematic.png
+plot saved: D:\Projects\Code\khimaira-sim\examples\electrical\ex01_schematic_from_netlist.png
+
+-- all assertions passed --

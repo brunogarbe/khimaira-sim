@@ -1,0 +1,29 @@
+fan   PR=1.60306 Tt13= 351.5 K  P= 33.952 MW
+core  W=111.23  bypass W=586.77
+LPC   PR=2.25 Tt25= 456.4 K  P= 11.822 MW
+HPC   PR=5.67905 Tt3 = 777.2 K  P= 37.662 MW
+OPR   20.48
+burner Wf=2.4913 kg/s FAR=0.02240 Tt4=1533.1 K
+HPT   PR=2.4859 Tt45=1268.2 K
+LPT   PR=4.0439 Tt5 = 933.3 K  pt5=1.961 bar
+core nozzle  A=0.44607 m^2 choked=True Fg=  65.01 kN
+byp  nozzle  A=1.75634 m^2 choked=False Fg= 171.60 kN
+
+NET THRUST  236.6 kN   (paper: 223 kN)   TSFC=37.90 kg/(h kN)
+
+planted 7 guesses; loop sizes [18]
+
+solved: N_hp=8000.00 (design 8000.0)  N_lp=3750.00 (design 3750.0)
+  W        =    698.00000   design    698.00000   rel 5.73e-14
+  BPR      =      5.27510   design      5.27510   rel 5.84e-12
+  R_fan    =      3.00000   design      3.00000   rel 4.54e-13
+  R_lpc    =      3.00000   design      3.00000   rel 5.98e-12
+  R_hpc    =      3.00000   design      3.00000   rel 4.48e-12
+  PR_hpt   =      2.48592   design      2.48592   rel 6.91e-14
+  PR_lpt   =      4.04391   design      4.04391   rel 1.08e-13
+  Tt3      =    777.15733   design    777.15733   rel 4.05e-13
+  Tt4      =   1533.15000   design   1533.15000   rel 1.25e-12
+  Tt5      =    933.32809   design    933.32809   rel 7.81e-13
+  thrust   = 236.613 kN   design 236.613 kN
+  max |flow error| = 2.40e-12
+  dN/dt            = [-2.12316088e-13  8.60587875e-13] rpm/s

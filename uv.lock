@@ -1458,6 +1458,7 @@ dev = [
     { name = "xarray" },
 ]
 docs = [
+    { name = "beautifulsoup4" },
     { name = "matplotlib" },
     { name = "myst-parser" },
     { name = "pydata-sphinx-theme" },
@@ -1527,6 +1528,7 @@ dev = [
     { name = "xarray", specifier = ">=2026.7.0" },
 ]
 docs = [
+    { name = "beautifulsoup4", specifier = ">=4.14" },
     { name = "matplotlib", specifier = ">=3.11.0" },
     { name = "myst-parser", specifier = ">=5.1.0" },
     { name = "pydata-sphinx-theme", specifier = ">=0.21.0" },

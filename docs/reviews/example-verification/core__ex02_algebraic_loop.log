@@ -1,0 +1,5 @@
+detected 1 algebraic loop(s): ['gain', 'sum']
+resolved loop: y = 0.666666667 (analytic 0.666666667)
+unsolvable loop correctly rejected: algebraic loop failed to converge (max scaled residual 0.000171 > 1e-10; ier=5): The iteration is not making good progress, as measured by the 
+ improvement from the last ten iterations.
+-- all assertions passed --

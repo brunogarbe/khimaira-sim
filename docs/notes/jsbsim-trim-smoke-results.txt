@@ -1,0 +1,65 @@
+JSBSim trim + hands-off smoke results
+=====================================
+
+Captured output backing the README claim that a trimmed 737, B747, C172,
+F-16 and X-15 all hold altitude and airspeed over a hands-off run.
+Each block reports the trim solution, the |u_dot, w_dot, q_dot| residual,
+the longitudinal modes, and the drift over 30 s with controls frozen.
+
+The script that produced this is not in the repository; the equivalent
+path is JSBSimAircraft.trim_level() followed by a Simulator.run().
+
+=== 737  W=90000 lb  vt=450 ft/s  h=20000 ft
+    trim: alpha +5.236 deg   elevator -0.553 deg   thrust 4289 lb   M 0.435
+    residual |u_dot,w_dot,q_dot| = 0.00e+00;  thrust/weight 0.0477
+    modes:
+       -0.20492+1.46640j   wn  1.4807 rad/s  zeta  0.1384
+       -0.20492-1.46640j   wn  1.4807 rad/s  zeta  0.1384
+       -1.04395+0.00000j   wn  1.0440 rad/s  zeta  1.0000
+       -0.49577+0.86033j   wn  0.9930 rad/s  zeta  0.4993
+       -0.49577-0.86033j   wn  0.9930 rad/s  zeta  0.4993
+    30 s hands-off: h 20000 -> 20000 ft, vt 450.0 -> 450.0 ft/s, qnorm drift 0.0e+00
+
+=== c172p  W=2300 lb  vt=180 ft/s  h=5000 ft
+    trim: alpha +1.358 deg   elevator +2.760 deg   thrust 226 lb   M 0.164
+    residual |u_dot,w_dot,q_dot| = 4.22e-17;  thrust/weight 0.0984
+    modes:
+       -10.59701+0.00000j   wn 10.5970 rad/s  zeta  1.0000
+       -3.01019+6.47648j   wn  7.1419 rad/s  zeta  0.4215
+       -3.01019-6.47648j   wn  7.1419 rad/s  zeta  0.4215
+       -0.59151+2.69925j   wn  2.7633 rad/s  zeta  0.2141
+       -0.59151-2.69925j   wn  2.7633 rad/s  zeta  0.2141
+    30 s hands-off: h 5000 -> 5000 ft, vt 180.0 -> 180.0 ft/s, qnorm drift 2.2e-16
+
+=== f16  W=20500 lb  vt=600 ft/s  h=15000 ft
+    trim: alpha +2.345 deg   elevator -1.319 deg   thrust 2595 lb   M 0.568
+    residual |u_dot,w_dot,q_dot| = 1.30e-16;  thrust/weight 0.1266
+    modes:
+       -0.29261+3.08548j   wn  3.0993 rad/s  zeta  0.0944
+       -0.29261-3.08548j   wn  3.0993 rad/s  zeta  0.0944
+       -2.78962+0.00000j   wn  2.7896 rad/s  zeta  1.0000
+       -0.85626+0.96027j   wn  1.2866 rad/s  zeta  0.6655
+       -0.85626-0.96027j   wn  1.2866 rad/s  zeta  0.6655
+    30 s hands-off: h 15000 -> 15000 ft, vt 600.0 -> 600.0 ft/s, qnorm drift 0.0e+00
+
+=== X15  W=15000 lb  vt=1200 ft/s  h=60000 ft
+    trim: alpha +6.381 deg   elevator -12.436 deg   thrust 4137 lb   M 1.240
+    residual |u_dot,w_dot,q_dot| = 3.90e-15;  thrust/weight 0.2758
+    modes:
+       -0.19794+2.34919j   wn  2.3575 rad/s  zeta  0.0840
+       -0.19794-2.34919j   wn  2.3575 rad/s  zeta  0.0840
+       -0.12400+2.22696j   wn  2.2304 rad/s  zeta  0.0556
+       -0.12400-2.22696j   wn  2.2304 rad/s  zeta  0.0556
+       -0.69496+0.00000j   wn  0.6950 rad/s  zeta  1.0000
+    30 s hands-off: h 60000 -> 60000 ft, vt 1200.0 -> 1200.0 ft/s, qnorm drift 0.0e+00
+
+=== B747  W=550000 lb  vt=700 ft/s  h=30000 ft
+    trim: alpha +3.528 deg   elevator -6.652 deg   thrust 25990 lb   M 0.706
+    residual |u_dot,w_dot,q_dot| = 0.00e+00;  thrust/weight 0.0473
+    modes:
+       -0.43434+1.17767j   wn  1.2552 rad/s  zeta  0.3460
+       -0.43434-1.17767j   wn  1.2552 rad/s  zeta  0.3460
+       -0.10942+0.89653j   wn  0.9032 rad/s  zeta  0.1212
+       -0.10942-0.89653j   wn  0.9032 rad/s  zeta  0.1212
+       -0.87338+0.00000j   wn  0.8734 rad/s  zeta  1.0000
+    30 s hands-off: h 30000 -> 30000 ft, vt 700.0 -> 700.0 ft/s, qnorm drift 0.0e+00

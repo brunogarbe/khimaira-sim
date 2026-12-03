@@ -1,0 +1,32 @@
+1. the waveform
+   duty cycle 0.2000, tau/pri = 0.2000
+   frequency sweeps 1000.0 -> 1500.0 Hz (fc = 1000, fc + B = 1500)
+
+2. what doubling the range costs
+   R =    1 km   Pr = 2.041e-12 W
+   R =    2 km   Pr = 1.276e-13 W
+   R =    4 km   Pr = 7.972e-15 W
+   two-way ratio per doubling  16.0  (R^-4 gives 16)
+   one-way ratio per doubling   4.0  (R^-2 gives 4)
+
+3. maximum detection range, and the fourth root
+      1e+03 W ->   2.13 km    1.00x  (4th root of 1 = 1.00)
+      1e+04 W ->   3.78 km    1.78x  (4th root of 10 = 1.78)
+      1e+05 W ->   6.72 km    3.16x  (4th root of 100 = 3.16)
+      1e+06 W ->  11.95 km    5.62x  (4th root of 1000 = 5.62)
+   and against a smaller target, at 1 kW:
+   RCS  5.00 m^2 ->   2.13 km
+   RCS  0.50 m^2 ->   1.20 km
+   RCS  0.05 m^2 ->   0.67 km
+
+4. what resolving the carrier would cost
+     fc [Hz]     solver steps for one PRI     wall
+       1e+04           48                   0.06 s
+       1e+05          175                   0.06 s
+       1e+06          973                   0.32 s
+   measured locally, steps ~ fc^0.65 over that decade span
+   Nyquist alone puts a floor under it: a 1e+09 Hz carrier
+   needs > 2e+09 samples/s, so >= 2,000,000 samples in a 1 ms PRI --
+   before any accuracy margin, and a dwell is many pulses.
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\radar\ex01_link_budget_and_range.png

@@ -1,0 +1,3 @@
+sensor loop: gain 0.2857, pole -14
+plot saved: D:\Projects\Code\khimaira-sim\examples\core\ex03_feedback_connection.png
+-- all assertions passed --

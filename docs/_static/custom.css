@@ -1,0 +1,3 @@
+/* Keep equations and source listings usable on narrow screens. */
+div.math { overflow-x: auto; }
+.bd-article-container { max-width: 58rem; }

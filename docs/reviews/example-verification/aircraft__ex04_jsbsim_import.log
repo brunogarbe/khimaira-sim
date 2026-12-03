@@ -1,0 +1,34 @@
+JSBSim ships 60 aircraft in this install
+
+1. the ports are read off the deck, not assumed
+   c172p   35 aero terms, 14 ports
+          alphadot-rad_sec, stall-hyst-norm, elevator-pos-rad, flap-pos-deg, left-aileron-pos-rad, mag-elevator-pos-rad, rudder-pos-rad, prop-induced-velocity_fps
+          skipped: aerodynamics/alphalimits, aerodynamics/hysteresis_limits, flight_control, propulsion
+   737     29 aero terms, 16 ports
+          alphadot-rad_sec, cl-squared, elevator-pos-rad, flap-pos-norm, left-aileron-pos-rad, mag-elevator-pos-rad, rudder-pos-rad, speedbrake-pos-norm, spoiler-pos-norm, gear-pos-norm
+          skipped: flight_control, propulsion, ground_reactions
+   f16     41 aero terms, 13 ports
+          aileron-pos-rad, elevator-pos-rad, flaperon-mix-rad, lef-pos-rad, rudder-pos-rad, speedbrake-pos-rad, gear-pos-norm
+          skipped: flight_control, propulsion, ground_reactions, external_reactions
+
+2. same state in, same six numbers out as a live JSBSim
+
+
+     JSBSim Flight Dynamics Model v1.3.1 [GitHub build 1837/commit 3b25f25e49b42d0489c04ac805674fc1450ca579] May 17 2026 14:28:34
+            [JSBSim-ML v2.0]
+
+JSBSim startup beginning ...
+
+   c172p  max |dF| 0.00e+00 lb, |dM| 9.09e-13 lb-ft   (forces are ~13319 lb)
+   737    max |dF| 1.46e-11 lb, |dM| 5.82e-11 lb-ft   (forces are ~81926 lb)
+   f16    max |dF| 3.64e-12 lb, |dM| 3.64e-12 lb-ft   (forces are ~20200 lb)
+
+3. trimmed, then hands-off for 60 s
+   c172p  alpha  +1.36 deg   residual 4.0e-16   drift: h 0.0e+00 ft, vt 0.0e+00 ft/s, qnorm 0.0e+00
+          -0.5 deg elevator -> climbs 51 ft, loses 8.7 ft/s
+   737    alpha  +5.25 deg   residual 1.0e-14   drift: h 0.0e+00 ft, vt 0.0e+00 ft/s, qnorm 1.1e-16
+          -0.5 deg elevator -> climbs 591 ft, loses 38.2 ft/s
+   f16    alpha  +2.35 deg   residual 1.4e-15   drift: h 0.0e+00 ft, vt 0.0e+00 ft/s, qnorm 0.0e+00
+          -0.5 deg elevator -> climbs 4148 ft, loses 276.1 ft/s
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\aircraft\ex04_jsbsim_import.png

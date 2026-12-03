@@ -1,0 +1,5 @@
+max off-wire error |y - x^2| = 3.60e-10
+energy drift = 1.18e-08
+turning points: x in [-1.0000, 1.0000] (start x0=1.0)
+plot saved: D:\Projects\Code\khimaira-sim\examples\mechanism\ex02_bead_on_wire.png
+-- all assertions passed --

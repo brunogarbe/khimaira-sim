@@ -1,0 +1,17 @@
+ANDES 2.0.0: delta 0.247962419 rad, |E'| 1.01862366, Pe 0.50000000, swing 8.628637018 rad/s
+
+    stiff     d(delta)        d|E1|     d(swing)
+    1e-03    4.971e-04    3.740e-05    9.000e-03
+    1e-04    4.970e-05    3.765e-06    9.011e-04
+    1e-05    4.963e-06    4.015e-07    9.007e-05
+    1e-06    4.897e-07    6.511e-08    8.953e-06
+  -> every quantity converges linearly to ANDES
+
+ andes step   max |d(delta)|   % of swing
+      2e-03        4.590e-04        0.460
+      1e-03        2.217e-04        0.222
+      5e-04        1.085e-04        0.109
+  halving the step divides the gap by [2.07  2.043]
+plot saved: D:\Projects\Code\khimaira-sim\examples\power\ex01_classical_machine_vs_andes.png
+
+-- all assertions passed --

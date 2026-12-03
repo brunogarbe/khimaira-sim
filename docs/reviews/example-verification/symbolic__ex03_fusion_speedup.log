@@ -1,0 +1,29 @@
+1. an algebraic loop, solved in closed form
+   the compiled diagram carries 1 algebraic loop(s), which the
+   numeric engine resolves with Newton at EVERY evaluation
+   fused vs unfused: derivative 4.44e-16, output 5.55e-17
+     127.7 us/eval unfused
+      34.5 us/eval fused   -> 3.7x
+
+2. the Jacobian is differentiated, not estimated
+   max |analytic - central differences| = 2.68e-11
+
+3. the speedup is per-block dispatch going away
+   blocks   unfused      fused    speedup
+        2      73.6 us      3.1 us     24.0x
+        5     201.2 us      6.1 us     32.8x
+       10     294.7 us      6.0 us     48.8x
+       20     609.2 us     12.5 us     48.9x
+       40    1132.8 us     20.7 us     54.6x
+
+4. a whole run, fused and not
+   unfused   660.1 ms
+   fused      93.6 ms   -> 7.1x
+   solver took the same steps: True
+   max |trajectory difference| = 0.000e+00
+
+5. what fusion refuses, and why it says so out loud
+   a table lookup   curve (LookupTable1D) cannot be written symbolically. Give it a symbolic_output() method, or leave this diagram unfused.
+   a clocked hold   1 discrete state(s): fusion covers the continuous right-hand side only
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\symbolic\ex03_fusion_speedup.png

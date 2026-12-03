@@ -1,0 +1,20 @@
+a = 7078.1 km, period 98.773 min
+two-body over 10 orbits: energy drift 1.57e-14, angular momentum drift 7.61e-15
+
+sun-synchronous rate 1.991064e-07 rad/s is reached at i = 98.1880 deg
+
+          J2     closed form      propagated    relative    / J2
+  1.0826e-03    1.991064e-07    2.000171e-07   4.574e-03    4.22
+  1.0826e-04    1.991064e-08    1.992312e-08   6.271e-04    5.79
+  dividing J2 by 10 divides the residual by 7.3
+
+latitude reaches +-81.801 deg, 180 - i = 81.812
+westward shift per orbit -24.6751 deg
+  earth rotation alone            -24.7609
+  minus the node's own motion     -24.6932
+interactive saved: D:\Projects\Code\khimaira-sim\examples\astro\ex01_ground_track_with_plotly_track.html
+image saved: D:\Projects\Code\khimaira-sim\examples\astro\ex01_ground_track_with_plotly_track.png
+interactive saved: D:\Projects\Code\khimaira-sim\examples\astro\ex01_ground_track_with_plotly_orbit.html
+image saved: D:\Projects\Code\khimaira-sim\examples\astro\ex01_ground_track_with_plotly_orbit.png
+
+-- all assertions passed --

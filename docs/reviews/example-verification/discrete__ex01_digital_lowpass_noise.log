@@ -1,0 +1,3 @@
+RMS error: raw 0.382 -> filtered 0.150 (pure-noise theory factor 0.333)
+plot saved: D:\Projects\Code\khimaira-sim\examples\discrete\ex01_digital_lowpass_noise.png
+-- all assertions passed --

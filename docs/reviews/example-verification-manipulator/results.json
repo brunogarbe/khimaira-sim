@@ -1,0 +1,37 @@
+{
+  "timestamp_utc": "2026-09-07T18:52:12.373862+00:00",
+  "python": "3.13.13 (main, Apr  7 2026, 20:48:32) [MSC v.1944 64 bit (AMD64)]",
+  "workers": 1,
+  "timeout": 600.0,
+  "elapsed_s": 272.338,
+  "total": 1,
+  "completed": 1,
+  "results": [
+    {
+      "path": "examples/robotics/ex01_manipulator.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 272.337,
+      "log": "docs/reviews/example-verification-manipulator/robotics__ex01_manipulator.log",
+      "tail": [
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 2 ('Nm') to arm input 2 ('N*m')",
+        "",
+        "blocks: 3, connections: 18, algebraic loops: 0",
+        "gravity compensation: max joint drift over 3 s = 0.00e+00 rad",
+        "passive arm: energy drift = 1.10e-11 relative over 4 s",
+        "",
+        "computed torque tracking (max joint error over the move)",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 0 ('Nm') to arm input 0 ('N*m')",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 1 ('Nm') to arm input 1 ('N*m')",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 2 ('Nm') to arm input 2 ('N*m')",
+        "  exact model, continuous    1.620e-10 rad",
+        "  30% payload, continuous    1.713e-02 rad",
+        "  exact model, 50 Hz         9.538e-04 rad",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\robotics\\ex01_manipulator.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 7
+    }
+  ]
+}

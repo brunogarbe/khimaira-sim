@@ -1,0 +1,4 @@
+limit-cycle amplitude = 2.00010  (theory: 2 + O(mu^2))
+period = 6.28711  (theory 6.28711)
+plot saved: D:\Projects\Code\khimaira-sim\examples\continuous\ex04_van_der_pol.png
+-- all assertions passed --

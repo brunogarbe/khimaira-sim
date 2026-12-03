@@ -1,0 +1,1358 @@
+{
+  "timestamp_utc": "2026-09-07T18:46:53.442994+00:00",
+  "python": "3.13.13 (main, Apr  7 2026, 20:48:32) [MSC v.1944 64 bit (AMD64)]",
+  "workers": 2,
+  "timeout": 180,
+  "elapsed_s": 522.17,
+  "total": 70,
+  "completed": 70,
+  "results": [
+    {
+      "path": "examples/aircraft/ex01_f16_trim_and_modes.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.225,
+      "log": "docs/reviews/example-verification/aircraft__ex01_f16_trim_and_modes.log",
+      "tail": [
+        "trim residual |[vt,alpha,Q]dot| = 6.11e-15",
+        "over 60 s: altitude drift 0.00 ft, speed drift 0.000 ft/s",
+        "",
+        "flight modes:",
+        "  -0.245 +2.428j   wn= 2.44 rad/s  zeta=0.101",
+        "  -0.924 +2.002j   wn= 2.20 rad/s  zeta=0.419",
+        "  -0.004 +0.087j   wn= 0.09 rad/s  zeta=0.050",
+        "  -2.2265            (real)",
+        "  -1.0000            (real)",
+        "  -0.0277            (real)",
+        "  -0.0009            (real)",
+        "  +0.0000            (real)",
+        "  +0.0000            (real)",
+        "  +0.0000            (real)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\aircraft\\ex01_f16_trim_and_modes.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/aircraft/ex02_f16_elevator_doublet.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.535,
+      "log": "docs/reviews/example-verification/aircraft__ex02_f16_elevator_doublet.log",
+      "tail": [
+        "peak pitch rate during doublet = 9.61 deg/s",
+        "alpha residual after settling = 0.112 deg",
+        "peak gyroscopic sideslip = 0.0056 deg",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\aircraft\\ex02_f16_elevator_doublet.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/aircraft/ex03_f16_hifi_linearization.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 9.059,
+      "log": "docs/reviews/example-verification/aircraft__ex03_f16_hifi_linearization.log",
+      "tail": [
+        "HIFI trim @ 500 ft/s, 15000 ft:  alpha=4.24 deg, elevator=-0.58 deg, throttle=19.9%",
+        "trim residual = 7.59e-11",
+        "",
+        "longitudinal eigenvalues: [-1.357+0.j     -0.064-0.1277j -0.064+0.1277j  0.153+0.j    ]",
+        "-> max real part = +0.1530  (UNSTABLE -- relaxed static stability)",
+        "",
+        "open-loop departure grows: dev(2s)=0.021 -> dev(10s)=0.072",
+        "closed-loop settles:       dev(2s)=0.013 -> dev(10s)=0.007",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\aircraft\\ex03_f16_hifi_linearization.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/aircraft/ex04_jsbsim_import.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 126.888,
+      "log": "docs/reviews/example-verification/aircraft__ex04_jsbsim_import.log",
+      "tail": [
+        "",
+        "JSBSim startup beginning ...",
+        "",
+        "   c172p  max |dF| 0.00e+00 lb, |dM| 9.09e-13 lb-ft   (forces are ~13319 lb)",
+        "   737    max |dF| 1.46e-11 lb, |dM| 5.82e-11 lb-ft   (forces are ~81926 lb)",
+        "   f16    max |dF| 3.64e-12 lb, |dM| 3.64e-12 lb-ft   (forces are ~20200 lb)",
+        "",
+        "3. trimmed, then hands-off for 60 s",
+        "   c172p  alpha  +1.36 deg   residual 4.0e-16   drift: h 0.0e+00 ft, vt 0.0e+00 ft/s, qnorm 0.0e+00",
+        "          -0.5 deg elevator -> climbs 51 ft, loses 8.7 ft/s",
+        "   737    alpha  +5.25 deg   residual 1.0e-14   drift: h 0.0e+00 ft, vt 0.0e+00 ft/s, qnorm 1.1e-16",
+        "          -0.5 deg elevator -> climbs 591 ft, loses 38.2 ft/s",
+        "   f16    alpha  +2.35 deg   residual 1.4e-15   drift: h 0.0e+00 ft, vt 0.0e+00 ft/s, qnorm 0.0e+00",
+        "          -0.5 deg elevator -> climbs 4148 ft, loses 276.1 ft/s",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\aircraft\\ex04_jsbsim_import.png"
+      ],
+      "assertion_statements": 8
+    },
+    {
+      "path": "examples/analysis/ex01_trim_linearize.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.555,
+      "log": "docs/reviews/example-verification/analysis__ex01_trim_linearize.log",
+      "tail": [
+        "unforced equilibrium: theta = -7.52e-21, omega = 2.06e-22",
+        "trim: theta = 60.000000 deg, u* = 16.991418422 (analytic 16.991418422)",
+        "A =",
+        "[[ 0.    1.  ]",
+        " [-9.81 -0.4 ]]",
+        "local poles: -0.2000+3.1257j, -0.2000-3.1257j  (wd = 3.1257)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\analysis\\ex01_trim_linearize.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 9
+    },
+    {
+      "path": "examples/analysis/ex02_sensitivity.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.475,
+      "log": "docs/reviews/example-verification/analysis__ex02_sensitivity.log",
+      "tail": [
+        "peak |dy/dwn| = 0.938, peak |dy/dzeta| = 1.892",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\analysis\\ex02_sensitivity.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/analysis/ex03_against_python_control.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.071,
+      "log": "docs/reviews/example-verification/analysis__ex03_against_python_control.log",
+      "tail": [
+        "  gain margin  6.000000000 vs 6.000000000 (exactly 6 by hand)",
+        "  phase margin 53.410786 vs 53.410786 deg",
+        "  crossings    1.414213562, 0.445747960 vs 1.414213562, 0.445747960",
+        "",
+        "Gramians and Hankel values (SLICOT is the reference):",
+        "  controllability 2.497e-17",
+        "  observability   2.984e-13",
+        "  hankel values   6.638e-15",
+        "  balred (4 -> 2) 3.615e-15",
+        "",
+        "  truncation error 0.083309 <= bound 0.085903 (97.0% of it)",
+        "",
+        "lqr gain max |dK| = 3.308e-14",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\analysis\\ex03_against_python_control.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 12
+    },
+    {
+      "path": "examples/analysis/ex04_sobol_sensitivity_with_salib.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 65.184,
+      "log": "docs/reviews/example-verification/analysis__ex04_sobol_sensitivity_with_salib.log",
+      "tail": [
+        "  sum of S1 0.9941, largest ST - S1 0.0035",
+        "",
+        "density and area, in the two questions:",
+        "           density  frequency 0.0542   deflection -0.0000",
+        "              area  frequency 0.0499   deflection 0.0000",
+        "",
+        "simulated settling vs the surrogate the analysis used:",
+        "  L = 0.9095 m: simulated 3.249984 mm, surrogate 3.249984 mm",
+        "  L = 1.0039 m: simulated 4.154136 mm, surrogate 4.154136 mm",
+        "  L = 1.0481 m: simulated 4.641695 mm, surrogate 4.641695 mm",
+        "  L = 0.9412 m: simulated 3.480412 mm, surrogate 3.480412 mm",
+        "",
+        "modal series (4 modes) 3.999108 mm vs F L^3 / 3EI 4.001601 mm  (6.23e-04)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\analysis\\ex04_sobol_sensitivity_with_salib.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/astro/ex01_ground_track_with_plotly.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 48.993,
+      "log": "docs/reviews/example-verification/astro__ex01_ground_track_with_plotly.log",
+      "tail": [
+        "",
+        "          J2     closed form      propagated    relative    / J2",
+        "  1.0826e-03    1.991064e-07    2.000171e-07   4.574e-03    4.22",
+        "  1.0826e-04    1.991064e-08    1.992312e-08   6.271e-04    5.79",
+        "  dividing J2 by 10 divides the residual by 7.3",
+        "",
+        "latitude reaches +-81.801 deg, 180 - i = 81.812",
+        "westward shift per orbit -24.6751 deg",
+        "  earth rotation alone            -24.7609",
+        "  minus the node's own motion     -24.6932",
+        "interactive saved: D:\\Projects\\Code\\khimaira-sim\\examples\\astro\\ex01_ground_track_with_plotly_track.html",
+        "image saved: D:\\Projects\\Code\\khimaira-sim\\examples\\astro\\ex01_ground_track_with_plotly_track.png",
+        "interactive saved: D:\\Projects\\Code\\khimaira-sim\\examples\\astro\\ex01_ground_track_with_plotly_orbit.html",
+        "image saved: D:\\Projects\\Code\\khimaira-sim\\examples\\astro\\ex01_ground_track_with_plotly_orbit.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/atmosphere/ex01_isa_vs_ambiance.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 6.627,
+      "log": "docs/reviews/example-verification/atmosphere__ex01_isa_vs_ambiance.log",
+      "tail": [
+        "0 - 51 km, against ambiance:",
+        "  temperature   max |dT|   = 0.000e+00 K",
+        "  pressure      max rel    = 2.047e-06",
+        "  density       max rel    = 2.047e-06",
+        "  speed of sound max rel   = 0.000e+00",
+        "",
+        "geometric altitude fed in as geopotential: 4.99% peak density error (0.25% at the tropopause)",
+        "imperial column is the metric one converted: ok",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\atmosphere\\ex01_isa_vs_ambiance.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 9
+    },
+    {
+      "path": "examples/avionics/ex01_arinc429_bus.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 19.752,
+      "log": "docs/reviews/example-verification/avionics__ex01_arinc429_bus.log",
+      "tail": [
+        "words sent = 300 (expected 300)",
+        "line utilisation = 1.60% measured, 1.80% scheduled (gap included)",
+        "settled error off the wire = 8.68e-06 (0.6 BNR quanta of 1.53e-05)",
+        "overshoot,  ideal =   0.00%",
+        "overshoot,  50 Hz =   0.00%",
+        "overshoot,   5 Hz =   0.00%",
+        "overshoot,   2 Hz =  96.83%",
+        "50 Hz bus vs ideal: max difference = 1.268e-02",
+        "2 Hz loop rings with period 1.000 s (2 sample periods = 1.0 s)",
+        "20 labels at 100 Hz on a low-speed line would need 576% of the wire",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\avionics\\ex01_arinc429_bus.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 10
+    },
+    {
+      "path": "examples/avionics/ex02_milstd1553_schedule.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 5.768,
+      "log": "docs/reviews/example-verification/avionics__ex02_milstd1553_schedule.log",
+      "tail": [
+        "major frame = 10 minor frames (200 ms)",
+        "per-frame utilisation = 2.6%, 1.5%, 1.7%, 1.1%, 1.7%, 2.0%, 2.2%, 1.1%, 1.7%, 1.1%",
+        "worst frame = 2.6% of the minor frame",
+        "",
+        "messages sent = 95, frames = 49, overruns = 0",
+        "peak staleness: RT9 (10 Hz cross-feed) = 100.0 ms, RT5 (50 Hz command) = 19.8 ms",
+        "",
+        "loading the 50 Hz frame with 32-word BC2RT messages:",
+        "  10 messages:  34.6% of the frame,   0 overruns,    0 dropped",
+        "  20 messages:  69.2% of the frame,   0 overruns,    0 dropped",
+        "  30 messages: 103.8% of the frame,   4 overruns,    4 dropped  <-- overruns",
+        "  40 messages: 138.4% of the frame,   4 overruns,   44 dropped  <-- overruns",
+        "  50 messages: 173.0% of the frame,   4 overruns,   84 dropped  <-- overruns",
+        "  60 messages: 207.6% of the frame,   4 overruns,  124 dropped  <-- overruns",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\avionics\\ex02_milstd1553_schedule.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 18
+    },
+    {
+      "path": "examples/comm/ex01_qam_link_vs_theory.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 53.235,
+      "log": "docs/reviews/example-verification/comm__ex01_qam_link_vs_theory.log",
+      "tail": [
+        "   lag 2: error rate 0.9405",
+        "",
+        "3. AWGN, measured against the closed form",
+        "    sigma    Es/N0     measured    theory     2 s.e.",
+        "    0.30    17.45 dB   0.00175    0.00129   +-0.00059",
+        "    0.40    14.95 dB   0.01860    0.01854   +-0.00191",
+        "    0.50    13.01 dB   0.06451    0.06709   +-0.00347",
+        "    0.65    10.73 dB   0.17342    0.17726   +-0.00535",
+        "",
+        "4. flat Rayleigh fading, with no channel estimate anywhere",
+        "   noise_std 0.05: faded 0.8981   same noise unfaded 0.0000",
+        "   noise_std 0.20: faded 0.8987   same noise unfaded 0.0000",
+        "   noise_std 0.40: faded 0.8997   same noise unfaded 0.0190",
+        "   random guessing would be 0.9375",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\comm\\ex01_qam_link_vs_theory.png"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/continuous/ex01_source_integrator.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.096,
+      "log": "docs/reviews/example-verification/continuous__ex01_source_integrator.log",
+      "tail": [
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\continuous\\ex01_source_integrator.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 1
+    },
+    {
+      "path": "examples/continuous/ex02_first_order_step.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.363,
+      "log": "docs/reviews/example-verification/continuous__ex02_first_order_step.log",
+      "tail": [
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\continuous\\ex02_first_order_step.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/continuous/ex03_harmonic_oscillator.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.92,
+      "log": "docs/reviews/example-verification/continuous__ex03_harmonic_oscillator.log",
+      "tail": [
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\continuous\\ex03_harmonic_oscillator.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/continuous/ex04_van_der_pol.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.072,
+      "log": "docs/reviews/example-verification/continuous__ex04_van_der_pol.log",
+      "tail": [
+        "limit-cycle amplitude = 2.00010  (theory: 2 + O(mu^2))",
+        "period = 6.28711  (theory 6.28711)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\continuous\\ex04_van_der_pol.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/continuous/ex05_lorenz_attractor.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 5.008,
+      "log": "docs/reviews/example-verification/continuous__ex05_lorenz_attractor.log",
+      "tail": [
+        "max V along trajectory = 575.2  (analytic bound V* = 1251.5)",
+        "separation grew from 1e-08 to 17.939",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\continuous\\ex05_lorenz_attractor.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/control/ex01_cruise_control_p_pi.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 5.692,
+      "log": "docs/reviews/example-verification/control__ex01_cruise_control_p_pi.log",
+      "tail": [
+        "P : steady-state error = 0.111111 (theory 0.111111)",
+        "PI: steady-state error = 4.68e-06 (theory 0)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\control\\ex01_cruise_control_p_pi.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/control/ex02_robot_drive_to_point.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.438,
+      "log": "docs/reviews/example-verification/control__ex02_robot_drive_to_point.log",
+      "tail": [
+        "misaligned case: final distance = 6.04e-06",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\control\\ex02_robot_drive_to_point.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/control/ex03_mpc_with_do_mpc.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 17.208,
+      "log": "docs/reviews/example-verification/control__ex03_mpc_with_do_mpc.log",
+      "tail": [
+        "MPC: 25 steps of 0.05 s, |torque| <= 20.0, |omega| <= 1.6",
+        "",
+        "  start   swing   LQR peak w   MPC peak w   MPC torque                   verdict",
+        "     55       5       0.2011       0.1954      17.2616       constraint inactive",
+        "     40      20       0.8643       0.8450      18.0722       constraint inactive",
+        "     25      35       1.6010       1.5703      18.8828   MPC holds, LQR does not",
+        "     10      50       2.3908       1.7425      19.5109 both over: model mismatch",
+        "      0      60       2.9369       1.7843      19.7394 both over: model mismatch",
+        "",
+        "where no constraint is active the two agree to 2.8%",
+        "at 25 deg: LQR reaches 1.6010 rad/s, MPC 1.5703, limit 1.6",
+        "further out, MPC exceeds it too: +8.9% at 50 deg, +11.5% at 60 deg",
+        "the torque limit is never exceeded: peak 19.7394 of 20.0",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\control\\ex03_mpc_with_do_mpc.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/control/ex04_kalman_filter.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 9.889,
+      "log": "docs/reviews/example-verification/control__ex04_kalman_filter.log",
+      "tail": [
+        "   exact model:",
+        "      Q=   1e-08   RMS 0.0193   <- best",
+        "      Q=   1e-06   RMS 0.0194",
+        "      Q=   1e-04   RMS 0.0294",
+        "      Q=   1e-02   RMS 0.1230",
+        "      Q=   1e+00   RMS 0.2498",
+        "   plant 110% of the model:",
+        "      Q=   1e-08   RMS 0.1483",
+        "      Q=   1e-06   RMS 0.1473",
+        "      Q=   1e-04   RMS 0.1068   <- best",
+        "      Q=   1e-02   RMS 0.1245",
+        "      Q=   1e+00   RMS 0.2495",
+        "   -> exact model: smallest Q wins. Wrong model: best at Q = 1e-04.",
+        "      Q is not tuned against noise. R does that. Q pays for being wrong.",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\control\\ex04_kalman_filter.png"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/core/ex01_feedforward_parallel.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.949,
+      "log": "docs/reviews/example-verification/core__ex01_feedforward_parallel.log",
+      "tail": [
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\core\\ex01_feedforward_parallel.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/core/ex02_algebraic_loop.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 1.773,
+      "log": "docs/reviews/example-verification/core__ex02_algebraic_loop.log",
+      "tail": [
+        "detected 1 algebraic loop(s): ['gain', 'sum']",
+        "resolved loop: y = 0.666666667 (analytic 0.666666667)",
+        "unsolvable loop correctly rejected: algebraic loop failed to converge (max scaled residual 0.000171 > 1e-10; ier=5): The iteration is not making good progress, as measured by the ",
+        " improvement from the last ten iterations.",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/core/ex03_feedback_connection.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.075,
+      "log": "docs/reviews/example-verification/core__ex03_feedback_connection.log",
+      "tail": [
+        "sensor loop: gain 0.2857, pole -14",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\core\\ex03_feedback_connection.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/core/ex04_subsystem_reuse.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.072,
+      "log": "docs/reviews/example-verification/core__ex04_subsystem_reuse.log",
+      "tail": [
+        "compiled system has 7 atomic blocks (source + 3 x 2 inner)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\core\\ex04_subsystem_reuse.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/core/ex05_operator_wiring.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.142,
+      "log": "docs/reviews/example-verification/core__ex05_operator_wiring.log",
+      "tail": [
+        "all three wiring styles produced bit-identical trajectories",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\core\\ex05_operator_wiring.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/core/ex06_auto_discovery.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.606,
+      "log": "docs/reviews/example-verification/core__ex06_auto_discovery.log",
+      "tail": [
+        "A: discovered 3 blocks from 1 seed",
+        "A and B produced bit-identical trajectories",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\core\\ex06_auto_discovery.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 8
+    },
+    {
+      "path": "examples/core/ex07_expression_wiring.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 9.698,
+      "log": "docs/reviews/example-verification/core__ex07_expression_wiring.log",
+      "tail": [
+        "expression auto-created 4 blocks (['Constant', 'Sum', 'SecondOrderIntegrator', 'Gain', 'Gain', 'Sum'])",
+        "static expression 2*(src + 1.5) evaluated to 7.0",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\core\\ex07_expression_wiring.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/data/ex01_simulation_results.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.198,
+      "log": "docs/reviews/example-verification/data__ex01_simulation_results.log",
+      "tail": [
+        "SimulationResult(812 samples, 5 channels, t=[0, 8], 3 events)",
+        "relay switchings: ['0.523599', '3.665191', '6.806784'] (analytic: ['0.523599', '3.665191', '6.806784'] )",
+        "to_pandas(): DataFrame (812, 5), columns ['src.y', 'relay.y', 'integ.y0', 'soi.pos', 'soi.vel']",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\data\\ex01_simulation_results.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 13
+    },
+    {
+      "path": "examples/data/ex02_block_diagram_svg.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 0.859,
+      "log": "docs/reviews/example-verification/data__ex02_block_diagram_svg.log",
+      "tail": [
+        "Successfully generated block diagram!",
+        "Saved SVG output to: D:\\Projects\\Code\\khimaira-sim\\block_diagram.svg",
+        "Open this file in a web browser to view the clean, vector-based textbook layout."
+      ],
+      "assertion_statements": 0
+    },
+    {
+      "path": "examples/data/ex03_lookup_tables.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.344,
+      "log": "docs/reviews/example-verification/data__ex03_lookup_tables.log",
+      "tail": [
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\data\\ex03_lookup_tables.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/data/ex04_serialization.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 0.857,
+      "log": "docs/reviews/example-verification/data__ex04_serialization.log",
+      "tail": [
+        "blocks: ref(Constant), err(Sum), ctl(Gain), plant(Integrator)",
+        "4 connections",
+        "JSON written and re-read: C:\\Users\\meia\\AppData\\Local\\Temp\\khimsim_loop.json (1879 bytes)",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/discontinuous/ex01_bouncing_ball.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.865,
+      "log": "docs/reviews/example-verification/discontinuous__ex01_bouncing_ball.log",
+      "tail": [
+        "9 impacts in 3.5 s (analytic: 9)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\discontinuous\\ex01_bouncing_ball.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/discontinuous/ex02_thermostat_hysteresis.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.633,
+      "log": "docs/reviews/example-verification/discontinuous__ex02_thermostat_hysteresis.log",
+      "tail": [
+        "first switch-off at t = 7.98508 (analytic 7.98508)",
+        "limit-cycle period = 4.01341 (analytic 4.01341)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\discontinuous\\ex02_thermostat_hysteresis.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/discontinuous/ex03_stick_slip_friction.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.975,
+      "log": "docs/reviews/example-verification/discontinuous__ex03_stick_slip_friction.log",
+      "tail": [
+        "mode changes: [(1.25, 'break_away'), (3.6062, 'capture'), (4.6062, 'break_away'), (6.9624, 'capture'), (7.9624, 'break_away')]",
+        "stick-slip period = 3.356194 (analytic 3.356194)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\discontinuous\\ex03_stick_slip_friction.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 8
+    },
+    {
+      "path": "examples/discrete/ex01_digital_lowpass_noise.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.637,
+      "log": "docs/reviews/example-verification/discrete__ex01_digital_lowpass_noise.log",
+      "tail": [
+        "RMS error: raw 0.382 -> filtered 0.150 (pure-noise theory factor 0.333)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\discrete\\ex01_digital_lowpass_noise.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 2
+    },
+    {
+      "path": "examples/discrete/ex02_listclock_sequence.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.849,
+      "log": "docs/reviews/example-verification/discrete__ex02_listclock_sequence.log",
+      "tail": [
+        "simulation ended at t = 6.0",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\discrete\\ex02_listclock_sequence.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/discrete/ex03_sampled_p_control_zoh.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.961,
+      "log": "docs/reviews/example-verification/discrete__ex03_sampled_p_control_zoh.log",
+      "tail": [
+        "final error = 4.70e-04 (theory 4.70e-04)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\discrete\\ex03_sampled_p_control_zoh.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 2
+    },
+    {
+      "path": "examples/discrete/ex04_multirate_control.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.826,
+      "log": "docs/reviews/example-verification/discrete__ex04_multirate_control.log",
+      "tail": [
+        "final position = 1.000000 (setpoint 1.0)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\discrete\\ex04_multirate_control.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/distributed/ex01_cosimulation_relaxation.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 12.21,
+      "log": "docs/reviews/example-verification/distributed__ex01_cosimulation_relaxation.log",
+      "tail": [
+        "relaxation: 14 sweeps, boundary residual 5.20e-09, converged=True",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\distributed\\ex01_cosimulation_relaxation.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/distributed/ex02_windowed_cosimulation.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 9.77,
+      "log": "docs/reviews/example-verification/distributed__ex02_windowed_cosimulation.log",
+      "tail": [
+        "windowed H=0.1, 4 sweeps/window: max |T_A - monolithic| = 1.11e-05",
+        "1 sweep/window: err(H=0.5)=1.82e-01, err(H=0.25)=9.16e-02, err(H=0.125)=4.59e-02",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\distributed\\ex02_windowed_cosimulation.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/driveline/ex01_launch_and_driveline.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 8.886,
+      "log": "docs/reviews/example-verification/driveline__ex01_launch_and_driveline.log",
+      "tail": [
+        "",
+        "3. the torque converter during the launch",
+        "   at rest      speed ratio 0.000, torque ratio 2.00",
+        "   at 8 s      speed ratio 0.910, torque ratio 1.00",
+        "   engine 812 -> 9115 rpm, road speed 0 -> 82 km/h",
+        "",
+        "4. the gear is a transformer, not a source",
+        "   power out / power in = 0.9700  (efficiency 0.97)",
+        "",
+        "5. the step count tracks the fastest mode, sqrt(k/J)",
+        "      Jt        mode     steps    wall",
+        "    0.40 kg m^2   17.8 Hz     245   0.54 s",
+        "    0.10 kg m^2   35.6 Hz     540   1.28 s",
+        "    0.05 kg m^2   50.3 Hz     847   2.42 s",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\driveline\\ex01_launch_and_driveline.png"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/electrical/ex01_schematic_from_netlist.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.044,
+      "log": "docs/reviews/example-verification/electrical__ex01_schematic_from_netlist.log",
+      "tail": [
+        "",
+        "against the DC divider:",
+        "    in  10.000000 vs  10.000000 V   0.00e+00",
+        "     a   9.107143 vs   9.107143 V   6.18e-08",
+        "     b   7.142857 vs   7.142857 V   1.71e-07",
+        "   out   2.946429 vs   2.946429 V   7.07e-08",
+        "",
+        "circuit poles [1/s]: [-696.045  -88.419]",
+        "",
+        "slowest pole 11.3097 ms; the approach to DC decays with 11.7575 ms",
+        "",
+        "drew 7 symbols for 7 elements",
+        "schematic saved: D:\\Projects\\Code\\khimaira-sim\\examples\\electrical\\ex01_schematic_from_netlist_schematic.png",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\electrical\\ex01_schematic_from_netlist.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/fmu/ex01_model_exchange_vs_cosimulation.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 6.017,
+      "log": "docs/reviews/example-verification/fmu__ex01_model_exchange_vs_cosimulation.log",
+      "tail": [
+        "   h=0.1000   max difference 0.000e+00",
+        "   h=0.0500   max difference 0.000e+00",
+        "",
+        "4. Co-Simulation, against the closed form, as h shrinks",
+        "      h        error vs exp(-t)",
+        "    0.50000   1.9201e-02",
+        "    0.25000   3.1199e-02",
+        "    0.12500   4.1711e-02",
+        "    0.06250   7.0971e-02",
+        "    0.03125   8.9490e-02",
+        "   Model Exchange, for comparison: 7.9376e-12",
+        "",
+        "5. Van der Pol: the FMU against the same equations by hand",
+        "   max |x0 difference| over 20 s = 1.083e-10",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\fmu\\ex01_model_exchange_vs_cosimulation.png"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/hydraulics/ex01_line_and_orifice_vs_fluids.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.867,
+      "log": "docs/reviews/example-verification/hydraulics__ex01_line_and_orifice_vs_fluids.log",
+      "tail": [
+        "   0.30     1e+06    0.6019   -1.33%",
+        "   0.50     1e+04    0.6199    1.63%",
+        "   0.50     1e+05    0.6085   -0.25%",
+        "   0.50     1e+06    0.6054   -0.75%",
+        "   0.70     1e+04    0.6430    5.41%",
+        "   0.70     1e+05    0.6174    1.21%",
+        "   0.70     1e+06    0.6100   -0.01%",
+        "  0.61 is within 5.4% of ISO 5167 across this range -- a fair default, and `orifice_flow` takes cd= when it is not",
+        "",
+        "  the regularization, against the raw square-root law:",
+        "    dp = 1e6 Pa (1 decade(s) above p_crit): 0.2484% low",
+        "    dp = 1e7 Pa (2 decade(s) above p_crit): 0.0025% low",
+        "    dp = 1e8 Pa (3 decade(s) above p_crit): 0.0000% low",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\hydraulics\\ex01_line_and_orifice_vs_fluids.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/mechanism/ex01_constrained_pendulum.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.868,
+      "log": "docs/reviews/example-verification/mechanism__ex01_constrained_pendulum.log",
+      "tail": [
+        "max constraint residual |x^2+y^2-L^2| = 5.91e-11",
+        "energy drift = 2.92e-09",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\mechanism\\ex01_constrained_pendulum.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/mechanism/ex02_bead_on_wire.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.288,
+      "log": "docs/reviews/example-verification/mechanism__ex02_bead_on_wire.log",
+      "tail": [
+        "max off-wire error |y - x^2| = 3.60e-10",
+        "energy drift = 1.18e-08",
+        "turning points: x in [-1.0000, 1.0000] (start x0=1.0)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\mechanism\\ex02_bead_on_wire.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 3
+    },
+    {
+      "path": "examples/mechanism/ex03_double_pendulum.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 10.497,
+      "log": "docs/reviews/example-verification/mechanism__ex03_double_pendulum.log",
+      "tail": [
+        "constraint residuals: link1 1.52e-09, link2 1.89e-09",
+        "energy drift over 10.0s = 7.55e-07",
+        "tip separation from a 1e-6 IC change: 0.758",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\mechanism\\ex03_double_pendulum.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/power/ex01_classical_machine_vs_andes.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 26.219,
+      "log": "docs/reviews/example-verification/power__ex01_classical_machine_vs_andes.log",
+      "tail": [
+        "",
+        "    stiff     d(delta)        d|E1|     d(swing)",
+        "    1e-03    4.971e-04    3.740e-05    9.000e-03",
+        "    1e-04    4.970e-05    3.765e-06    9.011e-04",
+        "    1e-05    4.963e-06    4.015e-07    9.007e-05",
+        "    1e-06    4.897e-07    6.511e-08    8.953e-06",
+        "  -> every quantity converges linearly to ANDES",
+        "",
+        " andes step   max |d(delta)|   % of swing",
+        "      2e-03        4.590e-04        0.460",
+        "      1e-03        2.217e-04        0.222",
+        "      5e-04        1.085e-04        0.109",
+        "  halving the step divides the gap by [2.07  2.043]",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\power\\ex01_classical_machine_vs_andes.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/power/ex02_subtransient_machine_vs_andes.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 107.625,
+      "log": "docs/reviews/example-verification/power__ex02_subtransient_machine_vs_andes.log",
+      "tail": [
+        "",
+        "free swing, delta kicked 0.05 rad:",
+        "   andes step   max |d(delta)|   % of swing",
+        "        2e-03        1.546e-03        1.773",
+        "        5e-04        1.614e-03        1.851",
+        "        1e-04        1.632e-03        1.871",
+        "  refining the step multiplies the gap by [1.0445 1.0105]",
+        "",
+        "  T\" scale            ANDES swing mode          khimsim swing mode       |gap|",
+        "      1.00       (-1.016658+7.663974j)       (-1.083448+7.583255j)   1.048e-01",
+        "      0.10       (-0.710161+7.503415j)       (-0.711523+7.496191j)   7.352e-03",
+        "      0.01       (-0.676797+7.494457j)        (-0.676891+7.49375j)   7.136e-04",
+        "  a tenfold smaller T'' divides the gap by [14.25 10.3 ]",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\power\\ex02_subtransient_machine_vs_andes.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/power/ex03_one_line_from_grid.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 1.388,
+      "log": "docs/reviews/example-verification/power__ex03_one_line_from_grid.log",
+      "tail": [
+        "",
+        "          branch               sending             receiving   loss [pu]",
+        "       SLACK-MID       +0.7418+0.1381j       -0.7355-0.1221j    0.006370",
+        "          MID-LV       +1.1355+0.5506j       -1.1323-0.4622j    0.003216",
+        "         LV-LOAD       +1.1323+0.4622j       -1.1000-0.3500j    0.032256",
+        "",
+        "loss in the branches 0.04184197 pu",
+        "loss in bus shunts   0.00000000 pu",
+        "sum of injections    0.04184197 pu",
+        "",
+        "MID/LV voltage ratio 1.0577 with a tap of 1.025",
+        "",
+        "drew 4 buses and 3 branches, matching the grid exactly",
+        "one-line saved: D:\\Projects\\Code\\khimaira-sim\\examples\\power\\ex03_one_line_from_grid.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/process/ex01_tank_level_control.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.059,
+      "log": "docs/reviews/example-verification/process__ex01_tank_level_control.log",
+      "tail": [
+        "2. the loop holds the level",
+        "   0.50 m -> 1.500 m against a setpoint of 1.5 m",
+        "   overshoot to 1.648 m",
+        "   at rest: in 4.282 L/s, out 4.282 L/s, imbalance 0.0000 L/s",
+        "   valve ends at 33.5% open (max 92.4%)",
+        "",
+        "3. draining to empty, which is where the NaN would be",
+        "   level 1.50 -> 0.000000 m, minimum 0.000000 m",
+        "   every level and flow finite: True",
+        "",
+        "4. the three inherent characteristics",
+        "   linear            half travel gives  50.0% of full flow",
+        "   equal_percentage  half travel gives  12.4% of full flow",
+        "   quick_opening     half travel gives  70.7% of full flow",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\process\\ex01_tank_level_control.png"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/process/ex02_reactor_runaway.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 17.23,
+      "log": "docs/reviews/example-verification/process__ex02_reactor_runaway.log",
+      "tail": [
+        "   hot   start 500 K      ->  430.1 K   (conversion 0.983)",
+        "   on the middle -0.5 K   ->  320.3 K   (conversion 0.020)",
+        "   on the middle +0.5 K   ->  430.1 K   (conversion 0.983)",
+        "",
+        "4. the ignition threshold, with a full-strength charge",
+        "   quenches below 351.458 K, runs away above 351.458 K",
+        "   the two outcomes are 110 K apart; the boundary between them is 0.0006 K wide",
+        "",
+        "5. warming the jacket removes the choice",
+        "   jacket   280 K -> 3 steady state(s): 320, 358, 430 K",
+        "   jacket   290 K -> 3 steady state(s): 327, 353, 435 K",
+        "   jacket   300 K -> 3 steady state(s): 337, 345, 440 K",
+        "   jacket   310 K -> 1 steady state(s): 445 K",
+        "   jacket   320 K -> 1 steady state(s): 450 K",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\process\\ex02_reactor_runaway.png"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/propulsion/ex01_turbofan_jt9d.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 1.995,
+      "log": "docs/reviews/example-verification/propulsion__ex01_turbofan_jt9d.log",
+      "tail": [
+        "planted 7 guesses; loop sizes [18]",
+        "",
+        "solved: N_hp=8000.00 (design 8000.0)  N_lp=3750.00 (design 3750.0)",
+        "  W        =    698.00000   design    698.00000   rel 5.73e-14",
+        "  BPR      =      5.27510   design      5.27510   rel 5.84e-12",
+        "  R_fan    =      3.00000   design      3.00000   rel 4.54e-13",
+        "  R_lpc    =      3.00000   design      3.00000   rel 5.98e-12",
+        "  R_hpc    =      3.00000   design      3.00000   rel 4.48e-12",
+        "  PR_hpt   =      2.48592   design      2.48592   rel 6.91e-14",
+        "  PR_lpt   =      4.04391   design      4.04391   rel 1.08e-13",
+        "  Tt3      =    777.15733   design    777.15733   rel 4.05e-13",
+        "  Tt4      =   1533.15000   design   1533.15000   rel 1.25e-12",
+        "  Tt5      =    933.32809   design    933.32809   rel 7.81e-13",
+        "  thrust   = 236.613 kN   design 236.613 kN",
+        "  max |flow error| = 2.40e-12",
+        "  dN/dt            = [-2.12316088e-13  8.60587875e-13] rpm/s"
+      ],
+      "assertion_statements": 0
+    },
+    {
+      "path": "examples/propulsion/ex02_burner_vs_cantera.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 15.123,
+      "log": "docs/reviews/example-verification/propulsion__ex02_burner_vs_cantera.log",
+      "tail": [
+        "  0.020   1505.12   1493.74   1493.64       11.38          0.09",
+        "  0.025   1661.69   1647.57   1647.22       14.13          0.35",
+        "  0.030   1812.15   1795.17   1794.16       16.98          1.01",
+        "  0.040   2096.84   2073.81   2068.34       23.04          5.47",
+        "  0.050   2365.36   2333.11   2311.89       32.26         21.22",
+        "  0.060   2620.06   2575.65   2507.59       44.41         68.05",
+        "  0.066   2766.55   2713.96   2584.04       52.59        129.93",
+        "",
+        "energy balance: within 1.94% of a real-gas calculation across the sweep, 0.95% at cruise",
+        "dissociation at FAR 0.015-0.03: at most 1.01 K, 0.056% of the exit temperature",
+        "dissociation near stoichiometric (FAR 0.066): 129.9 K",
+        "",
+        "with the default ceiling, FAR 0.060 saturates at 2200.0 K rather than reporting 2620 K",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\propulsion\\ex02_burner_vs_cantera.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 8
+    },
+    {
+      "path": "examples/radar/ex01_link_budget_and_range.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 5.219,
+      "log": "docs/reviews/example-verification/radar__ex01_link_budget_and_range.log",
+      "tail": [
+        "   and against a smaller target, at 1 kW:",
+        "   RCS  5.00 m^2 ->   2.13 km",
+        "   RCS  0.50 m^2 ->   1.20 km",
+        "   RCS  0.05 m^2 ->   0.67 km",
+        "",
+        "4. what resolving the carrier would cost",
+        "     fc [Hz]     solver steps for one PRI     wall",
+        "       1e+04           48                   0.06 s",
+        "       1e+05          175                   0.06 s",
+        "       1e+06          973                   0.32 s",
+        "   measured locally, steps ~ fc^0.65 over that decade span",
+        "   Nyquist alone puts a floor under it: a 1e+09 Hz carrier",
+        "   needs > 2e+09 samples/s, so >= 2,000,000 samples in a 1 ms PRI --",
+        "   before any accuracy margin, and a dwell is many pulses.",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\radar\\ex01_link_budget_and_range.png"
+      ],
+      "assertion_statements": 8
+    },
+    {
+      "path": "examples/robotics/ex01_manipulator.py",
+      "status": "timeout",
+      "returncode": null,
+      "seconds": 180.025,
+      "log": "docs/reviews/example-verification/robotics__ex01_manipulator.log",
+      "tail": [
+        "  base: base",
+        "  upper                <- pan                  revolute   q[0]    m = 3 kg",
+        "  fore                 <- lift                 revolute   q[1]    m = 2 kg",
+        "  hand                 <- elbow                revolute   q[2]    m = 1 kg",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 0 ('Nm') to arm input 0 ('N*m')",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 1 ('Nm') to arm input 1 ('N*m')",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 2 ('Nm') to arm input 2 ('N*m')",
+        "",
+        "blocks: 3, connections: 18, algebraic loops: 0",
+        "gravity compensation: max joint drift over 3 s = 0.00e+00 rad",
+        "passive arm: energy drift = 1.10e-11 relative over 4 s",
+        "",
+        "computed torque tracking (max joint error over the move)",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 0 ('Nm') to arm input 0 ('N*m')",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 1 ('Nm') to arm input 1 ('N*m')",
+        "<string>:7: UserWarning: Unit mismatch: connecting ctrl output 2 ('Nm') to arm input 2 ('N*m')"
+      ],
+      "assertion_statements": 7
+    },
+    {
+      "path": "examples/robotics/ex02_pure_pursuit_path_tracking.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 21.364,
+      "log": "docs/reviews/example-verification/robotics__ex02_pure_pursuit_path_tracking.log",
+      "tail": [
+        "     0.3             0.32 m         0.9245 rad/s",
+        "     0.5             0.85 m         0.4094 rad/s",
+        "     1.0             1.89 m         0.0901 rad/s",
+        "     2.0             3.80 m         0.0269 rad/s",
+        "     3.0             5.70 m         0.0142 rad/s",
+        "   -> 18x the settling distance buys 65x less steering",
+        "",
+        "4. a worn right tyre, on a path the robot starts exactly on",
+        "   right wheel x1.00 -> standing offset +0.0000 m (varies by 0.00000 m over the last 10 m)",
+        "   right wheel x1.01 -> standing offset +0.0100 m (varies by 0.00000 m over the last 10 m)",
+        "   right wheel x1.02 -> standing offset +0.0198 m (varies by 0.00000 m over the last 10 m)",
+        "   right wheel x1.05 -> standing offset +0.0488 m (varies by 0.00000 m over the last 10 m)",
+        "   the offset is proportional to the error and never decays: there is",
+        "   no integral term, and a geometric law has nothing to accumulate.",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\robotics\\ex02_pure_pursuit_path_tracking.png"
+      ],
+      "assertion_statements": 8
+    },
+    {
+      "path": "examples/rotation/ex01_attitude_conventions.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.22,
+      "log": "docs/reviews/example-verification/rotation__ex01_attitude_conventions.log",
+      "tail": [
+        "algebra, 500 random attitudes:",
+        "  body_to_inertial vs matrix_from_quaternion : 1.110e-16",
+        "  3-2-1 euler      vs intrinsic z-y-x        : 6.661e-16",
+        "  euler_from_quaternion round trip           : 1.776e-15",
+        "",
+        "integrated 6 s at 0.7 rad/s:",
+        "  attitude vs closed-form axis-angle : 9.326e-15",
+        "  peak quaternion norm drift         : 2.564e-13",
+        "  principal angle 119.357726 deg (expected 119.357726, from a 240.642 deg sweep)",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\rotation\\ex01_attitude_conventions.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/simulator/ex01_simulator_claude.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 4.11,
+      "log": "docs/reviews/example-verification/simulator__ex01_simulator_claude.log",
+      "tail": [
+        "Euler: errors ['8.13e-02', '3.87e-02', '1.89e-02'] -> measured order 1.05",
+        "RK4  : errors ['7.84e-04', '4.83e-05', '3.00e-06'] -> measured order 4.01",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\simulator\\ex01_simulator_claude.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/simulator/ex02_simulator_gemini.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 3.191,
+      "log": "docs/reviews/example-verification/simulator__ex02_simulator_gemini.log",
+      "tail": [
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\simulator\\ex02_simulator_gemini.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 4
+    },
+    {
+      "path": "examples/structural/ex01_mode_shapes_with_pyvista.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 11.146,
+      "log": "docs/reviews/example-verification/structural__ex01_mode_shapes_with_pyvista.log",
+      "tail": [
+        "       16   1.296e-07   5.109e-06   3.975e-05   1.512e-04",
+        "       32   8.064e-09   3.223e-07   2.511e-06   9.623e-06",
+        "",
+        "convergence order per mode (halving the element size): [4.   3.94 3.86 3.52]",
+        "  mode 1: 0 interior node(s), tip up",
+        "  mode 2: 1 interior node(s), tip up",
+        "  mode 3: 2 interior node(s), tip up",
+        "  mode 4: 3 interior node(s), tip up",
+        "",
+        "tip: static deflection 3.9991 mm, settled at 3.9998 mm",
+        "rings at 8.1411 Hz, damped natural frequency 8.1420 Hz",
+        "render saved: D:\\Projects\\Code\\khimaira-sim\\examples\\structural\\ex01_mode_shapes_with_pyvista_modes.png",
+        "render saved: D:\\Projects\\Code\\khimaira-sim\\examples\\structural\\ex01_mode_shapes_with_pyvista_motion.png",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\structural\\ex01_mode_shapes_with_pyvista.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 5
+    },
+    {
+      "path": "examples/structural/ex02_pareto_design_with_pymoo.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 11.897,
+      "log": "docs/reviews/example-verification/structural__ex02_pareto_design_with_pymoo.log",
+      "tail": [
+        "NSGA-II: 48 designs, 80 generations (3840 deflection evaluations)",
+        "front has 48 non-dominated designs",
+        "",
+        "peak stress across the front 199.94 MPa of 200 allowed",
+        "corner at 0.9420 kg: 7 designs below it on branch A, 41 above on branch B",
+        "",
+        "distance from the closed-form front: mean 0.425%, worst 3.79%",
+        "using only branch B, as the obvious analysis does: worst 20.0%",
+        "",
+        "lightest design 2.002 x 54.752 mm, 0.8605 kg, stress 199.94 MPa",
+        "  the stress limit puts it at h = 54.772 mm",
+        "heaviest 40.00 x 60.00 mm, 18.840 kg, 0.4627 mm tip",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\structural\\ex02_pareto_design_with_pymoo.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/symbolic/ex01_symbolic_pendulum.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 6.64,
+      "log": "docs/reviews/example-verification/symbolic__ex01_symbolic_pendulum.log",
+      "tail": [
+        "symbolic vs hand-written twin: max |dtheta| = 8.33e-17 rad",
+        "A =",
+        "[[ 0.    1.  ]",
+        " [-9.81 -0.3 ]]",
+        "B =",
+        "[[0.]",
+        " [1.]]",
+        "tau = 0.05 N m -> max |theta_lin - theta_nl| = 3.11e-07 rad",
+        "tau =  5.0 N m -> max |theta_lin - theta_nl| = 3.51e-01 rad",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\symbolic\\ex01_symbolic_pendulum.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/symbolic/ex02_equation_blocks.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 2.788,
+      "log": "docs/reviews/example-verification/symbolic__ex02_equation_blocks.log",
+      "tail": [
+        "closed loop: max |y - analytic| = 1.54e-09",
+        "direct feedthrough -- plant: False, controller: True",
+        "bounces at t = 0.452, 1.174, 1.752, 2.214, 2.584 ... s",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\symbolic\\ex02_equation_blocks.png",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/symbolic/ex03_fusion_speedup.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 15.836,
+      "log": "docs/reviews/example-verification/symbolic__ex03_fusion_speedup.log",
+      "tail": [
+        "        5     201.2 us      6.1 us     32.8x",
+        "       10     294.7 us      6.0 us     48.8x",
+        "       20     609.2 us     12.5 us     48.9x",
+        "       40    1132.8 us     20.7 us     54.6x",
+        "",
+        "4. a whole run, fused and not",
+        "   unfused   660.1 ms",
+        "   fused      93.6 ms   -> 7.1x",
+        "   solver took the same steps: True",
+        "   max |trajectory difference| = 0.000e+00",
+        "",
+        "5. what fusion refuses, and why it says so out loud",
+        "   a table lookup   curve (LookupTable1D) cannot be written symbolically. Give it a symbolic_output() method, or leave this diagram unfused.",
+        "   a clocked hold   1 discrete state(s): fusion covers the continuous right-hand side only",
+        "",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\symbolic\\ex03_fusion_speedup.png"
+      ],
+      "assertion_statements": 6
+    },
+    {
+      "path": "examples/thermal/ex01_exchanger_and_film_vs_ht.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 14.508,
+      "log": "docs/reviews/example-verification/thermal__ex01_exchanger_and_film_vs_ht.log",
+      "tail": [
+        "     1.00     22404      4818.3         1.000",
+        "     2.00     44809      8690.9         1.804",
+        "     4.00     89618     15755.5         3.270",
+        "  doubling the velocity multiplies h by 1.813 (Re^0.8 is 1.741)",
+        "",
+        "wall from 420.0 K to 300.183 K in 200 s",
+        "h rose 2686 -> 17440 W/(m^2 K), so the wall time constant fell 119 s -> 18 s",
+        "",
+        "  dt_max   samples   relative residual",
+        "    0.50       403           4.471e-06",
+        "    0.10      2002           1.796e-07",
+        "    0.02     10002           7.187e-09",
+        "  refining the grid divides the residual by [24.9 25. ]",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\thermal\\ex01_exchanger_and_film_vs_ht.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 9
+    },
+    {
+      "path": "examples/vehicle/ex01_handling.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 29.566,
+      "log": "docs/reviews/example-verification/vehicle__ex01_handling.log",
+      "tail": [
+        "steady-state handling at 20 m/s",
+        "  setup         K predicted  K measured  r/delta pred  r/delta meas",
+        "  understeer       +0.07083    +0.07283        3.5785        3.5686",
+        "  neutral          +0.02043    +0.02139        5.6604        5.6483",
+        "  oversteer        -0.02724    -0.03030       12.5874       12.7554",
+        "",
+        "braking 25 -> 0 m/s: 35.6 m in 2.85 s (friction-limited ideal 35.4 m)",
+        "",
+        "lateral grip ceiling",
+        "  mu = 0.4: peak ay = 3.79 m/s^2  (mu*g = 3.92)",
+        "  mu = 0.9: peak ay = 8.34 m/s^2  (mu*g = 8.83)",
+        "",
+        "double lane change: peak lateral offset 2.80 m, final heading +0.01 deg, final offset -0.07 m",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\vehicle\\ex01_handling.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 10
+    },
+    {
+      "path": "examples/vehicle/ex02_load_transfer.py",
+      "status": "passed",
+      "returncode": 0,
+      "seconds": 19.998,
+      "log": "docs/reviews/example-verification/vehicle__ex02_load_transfer.log",
+      "tail": [
+        "corner loads at peak grip (ay = 8.20 m/s^2)",
+        "  Fz_fl:   1821.7 N",
+        "  Fz_fr:   6188.4 N",
+        "  Fz_rl:   1166.6 N",
+        "  Fz_rr:   5533.3 N",
+        "  sum       14710.0 N   (m g = 14710.0)",
+        "",
+        "roll couple sweep near the limit (steer = 0.04 rad, 20 m/s)",
+        "  p = 0.75  (load-sensitive  ) yaw rate 0.2970 0.2819 0.2734 0.2670 0.2617   spread 12.79%   ay ~ 5.51",
+        "  p = 1.0   (transfer-neutral) yaw rate 0.2921 0.2905 0.2890 0.2876 0.2862   spread  2.04%   ay ~ 5.77",
+        "",
+        "split-mu braking from 25 m/s (left mu = 0.3, right mu = 0.9)",
+        "  after 0.8 s: split-mu yaw -15.53 deg, uniform -8.53e-18 deg",
+        "plot saved: D:\\Projects\\Code\\khimaira-sim\\examples\\vehicle\\ex02_load_transfer.png",
+        "",
+        "-- all assertions passed --"
+      ],
+      "assertion_statements": 11
+    }
+  ]
+}

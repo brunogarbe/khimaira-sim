@@ -257,4 +257,5 @@ docs = [
     "pydata-sphinx-theme>=0.21.0",
     "sphinx-gallery>=0.21.0",
     "matplotlib>=3.11.0",
+    "beautifulsoup4>=4.14",
 ]

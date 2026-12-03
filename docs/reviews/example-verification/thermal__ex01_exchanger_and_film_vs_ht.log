@@ -1,0 +1,30 @@
+ht 1.2.0; water at Pr = 6.139
+
+effectiveness-NTU, max |khimsim - ht| over NTU 0.05-8, Cr 0-1:
+  counter    vs ht 'counterflow'            0.000e+00
+  parallel   vs ht 'parallel'               0.000e+00
+D:\Projects\Code\khimaira-sim\.venv\Lib\site-packages\ht\hx.py:354: RuntimeWarning: divide by zero encountered in scalar divide
+  return 1. - exp(1./Cr*NTU**0.22*(exp(-Cr*NTU**0.78) - 1.))
+D:\Projects\Code\khimaira-sim\.venv\Lib\site-packages\ht\hx.py:354: RuntimeWarning: invalid value encountered in scalar multiply
+  return 1. - exp(1./Cr*NTU**0.22*(exp(-Cr*NTU**0.78) - 1.))
+  crossflow  vs ht 'crossflow approximate'  2.220e-16
+  all three collapse to 1 - exp(-NTU) at Cr = 0, as they must
+
+  v [m/s]        Re   h [W/m2K]  h / h(1 m/s)
+     0.50     11202      2686.2         0.558
+     1.00     22404      4818.3         1.000
+     2.00     44809      8690.9         1.804
+     4.00     89618     15755.5         3.270
+  doubling the velocity multiplies h by 1.813 (Re^0.8 is 1.741)
+
+wall from 420.0 K to 300.183 K in 200 s
+h rose 2686 -> 17440 W/(m^2 K), so the wall time constant fell 119 s -> 18 s
+
+  dt_max   samples   relative residual
+    0.50       403           4.471e-06
+    0.10      2002           1.796e-07
+    0.02     10002           7.187e-09
+  refining the grid divides the residual by [24.9 25. ]
+plot saved: D:\Projects\Code\khimaira-sim\examples\thermal\ex01_exchanger_and_film_vs_ht.png
+
+-- all assertions passed --

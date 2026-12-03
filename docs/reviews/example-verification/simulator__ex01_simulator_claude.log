@@ -1,0 +1,4 @@
+Euler: errors ['8.13e-02', '3.87e-02', '1.89e-02'] -> measured order 1.05
+RK4  : errors ['7.84e-04', '4.83e-05', '3.00e-06'] -> measured order 4.01
+plot saved: D:\Projects\Code\khimaira-sim\examples\simulator\ex01_simulator_claude.png
+-- all assertions passed --

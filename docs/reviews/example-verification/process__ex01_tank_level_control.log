@@ -1,0 +1,19 @@
+1. level -> head -> outflow -> level, and still no loop to solve
+   10 blocks, 3 states, 0 algebraic groups
+
+2. the loop holds the level
+   0.50 m -> 1.500 m against a setpoint of 1.5 m
+   overshoot to 1.648 m
+   at rest: in 4.282 L/s, out 4.282 L/s, imbalance 0.0000 L/s
+   valve ends at 33.5% open (max 92.4%)
+
+3. draining to empty, which is where the NaN would be
+   level 1.50 -> 0.000000 m, minimum 0.000000 m
+   every level and flow finite: True
+
+4. the three inherent characteristics
+   linear            half travel gives  50.0% of full flow
+   equal_percentage  half travel gives  12.4% of full flow
+   quick_opening     half travel gives  70.7% of full flow
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\process\ex01_tank_level_control.png

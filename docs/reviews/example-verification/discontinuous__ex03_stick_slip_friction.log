@@ -1,0 +1,4 @@
+mode changes: [(1.25, 'break_away'), (3.6062, 'capture'), (4.6062, 'break_away'), (6.9624, 'capture'), (7.9624, 'break_away')]
+stick-slip period = 3.356194 (analytic 3.356194)
+plot saved: D:\Projects\Code\khimaira-sim\examples\discontinuous\ex03_stick_slip_friction.png
+-- all assertions passed --

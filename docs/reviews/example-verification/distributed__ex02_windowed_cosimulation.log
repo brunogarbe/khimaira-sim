@@ -1,0 +1,4 @@
+windowed H=0.1, 4 sweeps/window: max |T_A - monolithic| = 1.11e-05
+1 sweep/window: err(H=0.5)=1.82e-01, err(H=0.25)=9.16e-02, err(H=0.125)=4.59e-02
+plot saved: D:\Projects\Code\khimaira-sim\examples\distributed\ex02_windowed_cosimulation.png
+-- all assertions passed --

@@ -1,0 +1,22 @@
+pyvista 0.48.4; a 1.0 m steel cantilever
+exact frequencies [Hz]: [  8.1522  51.0888 143.0502 280.3212]
+
+ elements      mode 1      mode 2      mode 3      mode 4
+        4   3.271e-05   1.165e-03   7.742e-03   1.452e-02
+        8   2.082e-06   7.996e-05   6.082e-04   2.240e-03
+       16   1.296e-07   5.109e-06   3.975e-05   1.512e-04
+       32   8.064e-09   3.223e-07   2.511e-06   9.623e-06
+
+convergence order per mode (halving the element size): [4.   3.94 3.86 3.52]
+  mode 1: 0 interior node(s), tip up
+  mode 2: 1 interior node(s), tip up
+  mode 3: 2 interior node(s), tip up
+  mode 4: 3 interior node(s), tip up
+
+tip: static deflection 3.9991 mm, settled at 3.9998 mm
+rings at 8.1411 Hz, damped natural frequency 8.1420 Hz
+render saved: D:\Projects\Code\khimaira-sim\examples\structural\ex01_mode_shapes_with_pyvista_modes.png
+render saved: D:\Projects\Code\khimaira-sim\examples\structural\ex01_mode_shapes_with_pyvista_motion.png
+plot saved: D:\Projects\Code\khimaira-sim\examples\structural\ex01_mode_shapes_with_pyvista.png
+
+-- all assertions passed --

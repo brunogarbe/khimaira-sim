@@ -1,0 +1,5 @@
+closed loop: max |y - analytic| = 1.54e-09
+direct feedthrough -- plant: False, controller: True
+bounces at t = 0.452, 1.174, 1.752, 2.214, 2.584 ... s
+plot saved: D:\Projects\Code\khimaira-sim\examples\symbolic\ex02_equation_blocks.png
+-- all assertions passed --

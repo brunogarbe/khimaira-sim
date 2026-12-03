@@ -1,0 +1,11 @@
+symbolic vs hand-written twin: max |dtheta| = 8.33e-17 rad
+A =
+[[ 0.    1.  ]
+ [-9.81 -0.3 ]]
+B =
+[[0.]
+ [1.]]
+tau = 0.05 N m -> max |theta_lin - theta_nl| = 3.11e-07 rad
+tau =  5.0 N m -> max |theta_lin - theta_nl| = 3.51e-01 rad
+plot saved: D:\Projects\Code\khimaira-sim\examples\symbolic\ex01_symbolic_pendulum.png
+-- all assertions passed --

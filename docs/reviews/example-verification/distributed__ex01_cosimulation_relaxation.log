@@ -1,0 +1,3 @@
+relaxation: 14 sweeps, boundary residual 5.20e-09, converged=True
+plot saved: D:\Projects\Code\khimaira-sim\examples\distributed\ex01_cosimulation_relaxation.png
+-- all assertions passed --

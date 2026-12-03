@@ -1,0 +1,11 @@
+algebra, 500 random attitudes:
+  body_to_inertial vs matrix_from_quaternion : 1.110e-16
+  3-2-1 euler      vs intrinsic z-y-x        : 6.661e-16
+  euler_from_quaternion round trip           : 1.776e-15
+
+integrated 6 s at 0.7 rad/s:
+  attitude vs closed-form axis-angle : 9.326e-15
+  peak quaternion norm drift         : 2.564e-13
+  principal angle 119.357726 deg (expected 119.357726, from a 240.642 deg sweep)
+plot saved: D:\Projects\Code\khimaira-sim\examples\rotation\ex01_attitude_conventions.png
+-- all assertions passed --

@@ -1,0 +1,4 @@
+max constraint residual |x^2+y^2-L^2| = 5.91e-11
+energy drift = 2.92e-09
+plot saved: D:\Projects\Code\khimaira-sim\examples\mechanism\ex01_constrained_pendulum.png
+-- all assertions passed --

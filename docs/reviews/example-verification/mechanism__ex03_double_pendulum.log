@@ -1,0 +1,5 @@
+constraint residuals: link1 1.52e-09, link2 1.89e-09
+energy drift over 10.0s = 7.55e-07
+tip separation from a 1e-6 IC change: 0.758
+plot saved: D:\Projects\Code\khimaira-sim\examples\mechanism\ex03_double_pendulum.png
+-- all assertions passed --

@@ -1,0 +1,10 @@
+0 - 51 km, against ambiance:
+  temperature   max |dT|   = 0.000e+00 K
+  pressure      max rel    = 2.047e-06
+  density       max rel    = 2.047e-06
+  speed of sound max rel   = 0.000e+00
+
+geometric altitude fed in as geopotential: 4.99% peak density error (0.25% at the tropopause)
+imperial column is the metric one converted: ok
+plot saved: D:\Projects\Code\khimaira-sim\examples\atmosphere\ex01_isa_vs_ambiance.png
+-- all assertions passed --

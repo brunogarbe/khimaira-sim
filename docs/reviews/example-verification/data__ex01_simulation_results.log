@@ -1,0 +1,5 @@
+SimulationResult(812 samples, 5 channels, t=[0, 8], 3 events)
+relay switchings: ['0.523599', '3.665191', '6.806784'] (analytic: ['0.523599', '3.665191', '6.806784'] )
+to_pandas(): DataFrame (812, 5), columns ['src.y', 'relay.y', 'integ.y0', 'soi.pos', 'soi.vel']
+plot saved: D:\Projects\Code\khimaira-sim\examples\data\ex01_simulation_results.png
+-- all assertions passed --

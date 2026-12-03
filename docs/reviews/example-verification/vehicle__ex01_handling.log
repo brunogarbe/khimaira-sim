@@ -1,0 +1,18 @@
+blocks: 12, connections: 25, algebraic loops: 0
+
+steady-state handling at 20 m/s
+  setup         K predicted  K measured  r/delta pred  r/delta meas
+  understeer       +0.07083    +0.07283        3.5785        3.5686
+  neutral          +0.02043    +0.02139        5.6604        5.6483
+  oversteer        -0.02724    -0.03030       12.5874       12.7554
+
+braking 25 -> 0 m/s: 35.6 m in 2.85 s (friction-limited ideal 35.4 m)
+
+lateral grip ceiling
+  mu = 0.4: peak ay = 3.79 m/s^2  (mu*g = 3.92)
+  mu = 0.9: peak ay = 8.34 m/s^2  (mu*g = 8.83)
+
+double lane change: peak lateral offset 2.80 m, final heading +0.01 deg, final offset -0.07 m
+plot saved: D:\Projects\Code\khimaira-sim\examples\vehicle\ex01_handling.png
+
+-- all assertions passed --

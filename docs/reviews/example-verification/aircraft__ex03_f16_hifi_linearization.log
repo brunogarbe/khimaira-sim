@@ -1,0 +1,10 @@
+HIFI trim @ 500 ft/s, 15000 ft:  alpha=4.24 deg, elevator=-0.58 deg, throttle=19.9%
+trim residual = 7.59e-11
+
+longitudinal eigenvalues: [-1.357+0.j     -0.064-0.1277j -0.064+0.1277j  0.153+0.j    ]
+-> max real part = +0.1530  (UNSTABLE -- relaxed static stability)
+
+open-loop departure grows: dev(2s)=0.021 -> dev(10s)=0.072
+closed-loop settles:       dev(2s)=0.013 -> dev(10s)=0.007
+plot saved: D:\Projects\Code\khimaira-sim\examples\aircraft\ex03_f16_hifi_linearization.png
+-- all assertions passed --

@@ -1,0 +1,4 @@
+expression auto-created 4 blocks (['Constant', 'Sum', 'SecondOrderIntegrator', 'Gain', 'Gain', 'Sum'])
+static expression 2*(src + 1.5) evaluated to 7.0
+plot saved: D:\Projects\Code\khimaira-sim\examples\core\ex07_expression_wiring.png
+-- all assertions passed --

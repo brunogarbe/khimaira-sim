@@ -1,0 +1,34 @@
+6144 beams, each property within +-10%
+
+first natural frequency:
+         parameter        S1        ST   predicted     error
+                 E    0.0490    0.0499      0.0500   -0.0010
+     second_moment    0.0504    0.0504      0.0500   +0.0004
+           density    0.0542    0.0506      0.0500   +0.0042
+              area    0.0499    0.0505      0.0500   -0.0001
+            length    0.8021    0.8094      0.8000   +0.0021
+  sum of S1 1.0057, largest ST - S1 0.0072
+
+static tip deflection:
+         parameter        S1        ST   predicted     error
+                 E    0.0908    0.0943      0.0909   -0.0001
+     second_moment    0.0916    0.0950      0.0909   +0.0007
+           density   -0.0000    0.0000      0.0000   -0.0000
+              area    0.0000    0.0000      0.0000   +0.0000
+            length    0.8117    0.8150      0.8182   -0.0064
+  sum of S1 0.9941, largest ST - S1 0.0035
+
+density and area, in the two questions:
+           density  frequency 0.0542   deflection -0.0000
+              area  frequency 0.0499   deflection 0.0000
+
+simulated settling vs the surrogate the analysis used:
+  L = 0.9095 m: simulated 3.249984 mm, surrogate 3.249984 mm
+  L = 1.0039 m: simulated 4.154136 mm, surrogate 4.154136 mm
+  L = 1.0481 m: simulated 4.641695 mm, surrogate 4.641695 mm
+  L = 0.9412 m: simulated 3.480412 mm, surrogate 3.480412 mm
+
+modal series (4 modes) 3.999108 mm vs F L^3 / 3EI 4.001601 mm  (6.23e-04)
+plot saved: D:\Projects\Code\khimaira-sim\examples\analysis\ex04_sobol_sensitivity_with_salib.png
+
+-- all assertions passed --

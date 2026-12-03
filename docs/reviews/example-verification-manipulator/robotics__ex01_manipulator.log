@@ -1,0 +1,23 @@
+RigidBodyTree 'arm3': 4 bodies, 3 moving joints, 6 kg
+  base: base
+  upper                <- pan                  revolute   q[0]    m = 3 kg
+  fore                 <- lift                 revolute   q[1]    m = 2 kg
+  hand                 <- elbow                revolute   q[2]    m = 1 kg
+<string>:7: UserWarning: Unit mismatch: connecting ctrl output 0 ('Nm') to arm input 0 ('N*m')
+<string>:7: UserWarning: Unit mismatch: connecting ctrl output 1 ('Nm') to arm input 1 ('N*m')
+<string>:7: UserWarning: Unit mismatch: connecting ctrl output 2 ('Nm') to arm input 2 ('N*m')
+
+blocks: 3, connections: 18, algebraic loops: 0
+gravity compensation: max joint drift over 3 s = 0.00e+00 rad
+passive arm: energy drift = 1.10e-11 relative over 4 s
+
+computed torque tracking (max joint error over the move)
+<string>:7: UserWarning: Unit mismatch: connecting ctrl output 0 ('Nm') to arm input 0 ('N*m')
+<string>:7: UserWarning: Unit mismatch: connecting ctrl output 1 ('Nm') to arm input 1 ('N*m')
+<string>:7: UserWarning: Unit mismatch: connecting ctrl output 2 ('Nm') to arm input 2 ('N*m')
+  exact model, continuous    1.620e-10 rad
+  30% payload, continuous    1.713e-02 rad
+  exact model, 50 Hz         9.538e-04 rad
+plot saved: D:\Projects\Code\khimaira-sim\examples\robotics\ex01_manipulator.png
+
+-- all assertions passed --

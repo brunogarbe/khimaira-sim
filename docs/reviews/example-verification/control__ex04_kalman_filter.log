@@ -1,0 +1,29 @@
+1. position: the measurement, and the estimate made from it
+   measurement RMS error 0.2619  (the sensor's sigma is 0.25)
+   estimate    RMS error 0.0294   -> 8.9x better
+
+2. velocity, which no sensor ever sees
+   signal RMS 0.4950, estimate RMS error 0.0514
+   -> recovered to 10.4% of its own amplitude, from position measurements alone
+
+3. the error covariance converges
+   trace(P) after 12 s = 0.008726
+   steady-state position std 0.0429 vs the sensor's 0.25
+
+4. sweeping Q, against a model that is right and one that is not
+   exact model:
+      Q=   1e-08   RMS 0.0193   <- best
+      Q=   1e-06   RMS 0.0194
+      Q=   1e-04   RMS 0.0294
+      Q=   1e-02   RMS 0.1230
+      Q=   1e+00   RMS 0.2498
+   plant 110% of the model:
+      Q=   1e-08   RMS 0.1483
+      Q=   1e-06   RMS 0.1473
+      Q=   1e-04   RMS 0.1068   <- best
+      Q=   1e-02   RMS 0.1245
+      Q=   1e+00   RMS 0.2495
+   -> exact model: smallest Q wins. Wrong model: best at Q = 1e-04.
+      Q is not tuned against noise. R does that. Q pays for being wrong.
+
+plot saved: D:\Projects\Code\khimaira-sim\examples\control\ex04_kalman_filter.png

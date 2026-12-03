@@ -1,0 +1,4 @@
+blocks: ref(Constant), err(Sum), ctl(Gain), plant(Integrator)
+4 connections
+JSON written and re-read: C:\Users\meia\AppData\Local\Temp\khimsim_loop.json (1879 bytes)
+-- all assertions passed --

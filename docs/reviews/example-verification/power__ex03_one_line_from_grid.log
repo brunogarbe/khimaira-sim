@@ -1,0 +1,22 @@
+power flow converged in 4 iterations, mismatch 3.62e-12
+       bus   kind      |V|     angle         P         Q
+     SLACK  slack   1.0400    0.000    0.7418    0.1381
+       MID     pv   1.0200   -3.508    0.4000    0.4285
+        LV     pq   0.9644   -7.174   -0.0000    0.0000
+      LOAD     pq   0.9080  -12.125   -1.1000   -0.3500
+
+          branch               sending             receiving   loss [pu]
+       SLACK-MID       +0.7418+0.1381j       -0.7355-0.1221j    0.006370
+          MID-LV       +1.1355+0.5506j       -1.1323-0.4622j    0.003216
+         LV-LOAD       +1.1323+0.4622j       -1.1000-0.3500j    0.032256
+
+loss in the branches 0.04184197 pu
+loss in bus shunts   0.00000000 pu
+sum of injections    0.04184197 pu
+
+MID/LV voltage ratio 1.0577 with a tap of 1.025
+
+drew 4 buses and 3 branches, matching the grid exactly
+one-line saved: D:\Projects\Code\khimaira-sim\examples\power\ex03_one_line_from_grid.png
+
+-- all assertions passed --

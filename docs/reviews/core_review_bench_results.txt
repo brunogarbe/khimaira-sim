@@ -1,0 +1,53 @@
+{"case": "environment", "python": "3.13.13", "platform": "Windows-10-10.0.19045-SP0", "packages": {"numpy": "2.5.1", "scipy": "1.18.0", "networkx": "3.6.1", "sympy": "1.14.0"}}
+{"case": "update_local_state", "expected": [22.0], "actual": [11.0, 22.0]}
+{"case": "cleanup_after_solver_failure", "initialized": true, "finish_called": false}
+{"case": "auto_probe_before_initialize", "derivative_calls_before_initialize": 2}
+{"case": "fsolve_nonfinite_residual", "rejected": false, "returned": [0.0]}
+RHS PROFILE (40 first-order lags)
+         220802 function calls in 0.319 seconds
+
+   Ordered by: internal time
+   List reduced from 18 to 12 due to restriction <12>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      300    0.069    0.000    0.186    0.001 core.py:2256(_compute_outputs)
+    12000    0.052    0.000    0.052    0.000 continuous.py:444(output)
+    12000    0.050    0.000    0.050    0.000 continuous.py:441(derivative)
+      300    0.042    0.000    0.318    0.001 core.py:2313(derivative)
+    24300    0.031    0.000    0.134    0.000 core.py:286(wrapper)
+    24300    0.027    0.000    0.038    0.000 core.py:2245(_local_input)
+    24600    0.011    0.000    0.011    0.000 {built-in method numpy.zeros}
+    12300    0.008    0.000    0.012    0.000 shape_base.py:19(atleast_1d)
+    12300    0.007    0.000    0.077    0.000 core.py:882(evaluate_output)
+    36900    0.006    0.000    0.006    0.000 {built-in method builtins.isinstance}
+    12000    0.006    0.000    0.071    0.000 core.py:885(evaluate_derivative)
+    12300    0.002    0.000    0.002    0.000 {built-in method builtins.len}
+
+
+{"case": "direct_adapter_prototype", "baseline_us": 854.5069999963744, "prototype_us": 547.7580000006128, "speedup": 1.5600082518108698}
+{"case": "fusion_and_recording", "rhs_plain_us": 854.5069999963744, "rhs_fused_us": 16.221000001678476, "fusion_seconds": 0.5863071999992826, "verify_max_errors": [0.0, 0.0], "run_unfused_s": 0.4992409999977099, "run_existing_fusion_s": 0.05123050000111107, "run_fused_recording_s": 0.01986350000152015, "samples": 104}
+{"case": "40_state_only_event_callbacks", "output_passes_per_batch": 40, "baseline_ms": 16.102239999963786, "state_only_prototype_ms": 0.07105500000761822, "speedup": 226.61656460822422}
+{"case": "compile_gain_chain", "blocks": 251, "connections": 250, "seconds": 0.004091099999641301}
+{"case": "compile_gain_chain", "blocks": 1001, "connections": 1000, "seconds": 0.043588599997747224}
+{"case": "compile_gain_chain", "blocks": 3001, "connections": 3000, "seconds": 0.3831042999991041}
+COMPILE PROFILE (3001 blocks)
+         168136 function calls (168131 primitive calls) in 0.449 seconds
+
+   Ordered by: internal time
+   List reduced from 74 to 12 due to restriction <12>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.369    0.369    0.449    0.449 core.py:2033(compile)
+        1    0.009    0.009    0.014    0.014 digraph.py:748(add_edges_from)
+        2    0.008    0.004    0.009    0.004 digraph.py:500(add_nodes_from)
+     3002    0.006    0.000    0.008    0.000 strongly_connected.py:15(strongly_connected_components)
+     3001    0.006    0.000    0.008    0.000 core.py:1802(add)
+     3002    0.005    0.000    0.010    0.000 dag.py:165(topological_generations)
+    18005    0.005    0.000    0.006    0.000 {method 'update' of 'dict' objects}
+     3000    0.005    0.000    0.007    0.000 digraph.py:677(add_edge)
+    15003    0.003    0.000    0.003    0.000 {method 'append' of 'list' objects}
+    12004    0.002    0.000    0.004    0.000 {built-in method builtins.isinstance}
+        1    0.002    0.002    0.032    0.032 strongly_connected.py:277(condensation)
+     6002    0.002    0.000    0.003    0.000 reportviews.py:190(__getitem__)
+
+
