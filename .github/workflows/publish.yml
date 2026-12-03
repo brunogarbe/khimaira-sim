@@ -42,6 +42,20 @@ jobs:
         with:
           enable-cache: true
           
+      # A git tag is only a label: `uv build` takes the version from
+      # pyproject.toml at the released commit. Tagging a commit whose
+      # version was not bumped builds the OLD version, and PyPI burns a
+      # rejected filename permanently -- so fail here instead.
+      - name: Check the tag matches the declared version
+        run: |
+          declared=$(python -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
+          tagged=${GITHUB_REF_NAME#v}
+          echo "tag=$tagged pyproject=$declared"
+          if [ "$declared" != "$tagged" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match pyproject version $declared -- tag the commit that bumps the version"
+            exit 1
+          fi
+
       - name: Build package
         run: uv build
         

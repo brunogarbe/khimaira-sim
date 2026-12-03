@@ -1,6 +1,6 @@
 [project]
 name = "blocksim"
-version = "0.1.3"
+version = "0.1.4"
 description = "Hybrid dynamical system (block diagram) simulation: continuous ODEs, multi-rate discrete clocks, zero-crossing events and algebraic loops in one model"
 readme = "README.md"
 requires-python = ">=3.13"
