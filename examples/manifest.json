@@ -1,0 +1,854 @@
+{
+  "schema_version": 1,
+  "examples": [
+    {
+      "path": "examples/aircraft/ex01_f16_trim_and_modes.py",
+      "title": "F-16: trim, straight-and-level flight, and the flight modes",
+      "subject": "aircraft",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "F-16: trim, straight-and-level flight, and the flight modes"
+    },
+    {
+      "path": "examples/aircraft/ex02_f16_elevator_doublet.py",
+      "title": "F-16: an elevator-doublet maneuver (short-period response)",
+      "subject": "aircraft",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "F-16: an elevator-doublet maneuver (short-period response)"
+    },
+    {
+      "path": "examples/aircraft/ex03_f16_hifi_linearization.py",
+      "title": "High-fidelity F-16 (Nguyen tables): trim, linearize, stabilize",
+      "subject": "aircraft",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 10,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "High-fidelity F-16 (Nguyen tables): trim, linearize, stabilize"
+    },
+    {
+      "path": "examples/aircraft/ex04_jsbsim_import.py",
+      "title": "Importing a JSBSim aircraft, and checking it against JSBSim",
+      "subject": "aircraft",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 127,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Importing a JSBSim aircraft, and checking it against JSBSim"
+    },
+    {
+      "path": "examples/analysis/ex01_trim_linearize.py",
+      "title": "Example -- trim(), steady_state() and linearize(): from a nonlinear",
+      "subject": "analysis",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- trim(), steady_state() and linearize(): from a nonlinear"
+    },
+    {
+      "path": "examples/analysis/ex02_sensitivity.py",
+      "title": "Example -- sensitivity(): parameter sensitivities of a whole simulation",
+      "subject": "analysis",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- sensitivity(): parameter sensitivities of a whole simulation"
+    },
+    {
+      "path": "examples/analysis/ex03_against_python_control.py",
+      "title": "Example -- the analysis suite, checked against python-control",
+      "subject": "analysis",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- the analysis suite, checked against python-control"
+    },
+    {
+      "path": "examples/analysis/ex04_sobol_sensitivity_with_salib.py",
+      "title": "Example -- which parameter matters, and to which question",
+      "subject": "analysis",
+      "extras": [
+        "examples",
+        "design"
+      ],
+      "runtime_seconds": 66,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- which parameter matters, and to which question"
+    },
+    {
+      "path": "examples/astro/ex01_ground_track_with_plotly.py",
+      "title": "Example -- a sun-synchronous ground track, and why it is sun-synchronous",
+      "subject": "astro",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 49,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- a sun-synchronous ground track, and why it is sun-synchronous"
+    },
+    {
+      "path": "examples/atmosphere/ex01_isa_vs_ambiance.py",
+      "title": "Example -- the standard atmosphere, checked against someone else's",
+      "subject": "atmosphere",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 7,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- the standard atmosphere, checked against someone else's"
+    },
+    {
+      "path": "examples/avionics/ex01_arinc429_bus.py",
+      "title": "ARINC 429: what the bus costs a control loop",
+      "subject": "avionics",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 20,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "ARINC 429: what the bus costs a control loop"
+    },
+    {
+      "path": "examples/avionics/ex02_milstd1553_schedule.py",
+      "title": "MIL-STD-1553B: does the frame schedule fit?",
+      "subject": "avionics",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 6,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "MIL-STD-1553B: does the frame schedule fit?"
+    },
+    {
+      "path": "examples/comm/ex01_qam_link_vs_theory.py",
+      "title": "A 16-QAM link, checked against the closed form",
+      "subject": "comm",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 54,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "A 16-QAM link, checked against the closed form"
+    },
+    {
+      "path": "examples/continuous/ex01_source_integrator.py",
+      "title": "Source -> Integrator: the smallest possible simulation",
+      "subject": "continuous",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": true,
+      "summary": "Integrate a sine wave and compare the result with its analytic integral."
+    },
+    {
+      "path": "examples/continuous/ex02_first_order_step.py",
+      "title": "First-order step response (RC circuit / thermal lag)",
+      "subject": "continuous",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": true,
+      "summary": "Drive a first-order lag with a scheduled step and compare it with the analytic exponential."
+    },
+    {
+      "path": "examples/continuous/ex03_harmonic_oscillator.py",
+      "title": "Damped harmonic oscillator (spring-mass-damper)",
+      "subject": "continuous",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": true,
+      "summary": "Follow an oscillator in time and compare its trajectory with the analytic solution."
+    },
+    {
+      "path": "examples/continuous/ex04_van_der_pol.py",
+      "title": "Van der Pol oscillator (nonlinear limit cycle)",
+      "subject": "continuous",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Van der Pol oscillator (nonlinear limit cycle)"
+    },
+    {
+      "path": "examples/continuous/ex05_lorenz_attractor.py",
+      "title": "The Lorenz attractor (chaotic nonlinear system)",
+      "subject": "continuous",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 6,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "The Lorenz attractor (chaotic nonlinear system)"
+    },
+    {
+      "path": "examples/control/ex01_cruise_control_p_pi.py",
+      "title": "Cruise control: P vs PI speed control of a first-order plant",
+      "subject": "control",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 6,
+      "validation": "Numerical assertions in the script",
+      "gallery": true,
+      "summary": "Compare proportional and PI control under a load disturbance."
+    },
+    {
+      "path": "examples/control/ex02_robot_drive_to_point.py",
+      "title": "Mobile robot driving to a point (unicycle model)",
+      "subject": "control",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Mobile robot driving to a point (unicycle model)"
+    },
+    {
+      "path": "examples/control/ex03_mpc_with_do_mpc.py",
+      "title": "Example -- designing an MPC against a blocksim plant, and finding its limit",
+      "subject": "control",
+      "extras": [
+        "examples",
+        "design"
+      ],
+      "runtime_seconds": 18,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- designing an MPC against a blocksim plant, and finding its limit"
+    },
+    {
+      "path": "examples/control/ex04_kalman_filter.py",
+      "title": "A Kalman filter, and what Q/R actually buys",
+      "subject": "control",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 10,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "A Kalman filter, and what Q/R actually buys"
+    },
+    {
+      "path": "examples/core/ex01_feedforward_parallel.py",
+      "title": "Feedforward parallel paths (signal routing / MIMO fan-out)",
+      "subject": "core",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": true,
+      "summary": "Wire parallel branches and check that the signals follow the intended algebra."
+    },
+    {
+      "path": "examples/core/ex02_algebraic_loop.py",
+      "title": "Algebraic loops: detection, resolution, and a negative test",
+      "subject": "core",
+      "extras": [],
+      "runtime_seconds": 2,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Algebraic loops: detection, resolution, and a negative test"
+    },
+    {
+      "path": "examples/core/ex03_feedback_connection.py",
+      "title": "System.feedback(): closing a loop with an auto-created junction",
+      "subject": "core",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "System.feedback(): closing a loop with an auto-created junction"
+    },
+    {
+      "path": "examples/core/ex04_subsystem_reuse.py",
+      "title": "SubSystem: reusable composite blocks",
+      "subject": "core",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "SubSystem: reusable composite blocks"
+    },
+    {
+      "path": "examples/core/ex05_operator_wiring.py",
+      "title": "Wiring with the '>>' operator (indices and named ports)",
+      "subject": "core",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Wiring with the '>>' operator (indices and named ports)"
+    },
+    {
+      "path": "examples/core/ex06_auto_discovery.py",
+      "title": "Auto-discovery of blocks and the System context manager",
+      "subject": "core",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Auto-discovery of blocks and the System context manager"
+    },
+    {
+      "path": "examples/core/ex07_expression_wiring.py",
+      "title": "Mathematical expressions in wires",
+      "subject": "core",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 10,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Mathematical expressions in wires"
+    },
+    {
+      "path": "examples/data/ex01_simulation_results.py",
+      "title": "SimulationResult: ergonomic access to simulation data",
+      "subject": "data",
+      "extras": [
+        "examples",
+        "export"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "SimulationResult: ergonomic access to simulation data"
+    },
+    {
+      "path": "examples/data/ex02_block_diagram_svg.py",
+      "title": "SVG Block Diagram Generation",
+      "subject": "data",
+      "extras": [],
+      "runtime_seconds": 1,
+      "validation": "Output demonstration; no automated assertions",
+      "gallery": false,
+      "summary": "SVG Block Diagram Generation"
+    },
+    {
+      "path": "examples/data/ex03_lookup_tables.py",
+      "title": "1-D and 2-D lookup tables",
+      "subject": "data",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "1-D and 2-D lookup tables"
+    },
+    {
+      "path": "examples/data/ex04_serialization.py",
+      "title": "Example -- System.to_dict() / save_json(): serializing a diagram",
+      "subject": "data",
+      "extras": [],
+      "runtime_seconds": 1,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- System.to_dict() / save_json(): serializing a diagram"
+    },
+    {
+      "path": "examples/discontinuous/ex01_bouncing_ball.py",
+      "title": "The ideal bouncing ball (the hybrid-systems \"hello world\")",
+      "subject": "discontinuous",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "The ideal bouncing ball (the hybrid-systems \"hello world\")"
+    },
+    {
+      "path": "examples/discontinuous/ex02_thermostat_hysteresis.py",
+      "title": "Room thermostat with hysteresis (bang-bang control)",
+      "subject": "discontinuous",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": true,
+      "summary": "Switch heating at two thresholds using hysteresis and inspect the temperature cycle."
+    },
+    {
+      "path": "examples/discontinuous/ex03_stick_slip_friction.py",
+      "title": "Stick-slip friction (mass on a moving belt)",
+      "subject": "discontinuous",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Stick-slip friction (mass on a moving belt)"
+    },
+    {
+      "path": "examples/discrete/ex01_digital_lowpass_noise.py",
+      "title": "Digital low-pass filtering of a noisy signal",
+      "subject": "discrete",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Digital low-pass filtering of a noisy signal"
+    },
+    {
+      "path": "examples/discrete/ex02_listclock_sequence.py",
+      "title": "Scheduled test sequence via ListClock",
+      "subject": "discrete",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": true,
+      "summary": "Apply updates on an explicit list of clock ticks and inspect the held output."
+    },
+    {
+      "path": "examples/discrete/ex03_sampled_p_control_zoh.py",
+      "title": "Sampled P-control with a Zero-Order Hold",
+      "subject": "discrete",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": true,
+      "summary": "Close a sampled proportional feedback loop around a continuous plant."
+    },
+    {
+      "path": "examples/discrete/ex04_multirate_control.py",
+      "title": "Multi-rate digital control: fast inner loop, slow outer loop",
+      "subject": "discrete",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Multi-rate digital control: fast inner loop, slow outer loop"
+    },
+    {
+      "path": "examples/distributed/ex01_cosimulation_relaxation.py",
+      "title": "Distributed co-simulation by waveform relaxation",
+      "subject": "distributed",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 13,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Distributed co-simulation by waveform relaxation"
+    },
+    {
+      "path": "examples/distributed/ex02_windowed_cosimulation.py",
+      "title": "Windowed co-simulation with state carried across macro-steps",
+      "subject": "distributed",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 10,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Windowed co-simulation with state carried across macro-steps"
+    },
+    {
+      "path": "examples/driveline/ex01_launch_and_driveline.py",
+      "title": "A powertrain launch, and why the chain is causal",
+      "subject": "driveline",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 9,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "A powertrain launch, and why the chain is causal"
+    },
+    {
+      "path": "examples/electrical/ex01_schematic_from_netlist.py",
+      "title": "Example -- the schematic drawn from the netlist that is simulated",
+      "subject": "electrical",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- the schematic drawn from the netlist that is simulated"
+    },
+    {
+      "path": "examples/fmu/ex01_model_exchange_vs_cosimulation.py",
+      "title": "Importing an FMU, and the choice that decides your accuracy",
+      "subject": "fmu",
+      "extras": [
+        "examples",
+        "fmu"
+      ],
+      "runtime_seconds": 7,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Importing an FMU, and the choice that decides your accuracy"
+    },
+    {
+      "path": "examples/hydraulics/ex01_line_and_orifice_vs_fluids.py",
+      "title": "Example -- where the hydraulic line model stops being true",
+      "subject": "hydraulics",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- where the hydraulic line model stops being true"
+    },
+    {
+      "path": "examples/mechanism/ex01_constrained_pendulum.py",
+      "title": "A pendulum as a CONSTRAINED mechanism (Cartesian coordinates)",
+      "subject": "mechanism",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "A pendulum as a CONSTRAINED mechanism (Cartesian coordinates)"
+    },
+    {
+      "path": "examples/mechanism/ex02_bead_on_wire.py",
+      "title": "Bead sliding on a shaped wire (a general holonomic constraint)",
+      "subject": "mechanism",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Bead sliding on a shaped wire (a general holonomic constraint)"
+    },
+    {
+      "path": "examples/mechanism/ex03_double_pendulum.py",
+      "title": "Double pendulum: multibody, multiple constraints, chaos",
+      "subject": "mechanism",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 11,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Double pendulum: multibody, multiple constraints, chaos"
+    },
+    {
+      "path": "examples/power/ex01_classical_machine_vs_andes.py",
+      "title": "Example -- the classical machine, against ANDES",
+      "subject": "power",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 27,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- the classical machine, against ANDES"
+    },
+    {
+      "path": "examples/power/ex02_subtransient_machine_vs_andes.py",
+      "title": "Example -- the subtransient machine against ANDES, and where they part",
+      "subject": "power",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 108,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- the subtransient machine against ANDES, and where they part"
+    },
+    {
+      "path": "examples/power/ex03_one_line_from_grid.py",
+      "title": "Example -- a one-line diagram drawn from the grid that is solved",
+      "subject": "power",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 2,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- a one-line diagram drawn from the grid that is solved"
+    },
+    {
+      "path": "examples/process/ex01_tank_level_control.py",
+      "title": "Tank level control, and the two things that make it work",
+      "subject": "process",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Tank level control, and the two things that make it work"
+    },
+    {
+      "path": "examples/process/ex02_reactor_runaway.py",
+      "title": "Thermal runaway: three steady states, and half a degree",
+      "subject": "process",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 18,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Thermal runaway: three steady states, and half a degree"
+    },
+    {
+      "path": "examples/propulsion/ex01_turbofan_jt9d.py",
+      "title": "Two-spool unmixed turbofan, sized at the JT9D design point.",
+      "subject": "propulsion",
+      "extras": [],
+      "runtime_seconds": 2,
+      "validation": "Output demonstration; no automated assertions",
+      "gallery": false,
+      "summary": "Two-spool unmixed turbofan, sized at the JT9D design point."
+    },
+    {
+      "path": "examples/propulsion/ex02_burner_vs_cantera.py",
+      "title": "Example -- what the burner's missing dissociation actually costs",
+      "subject": "propulsion",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 16,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- what the burner's missing dissociation actually costs"
+    },
+    {
+      "path": "examples/radar/ex01_link_budget_and_range.py",
+      "title": "The radar range equation, and why the carrier is not simulated",
+      "subject": "radar",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 6,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "The radar range equation, and why the carrier is not simulated"
+    },
+    {
+      "path": "examples/robotics/ex01_manipulator.py",
+      "title": "A robot arm from URDF, and why the loop belongs in the model",
+      "subject": "robotics",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 273,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "A robot arm from URDF, and why the loop belongs in the model"
+    },
+    {
+      "path": "examples/robotics/ex02_pure_pursuit_path_tracking.py",
+      "title": "Pure pursuit: one tuning knob, and the error it cannot fix",
+      "subject": "robotics",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 22,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Pure pursuit: one tuning knob, and the error it cannot fix"
+    },
+    {
+      "path": "examples/rotation/ex01_attitude_conventions.py",
+      "title": "Example -- attitude conventions, pinned against pytransform3d",
+      "subject": "rotation",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- attitude conventions, pinned against pytransform3d"
+    },
+    {
+      "path": "examples/simulator/ex01_simulator_claude.py",
+      "title": "Example -- SimulatorClaude: simulation without scipy",
+      "subject": "simulator",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 5,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- SimulatorClaude: simulation without scipy"
+    },
+    {
+      "path": "examples/simulator/ex02_simulator_gemini.py",
+      "title": "Example -- SimulatorGemini: simulation without scipy",
+      "subject": "simulator",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 4,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- SimulatorGemini: simulation without scipy"
+    },
+    {
+      "path": "examples/structural/ex01_mode_shapes_with_pyvista.py",
+      "title": "Example -- mode shapes you can look at",
+      "subject": "structural",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 12,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- mode shapes you can look at"
+    },
+    {
+      "path": "examples/structural/ex02_pareto_design_with_pymoo.py",
+      "title": "Example -- a Pareto front with a closed form to check it against",
+      "subject": "structural",
+      "extras": [
+        "examples",
+        "design"
+      ],
+      "runtime_seconds": 12,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- a Pareto front with a closed form to check it against"
+    },
+    {
+      "path": "examples/symbolic/ex01_symbolic_pendulum.py",
+      "title": "A pendulum written as SYMPY EQUATIONS, not as a Block subclass",
+      "subject": "symbolic",
+      "extras": [
+        "examples",
+        "symbolic"
+      ],
+      "runtime_seconds": 7,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "A pendulum written as SYMPY EQUATIONS, not as a Block subclass"
+    },
+    {
+      "path": "examples/symbolic/ex02_equation_blocks.py",
+      "title": "Blocks declared from CALLABLES, and events that jump the state",
+      "subject": "symbolic",
+      "extras": [
+        "examples",
+        "symbolic"
+      ],
+      "runtime_seconds": 3,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Blocks declared from CALLABLES, and events that jump the state"
+    },
+    {
+      "path": "examples/symbolic/ex03_fusion_speedup.py",
+      "title": "System.fuse(): one expression instead of one call per block",
+      "subject": "symbolic",
+      "extras": [
+        "examples",
+        "symbolic"
+      ],
+      "runtime_seconds": 16,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "System.fuse(): one expression instead of one call per block"
+    },
+    {
+      "path": "examples/thermal/ex01_exchanger_and_film_vs_ht.py",
+      "title": "Example -- effectiveness-NTU against `ht`, and a film coefficient from it",
+      "subject": "thermal",
+      "extras": [
+        "examples",
+        "validation"
+      ],
+      "runtime_seconds": 15,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Example -- effectiveness-NTU against `ht`, and a film coefficient from it"
+    },
+    {
+      "path": "examples/vehicle/ex01_handling.py",
+      "title": "Vehicle handling: a car checked against bicycle-model theory",
+      "subject": "vehicle",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 30,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Vehicle handling: a car checked against bicycle-model theory"
+    },
+    {
+      "path": "examples/vehicle/ex02_load_transfer.py",
+      "title": "Four corners: lateral load transfer as a handling knob",
+      "subject": "vehicle",
+      "extras": [
+        "examples"
+      ],
+      "runtime_seconds": 20,
+      "validation": "Numerical assertions in the script",
+      "gallery": false,
+      "summary": "Four corners: lateral load transfer as a handling knob"
+    }
+  ]
+}
