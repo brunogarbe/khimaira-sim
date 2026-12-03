@@ -1,6 +1,8 @@
 # 🎭 BlockSim
 
+[![PyPI](https://img.shields.io/pypi/v/blocksim.svg)](https://pypi.org/project/blocksim/)
 [![Python Version](https://img.shields.io/badge/python-3.13+-blue.svg)](https://python.org)
+[![Documentation](https://github.com/brunogarbe/python-blocksim/actions/workflows/docs.yml/badge.svg)](https://github.com/brunogarbe/python-blocksim/actions/workflows/docs.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
 `blocksim` is a high-performance Python library for compiling and simulating hybrid dynamical systems (block diagrams). It supports continuous-time ODE dynamics, multi-rate discrete-time clocks, event-driven state transitions (zero-crossings), and simultaneous resolution of algebraic loops.
@@ -37,12 +39,16 @@
 
 ## Installation
 
-Python 3.13+ and [uv](https://docs.astral.sh/uv/):
+Python 3.13+:
 
 ```bash
-git clone https://github.com/brunogarbe/python-blocksim.git
-cd python-blocksim
-uv sync
+pip install blocksim
+```
+
+or, with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv add blocksim
 ```
 
 That is the whole engine. `import blocksim` needs only `networkx`, `numpy` and
@@ -50,7 +56,7 @@ That is the whole engine. `import blocksim` needs only `networkx`, `numpy` and
 `pyproject.toml` is behind a lazy import that raises with the install line if
 it is missing.
 
-| Extra | `uv sync --extra ...` | What it turns on |
+| Extra | Brings in | What it turns on |
 |---|---|---|
 | `symbolic` | sympy | `System.fuse()` |
 | `fmu` | fmpy | importing and co-simulating FMUs |
@@ -61,9 +67,20 @@ it is missing.
 | `validation` | ~26 packages | other people's solvers, to check against |
 | `all` | all of the above | |
 
+Take an extra with `pip install "blocksim[viz]"`, or `uv sync --extra viz` in a
+source checkout.
+
 `validation` is heavy on purpose -- it exists to install ANDES, Cantera,
 JSBSim, `fluids`, `ht` and the rest so an example can run them alongside.
 Consider a separate environment for it.
+
+### From source
+
+```bash
+git clone https://github.com/brunogarbe/python-blocksim.git
+cd python-blocksim
+uv sync
+```
 
 ---
 
