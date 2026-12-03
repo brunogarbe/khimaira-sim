@@ -3,7 +3,7 @@
 [![PyPI](https://img.shields.io/pypi/v/blocksim.svg)](https://pypi.org/project/blocksim/)
 [![Python Version](https://img.shields.io/badge/python-3.13+-blue.svg)](https://python.org)
 [![Documentation](https://github.com/brunogarbe/python-blocksim/actions/workflows/docs.yml/badge.svg)](https://github.com/brunogarbe/python-blocksim/actions/workflows/docs.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![License: LGPL v3](https://img.shields.io/badge/License-LGPLv3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
 
 `blocksim` is a high-performance Python library for compiling and simulating hybrid dynamical systems (block diagrams). It supports continuous-time ODE dynamics, multi-rate discrete-time clocks, event-driven state transitions (zero-crossings), and simultaneous resolution of algebraic loops.
 

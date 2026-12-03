@@ -13,10 +13,13 @@ keywords = [
     "ode",
     "control-systems",
 ]
-# Both COPYING (GPL-3.0) and COPYING.LESSER (LGPL-3.0) are shipped, which
-# is the standard LGPL pair. The `license` SPDX expression is deliberately
-# not set here: the README badge says GPL v3 and the two files say LGPL,
-# and that is a decision to make rather than a field to guess.
+# LGPL-3.0-or-later. Both files are shipped because both are the licence:
+# the LGPL is written as a set of additional permissions on top of the
+# GPL, and COPYING.LESSER says in its own second paragraph that it
+# "incorporates the terms and conditions of version 3 of the GNU General
+# Public License". COPYING is that incorporated text, not a leftover --
+# dropping it would leave COPYING.LESSER pointing at nothing.
+license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 classifiers = [
     "Development Status :: 3 - Alpha",
